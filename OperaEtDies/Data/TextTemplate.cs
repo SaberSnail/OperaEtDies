@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text;
 
@@ -80,6 +80,13 @@ public sealed class TextTemplate
 			builder.Append(segment.Placeholder is { } placeholder ? ApplyFormat(resolve(placeholder), placeholder.Format) : segment.Literal);
 		return builder.ToString();
 	}
+
+	/// <summary>
+	/// Fills in the placeholders as <see cref="Format"/> does, keeping the pieces apart: each literal, with no placeholder,
+	/// and each placeholder's text, with its placeholder.
+	/// </summary>
+	public IReadOnlyList<(string Text, TextTemplatePlaceholder? Placeholder)> FormatPieces(Func<TextTemplatePlaceholder, string> resolve) =>
+		m_segments.Select(x => x.Placeholder is { } placeholder ? (ApplyFormat(resolve(placeholder), placeholder.Format), placeholder) : (x.Literal ?? "", (TextTemplatePlaceholder?) null)).ToList();
 
 	/// <summary>
 	/// Whether a placeholder's format is one that templates support.

@@ -27,7 +27,39 @@ public sealed class OtherTextTests
 
 		// The player is "you", and without anyone to name, it's "someone".
 		Assert.That(ActivityText.FillOther("{other}", world.Player), Is.EqualTo(OurResources.LogYouObject));
+		// How they're related to the player, or their name if they're not in the player's family.
+		var spouse = world.Player.Family.Members.Single(x => x.Role == FamilyRole.Spouse);
+		Assert.That(spouse.PlayerRelation, Is.Not.Null);
+		Assert.That(ActivityText.FillOther("{other.relation}", spouse), Is.EqualTo(spouse.PlayerRelation));
+		var stranger = world.Npcs.First(x => x.Family != world.Player.Family);
+		Assert.That(ActivityText.FillOther("{other.relation}", stranger), Is.EqualTo(stranger.FullName));
+		Assert.That(EventRun.FillText("{spouse.relation}", null, new Dictionary<string, Person> { ["spouse"] = spouse }), Is.EqualTo(spouse.PlayerRelation));
+
 		Assert.That(ActivityText.FillOther("{other} and {other.gender.pronoun}", null), Is.EqualTo($"{OurResources.ActivityPartnerUnknown} and {OurResources.ActivityPartnerUnknown}"));
+
+		// Given the places, a hint names the town's quarter of a kind.
+		var quarter = world.Locations.First(x => x.Template is QuarterTemplate);
+		var kind = ((QuarterTemplate) quarter.Template).Kind;
+		Assert.That(EventRun.FillText($"At {{quarter.{kind}}}.", null, null, world.Locations), Is.EqualTo($"At {quarter.Title}."));
+	}
+
+	[Test]
+	public void HintsCanNameAKindOfQuarter()
+	{
+		var characters = CreateCharacterData();
+		var properties = characters.Properties.ToDictionary(x => x.Id, StringComparer.Ordinal);
+		var templateIds = characters.Templates.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+		var roles = new HashSet<string>(StringComparer.Ordinal);
+		var kinds = new HashSet<string>(["square"], StringComparer.Ordinal);
+		IReadOnlyList<string> Validate(string text, IReadOnlySet<string>? quarterKinds) =>
+			OtherText.Validate("text", text, properties, templateIds, roles, quarterKinds: quarterKinds).ToList();
+
+		Assert.That(Validate("Go to {quarter.square:first_upper}.", kinds), Is.Empty);
+		Assert.That(Validate("Go to {quarter.well}.", kinds), Is.EqualTo(new[] { OurResources.EventTextQuarterUnknown.FormatCurrentCulture("text", "well") }));
+		Assert.That(Validate("Go to {quarter}.", kinds), Is.EqualTo(new[] { OurResources.EventTextQuarterUnknown.FormatCurrentCulture("text", "") }));
+
+		// Only hints can name one.
+		Assert.That(Validate("Go to {quarter.square}.", null), Is.EqualTo(new[] { OurResources.EventTextPlaceholderUnknown.FormatCurrentCulture("text", "quarter") }));
 	}
 
 	[Test]
@@ -39,6 +71,7 @@ public sealed class OtherTextTests
 		IReadOnlyList<string> Validate(string text) => OtherText.Validate("text", text, properties, templateIds).ToList();
 
 		Assert.That(Validate("Ask whether {other.gender.pronoun} would like {other.fullName} to come. {{Braces}}"), Is.Empty);
+		Assert.That(Validate("Ask your {other.relation}"), Is.Empty);
 		Assert.That(Validate("Ask {them}"), Is.EqualTo(new[] { OurResources.OtherTextPlaceholderUnknown.FormatCurrentCulture("text", "them") }));
 		Assert.That(Validate("Ask {other"), Is.EqualTo(new[] { OurResources.TemplateMalformed.FormatCurrentCulture("text") }));
 		Assert.That(Validate("Ask {other:shout}"), Is.EqualTo(new[] { OurResources.TemplateFormatUnknown.FormatCurrentCulture("text", "shout") }));

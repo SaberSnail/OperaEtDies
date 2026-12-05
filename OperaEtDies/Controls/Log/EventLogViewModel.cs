@@ -145,6 +145,16 @@ public sealed class LogEntryViewModel(LogEntry entry, string? day, bool startsNe
 	/// The text as plain text.
 	/// </summary>
 	public string Text => string.Concat(Parts.Select(x => x.Text));
+
+	/// <summary>
+	/// Whether it's the player character's thoughts, told by an event, which are set in italics.
+	/// </summary>
+	public bool IsThought => Entry is { Kind: LogEntryKind.Narrated, EventStep.Data.Thought: true };
+
+	/// <summary>
+	/// Whether it's a choice the player made in an event, which is muted, as what the player says is in conversations.
+	/// </summary>
+	public bool IsChoice => Entry.Kind == LogEntryKind.Chose;
 }
 
 /// <summary>

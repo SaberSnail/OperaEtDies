@@ -1,6 +1,7 @@
 using System.IO;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Logging;
+using OperaEtDies.Characters;
 using OperaEtDies.Controls.Game;
 using OperaEtDies.Controls.Loading;
 using OperaEtDies.Controls.LoadGame;
@@ -27,11 +28,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 	/// Creates the window, showing the loading screen until the data is shown (see <see cref="SetData"/>), when the main
 	/// menu takes its place. Mods that are turned off, or replaced by mod folders chosen from the command line, are still
 	/// listed, but aren't loaded. Without settings, the defaults are used, and they aren't kept. The title is the game's,
-	/// if it's known before the rest of the data loads, or the engine's name.
+	/// if it's known before the rest of the data loads, or the engine's name. The start options from the command line set up
+	/// each new game, and can start one as soon as the data is shown.
 	/// </summary>
-	public MainWindowViewModel(Random random, IFolderPicker? folderPicker = null, bool areModsEnabled = true, bool isDeveloper = false, bool areModsOverridden = false, AppSettings? settings = null, string? title = null)
+	public MainWindowViewModel(Random random, IFolderPicker? folderPicker = null, bool areModsEnabled = true, bool isDeveloper = false, bool areModsOverridden = false, AppSettings? settings = null, string? title = null,
+		GameStartOptions? startOptions = null)
 	{
 		m_random = random;
+		m_startOptions = startOptions ?? new GameStartOptions();
 		m_folderPicker = folderPicker ?? new FolderPicker();
 		m_areModsEnabled = areModsEnabled;
 		m_areModsOverridden = areModsOverridden;
@@ -131,6 +135,14 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 		if (m_screen == m_loadingScreen)
 			Screen = MainMenu;
 
+		// A new game asked for on the command line starts as soon as the data is first shown, with a random player.
+		if (m_startOptions.IsNewGame && !m_isNewGameStarted && gameData is not null && loadErrors.Count == 0)
+		{
+			m_isNewGameStarted = true;
+			var random = CreateNewGameRandom();
+			StartNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		}
+
 		// Commands only check whether they can run after input, so make sure they see the new data.
 		System.Windows.Input.CommandManager.InvalidateRequerySuggested();
 	}
@@ -144,7 +156,10 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 		if (SavePrompt is null)
 		{
 			if (m_game is { } game)
+			{
 				game.TimeRunner.Stop();
+				game.ReportUiUsed(Data.UiParts.MainMenu);
+			}
 			MainMenu.SaveStatus = null;
 			Screen = MainMenu;
 		}
@@ -339,7 +354,7 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 	private void ShowNewGame()
 	{
 		CloseNewGame();
-		var newGame = new NewGameViewModel(m_gameData!, m_random, IsDeveloper);
+		var newGame = new NewGameViewModel(m_gameData!, m_random);
 		newGame.StartGameRequested += OnStartGameRequested;
 		newGame.BackRequested += OnNewGameBackRequested;
 		m_newGame = newGame;
@@ -517,10 +532,26 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 
 	private void OnStartGameRequested(object? sender, GenericEventArgs<NewGameSettings> e)
 	{
-		var gameData = m_gameData!;
-		Log.Info($"Starting new game as {e.Value.Player.GetFullName(gameData.CharacterTemplates)}");
-		OpenGame(GameWorld.CreateNewGame(gameData, e.Value.Player, m_random));
+		StartNewGame(m_gameData!, e.Value.Player, CreateNewGameRandom());
 	}
+
+	/// <summary>
+	/// Starts a new game as a player, set up by the start options from the command line.
+	/// </summary>
+	private void StartNewGame(GameData gameData, CharacterTraits player, Random random)
+	{
+		Log.Info($"Starting new game as {player.GetFullName(gameData.CharacterTemplates)}");
+		var world = GameWorld.CreateNewGame(gameData, player, random);
+		foreach (var error in m_startOptions.Apply(world))
+			Log.Error($"Couldn't apply a start option: {error}");
+		OpenGame(world);
+	}
+
+	/// <summary>
+	/// Gets the random numbers for a new game: from the seed on the command line, so the game can be repeated, or else the
+	/// window's own.
+	/// </summary>
+	private Random CreateNewGameRandom() => m_startOptions.Seed is { } seed ? new Random(seed) : m_random;
 
 	// Going back keeps the new game being set up, so the player can return to it.
 	private void OnNewGameBackRequested(object? sender, EventArgs e) => Screen = MainMenu;
@@ -556,6 +587,8 @@ public sealed class MainWindowViewModel : ViewModelBase, IDisposable
 	private static ILogSource Log { get; } = LogManager.CreateLogSource(nameof(MainWindowViewModel));
 
 	private readonly Random m_random;
+	private readonly GameStartOptions m_startOptions;
+	private bool m_isNewGameStarted;
 	private readonly IFolderPicker m_folderPicker;
 	private readonly bool m_areModsEnabled;
 	private readonly bool m_areModsOverridden;

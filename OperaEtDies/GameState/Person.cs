@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Text.Json;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
@@ -11,7 +11,7 @@ namespace OperaEtDies.GameState;
 /// <summary>
 /// A person in the game world, including the player.
 /// </summary>
-public sealed class Person : NotifyPropertyChangedBase, IWorldObject
+public sealed class Person : NotifyPropertyChangedBase, IWorldObject, IConditionSubject
 {
 	/// <summary>
 	/// Creates a person in a location at the given time, with no goal and every need at 0. The traits must include the at
@@ -104,12 +104,89 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 	/// </summary>
 	public string? GetConditionValueId(string propertyId) => m_gameData.CharacterProperties.Find(propertyId)?.GetConditionValueId(m_traits.Values.GetValueOrDefault(propertyId));
 
+	string? IConditionSubject.GetValueId(string id) => GetConditionValueId(id);
+
+	int? IConditionSubject.GetNumber(string id) => m_traits.Values.GetValueOrDefault(id) is int number ? number : null;
+
+	bool IConditionSubject.GetFlag(string id) => id switch
+	{
+		Condition.AsleepFlag => IsAsleep,
+		Condition.AwayFlag => IsAway,
+		_ => m_traits.Values.GetValueOrDefault(id) is true,
+	};
+
+	/// <summary>
+	/// Whether the person is away from the village, beyond it. They don't act on their own needs, which don't change
+	/// while they're away, and the player can't see them.
+	/// </summary>
+	public bool IsAway => m_location.IsBeyond;
+
+	bool IConditionSubject.HasVisibleValue(string id) => m_traits.HasValue(id);
+
+	NeedStatus? IConditionSubject.GetNeed(string id) => GetNeedForConditions(id);
+
+	bool IConditionSubject.IsCast(string id) => m_cast.Contains(id);
+
+	/// <summary>
+	/// The ids of the parts in the story's cast the person fills, in the order they were given.
+	/// </summary>
+	public IReadOnlyList<string> Cast => m_cast;
+
+	/// <summary>
+	/// Gives the person a part in the cast. Whoever else had it must have lost it first.
+	/// </summary>
+	internal void AddCast(string id)
+	{
+		if (!m_cast.Contains(id))
+		{
+			m_cast.Add(id);
+			RaisePropertyChanged(nameof(Cast));
+		}
+	}
+
+	/// <summary>
+	/// Takes a part in the cast away from the person.
+	/// </summary>
+	internal void RemoveCast(string id)
+	{
+		if (m_cast.Remove(id))
+			RaisePropertyChanged(nameof(Cast));
+	}
+
+	/// <summary>
+	/// Gets how far along one of the person's needs is, for conditions, as of the last time their needs (and for a need
+	/// the family shares, their family's) were brought up to date: a level need's level and named level, or what's done of
+	/// a quota need this period by the person, or for a need the family shares, by the family, and whether its quota is
+	/// met. Null if they don't have the need.
+	/// </summary>
+	internal NeedStatus? GetNeedForConditions(string id)
+	{
+		if (m_gameData.Schedules.Needs.FirstOrDefault(x => x.Id == id) is not { } need || !Scheduler.HasNeed(this, need))
+			return null;
+		if (need.Kind == NeedKind.Level)
+		{
+			var level = GetLevel(need);
+			return new NeedStatus(Level: level, LevelId: need.Levels?.LastOrDefault(x => x.Minimum <= level)?.Id);
+		}
+
+		var people = need.SharedByFamily ? Family.Members : [this];
+		var done = people.Sum(x => x.GetProgress(need));
+		var quota = need.IsRuns ? need.GetQuotaRuns(people.Count) : need.GetQuotaMinutes(people.Count);
+		return new NeedStatus(Done: done, Met: done >= quota);
+	}
+
 	public string FullName => m_fullName;
 
 	/// <summary>
 	/// Creates the text a character placeholder would have for the person, as far as can be seen through their clothing,
 	/// such as "gender.pronoun" for a property's text, or "subject" for a character template.
 	/// </summary>
+	/// <summary>
+	/// How the person is related to the player, such as "wife" or "daughter", from the data's player relations. Null for
+	/// the player, for anyone outside the player's family, and for a relation the data doesn't name.
+	/// </summary>
+	public string? PlayerRelation => !IsPlayer && Family.Members.Any(x => x.IsPlayer) ? m_gameData.Relationships.GetPlayerRelation(this) : null;
+
 	public string FormatPlaceholder(string placeholder) =>
 		m_traits.FormatPlaceholder(m_gameData.CharacterTemplates, placeholder, m_gameData.GetObscuring(Clothing.Pieces.Select(x => x.Clothing)));
 
@@ -155,6 +232,61 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 	public Location Workplace => Business?.Location ?? Home;
 
 	/// <summary>
+	/// Sets whether a flag character property is set. A flag that isn't set has no value.
+	/// </summary>
+	public void SetFlag(string propertyId, bool isSet)
+	{
+		if (isSet != m_traits.Values.GetValueOrDefault(propertyId) is true)
+		{
+			using (ScopedPropertyChange(nameof(Traits), nameof(Description)))
+			{
+				m_traits = isSet ? m_traits.With(propertyId, true) : m_traits.Without(propertyId);
+				m_description = null;
+			}
+		}
+	}
+
+	/// <summary>
+	/// Sets the value of a character property, of the kind <see cref="CharacterTraits"/> holds: a string, an integer, a
+	/// <see cref="CharacterPropertyOption"/> of the property, or true for a flag. Null, or false for a flag, takes its value
+	/// away.
+	/// </summary>
+	internal void SetPropertyValue(string propertyId, object? value)
+	{
+		var property = m_gameData.CharacterProperties.Get(propertyId);
+		var isValid = value switch
+		{
+			null or false => true,
+			true => property.Type == CharacterPropertyType.Flag,
+			int => property.Type == CharacterPropertyType.Integer,
+			string => property.Type == CharacterPropertyType.String,
+			CharacterPropertyOption option => property.Type == CharacterPropertyType.ValueList && (property.Values?.Contains(option) ?? false),
+			_ => false,
+		};
+		if (!isValid)
+			throw new ArgumentException($"{value} isn't a value of the property \"{propertyId}\".", nameof(value));
+
+		using (ScopedPropertyChange(nameof(Traits), nameof(Description)))
+		{
+			m_traits = value is null or false ? m_traits.Without(propertyId) : m_traits.With(propertyId, value);
+			m_description = null;
+		}
+	}
+
+	/// <summary>
+	/// Sets the value of a value list character property to the value with an id.
+	/// </summary>
+	internal void SetValue(string propertyId, string valueId)
+	{
+		var option = m_gameData.CharacterProperties.Get(propertyId).Values!.First(x => x.Id == valueId);
+		using (ScopedPropertyChange(nameof(Traits), nameof(Description)))
+		{
+			m_traits = m_traits.With(propertyId, option);
+			m_description = null;
+		}
+	}
+
+	/// <summary>
 	/// Sets the value of an integer character property, such as a developer changing the player's boldness.
 	/// </summary>
 	internal void SetInteger(string propertyId, int value)
@@ -188,8 +320,8 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 
 	/// <summary>
 	/// Where the person is, for drawing their portrait: a business's place is the workplace of its profession, and a
-	/// house is a home, unless it's the person's own home and they're working from it. Anywhere else is its kind of
-	/// quarter. It's under the current <see cref="Sky"/>.
+	/// house is a home, unless it's the person's own home and they're working from it. A house out in the open, and
+	/// anywhere else, is its kind of quarter. It's under the current <see cref="Sky"/>.
 	/// </summary>
 	public PortraitPlace? PortraitPlace
 	{
@@ -197,7 +329,8 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 		{
 			var location = Location;
 			var place = location.BusinessProfession is { } businessProfession ? Data.PortraitPlace.InWorkplace(businessProfession) :
-				location.IsHouse ? (location == Workplace && IsAtWork && Profession is { } profession ? Data.PortraitPlace.InWorkplace(profession) : Data.PortraitPlace.Home) :
+				location.Template is HouseTemplate { Outdoors: false } ? (location == Workplace && IsAtWork && Profession is { } profession ? Data.PortraitPlace.InWorkplace(profession) : Data.PortraitPlace.Home) :
+
 				location.QuarterKind is { } quarterKind ? Data.PortraitPlace.InQuarter(quarterKind) : null;
 			return place?.WithSky(m_sky);
 		}
@@ -382,6 +515,29 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 	}
 
 	/// <summary>
+	/// Drops every task at the given time, such as when something stops what the person is doing. Time a "do" step took
+	/// from the time chosen for their current sequence (see <see cref="StepSequence.MinutesLeft"/>) that its tasks hadn't
+	/// spent yet is given back to it, so a shift that's interrupted still gets its whole time.
+	/// </summary>
+	internal void DropTasks(TimePoint time)
+	{
+		if (Current is { Need: { } need, MinutesLeft: not null } current)
+		{
+			var steps = current.Source.Steps;
+			var unspent = 0L;
+			for (var index = 0; index < m_tasks.Count; index++)
+			{
+				if (m_tasks[index] is BusyTask { Minutes: { } busy, Step: { } step, IsAside: false } task && step < steps.Count && need.TakesChosenTime(steps[step]))
+					unspent += index == 0 && m_taskEnd is { } end ? Math.Max(m_gameData.Calendar.GetTotalMinutes(end - time), 0) : task.ResumeMinutes ?? busy;
+			}
+
+			current.MinutesLeft += (int) unspent;
+		}
+
+		SetTasks([]);
+	}
+
+	/// <summary>
 	/// Drops every task but the one the person is doing, which they finish before going on, such as when someone they were
 	/// following lets them go while they're changing clothes.
 	/// </summary>
@@ -526,8 +682,9 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 				goal.Kind == NeedKind.Level || (busy.Step is { } step ? step < goal.Steps.Count && goal.Steps[step].MeetsQuota : !goal.IsRuns) ? goal : null,
 			TalkTask talk => talk.Need,
 			FollowTask follow => GetNeedMetFollowing(follow.Leader),
-			MeetTask { Appointment: { } appointment } when appointment.Worker == this && appointment.Need.GetAppointmentSteps(appointment.Step) is { } steps &&
-				appointment.Need.Steps[steps.Meet].MeetsQuota && appointment.Need.Quota?.Time is not null => appointment.Need,
+			MeetTask { Appointment: { Need: { } need } appointment } when appointment.Worker == this && need.GetAppointmentSteps(appointment.Step) is { } steps &&
+				need.Steps[steps.Meet].MeetsQuota && need.Quota?.Time is not null => need,
+
 			_ => null,
 		};
 	}
@@ -538,21 +695,17 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 	/// </summary>
 	private Need? GetNeedMetFollowing(Person leader) =>
 		leader.CurrentTask is BusyTask { Step: { } step, IsAside: false } && leader.Current is { Partner: { } partner } current && partner == this &&
-		step < current.Need.Steps.Count && current.Need.Steps[step] is { Kind: StepKind.Do, PartnerMeets: { } id }
+		step < current.Source.Steps.Count && current.Source.Steps[step] is { Kind: StepKind.Do, PartnerMeets: { } id }
 			? m_gameData.Schedules.Needs.FirstOrDefault(x => x.Id == id && Scheduler.HasNeed(this, x))
 			: null;
 
 	public WorldObjectRecord CreateRecord() =>
-		new PersonRecord(Id, IsPlayer, Role, m_location.Id, m_traits.Values.ToDictionary(x => x.Key, x => JsonSerializer.SerializeToElement(x.Value switch
-		{
-			CharacterPropertyOption option => option.Id,
-			var value => value,
-		}), StringComparer.Ordinal), m_tasks.Select(x => x.CreateRecord()).ToList(), m_taskEnd?.SaveToString(),
+		new PersonRecord(Id, IsPlayer, Role, m_location.Id, m_traits.Values.ToDictionary(x => x.Key, x => PropertyValues.SaveValue(x.Value), StringComparer.Ordinal), m_tasks.Select(x => x.CreateRecord()).ToList(), m_taskEnd?.SaveToString(),
 			m_levels.ToDictionary(x => x.Key, x => x.Value / (double) LevelUnits, StringComparer.Ordinal), new Dictionary<string, long>(m_progress, StringComparer.Ordinal),
 			m_goalChoice?.CreateRecord(), m_sightings.Count == 0 ? null : m_sightings.Select(x => x.Value.CreateRecord(x.Key)).ToList(), m_talkRequest?.Id, HasNapped,
-			Inventory.CreateRecord(), Clothing.CreateRecord(), m_sequences.Count == 0 ? null : m_sequences.Select(x => x.CreateRecord()).ToList(),
+			Inventory.CreateRecord(), Clothing.CreateRecord(), m_sequences.Where(x => x.Run?.Sequence != x).Select(x => x.CreateRecord()).ToList() is { Count: > 0 } sequences ? sequences : null,
 			m_replacedClothes.Count == 0 ? null : m_replacedClothes.Select(x => new ReplacedClothesRecord(x.Key.Id, x.Value.Select(y => y.Id).ToList())).ToList(),
-			m_askRequest?.Id, m_startRequest?.Id, m_destination?.Id);
+			m_askRequest?.Id, m_startRequest?.Id, m_destination?.Id, m_cast.Count == 0 ? null : [.. m_cast]);
 
 	internal void SetFamily(Family family) => m_family = family;
 
@@ -688,7 +841,8 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 			StartPeriods(m_needsTime);
 
 			// Levels change by whole units each minute, so they come out the same however often they're brought up to date.
-			var minutes = calendar.GetTotalMinutes(time - m_needsTime);
+			// Nothing changes while the person is away.
+			var minutes = IsAway ? 0 : calendar.GetTotalMinutes(time - m_needsTime);
 			var active = ActiveNeed;
 			foreach (var need in m_gameData.Schedules.Needs.Where(x => x.Kind == NeedKind.Level))
 			{
@@ -754,6 +908,8 @@ public sealed class Person : NotifyPropertyChangedBase, IWorldObject
 	private readonly string m_fullName;
 	private readonly Collection<PersonTask> m_tasks;
 	private readonly Collection<OwnedOutfit> m_outfits;
+	private readonly Collection<string> m_cast = [];
+
 	/// <summary>
 	/// Gets how many units a level changes by each minute, for a change of so much each hour.
 	/// </summary>
@@ -804,7 +960,8 @@ public sealed record PersonRecord(WorldId Id, bool IsPlayer, FamilyRole Role, Wo
 	IReadOnlyList<PersonTaskRecord> Tasks, string? TaskEnd, IReadOnlyDictionary<string, double> Needs, IReadOnlyDictionary<string, long> Progress,
 	GoalChoiceRecord? GoalChoice = null, IReadOnlyList<SightingRecord>? Sightings = null, WorldId? TalkRequest = null, bool HasNapped = false,
 	IReadOnlyList<WorldId>? Inventory = null, IReadOnlyList<WorldId>? Clothing = null, IReadOnlyList<StepSequenceRecord>? Sequences = null,
-	IReadOnlyList<ReplacedClothesRecord>? ReplacedClothes = null, WorldId? AskRequest = null, WorldId? StartRequest = null, WorldId? Destination = null)
+	IReadOnlyList<ReplacedClothesRecord>? ReplacedClothes = null, WorldId? AskRequest = null, WorldId? StartRequest = null, WorldId? Destination = null,
+	IReadOnlyList<string>? Cast = null)
 	: WorldObjectRecord(Id)
 {
 	internal override IWorldObject Create(WorldLoader loader)
@@ -814,14 +971,7 @@ public sealed record PersonRecord(WorldId Id, bool IsPlayer, FamilyRole Role, Wo
 		foreach (var (propertyId, element) in Traits)
 		{
 			var property = WorldLoader.GetData(gameData.CharacterProperties, propertyId, "character property");
-			object? value = (property.Type, element.ValueKind) switch
-			{
-				(CharacterPropertyType.String, JsonValueKind.String) => element.GetString(),
-				(CharacterPropertyType.Integer, JsonValueKind.Number) when element.TryGetInt32(out var number) => number,
-				(CharacterPropertyType.ValueList, JsonValueKind.String) => property.Values?.FirstOrDefault(x => x.Id == element.GetString()),
-				_ => null,
-			};
-			values.Add(propertyId, value ?? throw new SaveLoadException(OurResources.SaveTraitValueInvalid.FormatCurrentCulture(Id, element.GetRawText(), propertyId)));
+			values.Add(propertyId, PropertyValues.LoadValue(property, element) ?? throw new SaveLoadException(OurResources.SaveTraitValueInvalid.FormatCurrentCulture(Id, element.GetRawText(), propertyId)));
 		}
 
 		var traits = new CharacterTraits(values);
@@ -831,6 +981,13 @@ public sealed record PersonRecord(WorldId Id, bool IsPlayer, FamilyRole Role, Wo
 
 		var person = new Person(Id, gameData, traits, Role, IsPlayer, loader.Get<Location>(Location), loader.Time);
 		person.HasNapped = HasNapped;
+		foreach (var castId in Cast ?? [])
+		{
+			if (!gameData.Schedules.Cast.Any(x => x.Id == castId))
+				throw new SaveLoadException(OurResources.SaveDataNotFound.FormatCurrentCulture("part in the cast", castId));
+			person.AddCast(castId);
+		}
+
 		foreach (var (needId, level) in Needs)
 		{
 			var need = GetNeed(gameData, needId);
@@ -852,8 +1009,8 @@ public sealed record PersonRecord(WorldId Id, bool IsPlayer, FamilyRole Role, Wo
 		foreach (var sequenceRecord in Sequences ?? [])
 		{
 			if (sequenceRecord.Step < 0 || sequenceRecord.MinutesLeft is < 0)
-				throw new SaveLoadException(OurResources.SaveStepsInvalid.FormatCurrentCulture(Id, sequenceRecord.Need));
-			sequences.Add(sequenceRecord.Load(loader, x => GetNeed(gameData, x)));
+				throw new SaveLoadException(OurResources.SaveStepsInvalid.FormatCurrentCulture(Id, sequenceRecord.SourceName));
+			sequences.Add(sequenceRecord.Load(loader));
 		}
 
 		loader.Defer(() => person.LoadSchedule(sequences, Tasks.Select(x => x.Create(loader)).ToList(), TaskEnd is null || Tasks.Count == 0 ? null : LoadTime(gameData, TaskEnd),

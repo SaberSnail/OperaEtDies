@@ -11,7 +11,7 @@ public sealed class ModestyRule : IIdentified
 	/// <summary>
 	/// A condition on character properties that must be met for a character to follow the rule.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The least modesty in each slot, keyed by slot id, as a list of minimums in order of comfort: each applies from its

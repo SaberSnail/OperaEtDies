@@ -19,6 +19,15 @@ public sealed class PlayerStepsTests
 		var laundry = GetNeed(world, "laundry");
 		player.Location = player.Home;
 
+		// Laundry can't be started before its hours, from 7:00.
+		var calendar = world.GameData.Calendar;
+		Assert.That(calendar.GetParts(world.Time).Hour, Is.LessThan(7));
+		Assert.That(world.GetPlayerStartChoices().Single(x => x.Need == laundry).Block, Is.EqualTo(PlayerStartBlock.Closed));
+		await world.AdvanceTimeAsync(calendar.GetStartOfDay(world.Time) + calendar.CreateTimeOffset(0, 8, 0) - world.Time);
+		foreach (var member in player.Family.Members)
+			member.SetProgress(laundry, 0);
+		player.Location = player.Home;
+
 		// Starting laundry at home, the player is already where its first step goes, so gathering the washing is next.
 		var choice = world.GetPlayerStartChoices().Single(x => x.Need == laundry);
 		Assert.That((choice.CanStart, choice.IsInProgress), Is.EqualTo((true, false)));
@@ -262,6 +271,30 @@ public sealed class PlayerStepsTests
 		Assert.That(loaded.Player.Current?.Step, Is.EqualTo(player.Current!.Step));
 		Assert.That(loaded.Player.Current!.Bundles["water"].Title, Is.EqualTo("Bucket of water"));
 		Assert.That(SaveFile.Create(loaded, settings, DateTimeOffset.UnixEpoch).Serialize(), Is.EqualTo(json));
+	}
+
+	[Test]
+	public void AChoreOthersPlanToFinishIsntDoneButCantBeStarted()
+	{
+		var (world, _) = CreateWorld();
+		var player = world.Player;
+		var water = GetNeed(world, "water");
+		var others = player.Family.Members.Where(x => !x.IsPlayer).ToList();
+		Assume.That(others, Is.Not.Empty);
+
+		// The others set off for water, and the player has done the rest of today's runs, which leaves nothing for them.
+		foreach (var other in others)
+			Scheduler.StartSequence(other, water, 0, null, [], null);
+		var runs = 0L;
+		while (Scheduler.GetRemainingMinutes(player, water, world.Time) > 0)
+			player.SetProgress(water, ++runs);
+		Assume.That(Scheduler.GetUndoneMinutes(player, water, world.Time), Is.GreaterThan(0));
+		Assert.That(world.GetPlayerStartChoices().Single(x => x.Need == water).Block, Is.EqualTo(PlayerStartBlock.Planned));
+
+		// Once the rest is done, it's done.
+		foreach (var other in others)
+			other.SetProgress(water, 1);
+		Assert.That(world.GetPlayerStartChoices().Single(x => x.Need == water).Block, Is.EqualTo(PlayerStartBlock.Done));
 	}
 
 	/// <summary>

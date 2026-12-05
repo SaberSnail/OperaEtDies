@@ -17,23 +17,20 @@ public sealed class ModEditorFormTests
 	}
 
 	[Test]
-	public void WhoSuggestsFamilyAlongWithTheProperties()
+	public void CharacterChecksSuggestThePropertiesAndHowTheOtherIsRelated()
 	{
 		var gameData = (JsonObject) JsonNode.Parse("""{ "properties": [ { "id": "gender", "values": [ { "id": "female" } ] } ] }""")!;
 		var catalog = new IdCatalog(gameData, []);
 
-		// A step's who can also say whether someone is family.
-		foreach (var name in new[] { "values", "notValues" })
-		{
-			var who = DataReferences.Find(DataSchema.GetFields(typeof(StepWho)).Single(x => x.Name == name))!;
-			Assert.That(catalog.GetIds(who.Key!, null), Is.EqualTo(new[] { "gender", StepWho.FamilyKey }), name);
-			Assert.That(catalog.GetIds(who.Value!, StepWho.FamilyKey), Is.EqualTo(new[] { StepWho.FamilyMember, StepWho.FamilyOther }), name);
-			Assert.That(catalog.GetIds(who.Value!, "gender"), Is.EqualTo(new[] { "female" }), name);
-		}
+		// A character's flags can also say whether the other character is in the household or a friend, and whether a character
+		// in the world is asleep.
+		var flags = DataReferences.Find(DataSchema.GetFields(typeof(CharacterCheck)).Single(x => x.Name == "flags"))!;
+		Assert.That(catalog.GetIds(flags.Key!, null), Is.EqualTo(new[] { "gender", Condition.HouseholdFlag, Condition.FriendFlag, Condition.AsleepFlag, Condition.AwayFlag }));
 
-		// Other conditions only suggest the properties.
-		var condition = DataReferences.Find(DataSchema.GetFields(typeof(CharacterCondition)).Single(x => x.Name == "values"))!;
-		Assert.That(catalog.GetIds(condition.Key!, null), Is.EqualTo(new[] { "gender" }));
+		// Values suggest the properties, and their values.
+		var values = DataReferences.Find(DataSchema.GetFields(typeof(CharacterCheck)).Single(x => x.Name == "values"))!;
+		Assert.That(catalog.GetIds(values.Key!, null), Is.EqualTo(new[] { "gender" }));
+		Assert.That(catalog.GetIds(values.Value!, "gender"), Is.EqualTo(new[] { "female" }));
 	}
 
 	[Test]
@@ -282,11 +279,12 @@ public sealed class ModEditorFormTests
 		var gameData = (JsonObject) JsonNode.Parse("""
 			{ "properties": [ { "id": "hair", "values": [ { "id": "red", "groups": [ "bright" ] }, { "id": "brown" } ] } ] }
 			""")!;
-		var piece = ModPiece.Item("professions", JsonNode.Parse("""{ "id": "smith", "when": { "values": { "hair": [ "red" ] } } }"""));
+		var piece = ModPiece.Item("professions", JsonNode.Parse("""{ "id": "smith", "when": { "self": { "values": { "hair": [ "red" ] } } } }"""));
 
 		var form = FormViewModel.Create(piece, new IdCatalog(gameData, []), isReadOnly: false, _ => { })!;
 		var when = (ObjectFieldViewModel) ((ObjectFieldViewModel) form.Root).Fields.Single(x => x.Label == "when");
-		var values = (MapFieldViewModel) when.Fields.Single(x => x.Label == "values");
+		var self = (ObjectFieldViewModel) when.Fields.Single(x => x.Label == "self");
+		var values = (MapFieldViewModel) self.Fields.Single(x => x.Label == "values");
 		var list = (ListFieldViewModel) values.Entries.Single().Field;
 		var item = (TextFieldViewModel) list.Items.Single().Field;
 
@@ -454,7 +452,7 @@ public sealed class ModEditorFormTests
 	}
 
 	[TestCase("portraitColors[cloth].variants", true)]
-	[TestCase("portraitColors[cloth].variants[0].when.values.profession", true)]
+	[TestCase("portraitColors[cloth].variants[0].when.self.values.profession", true)]
 	[TestCase("properties", true)]
 	[TestCase("game.title", true)]
 	[TestCase("portraitColors[cloth].variantz", false)]

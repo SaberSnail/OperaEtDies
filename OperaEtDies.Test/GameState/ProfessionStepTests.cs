@@ -22,7 +22,7 @@ public sealed class ProfessionStepTests
 
 		// The work need starts by choosing the steps of the person's business's profession, or its own.
 		Assert.That(work.Steps[0] is { Kind: StepKind.Choose, First: true }, Is.True);
-		Assert.That(work.GetOptions(0).Select(x => x.Option.When?.BusinessProfession), Is.EqualTo(new[] { "miller", null }));
+		Assert.That(work.GetOptions(0).Select(x => x.Option.When?.Steps?.BusinessProfession), Is.EqualTo(new[] { "miller", null }));
 		Assert.That((work.IsWork, work.Place), Is.EqualTo((true, (NeedPlace?) NeedPlace.Workplace)));
 		Assert.That(work.GetActivityAt(_ => true, "miller"), Is.EqualTo("Grinding for a neighbor"));
 		Assert.That(work.GetActivityAt(_ => true, "smith"), Is.EqualTo("Work"));

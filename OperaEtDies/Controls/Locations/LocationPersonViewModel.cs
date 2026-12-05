@@ -38,7 +38,7 @@ public sealed class LocationPersonViewModel : ViewModelBase
 		m_examine = examine;
 		m_talk = person.IsPlayer ? null : talk;
 		IsYou = labelRelations is not null && person.IsPlayer;
-		var relation = labelRelations is not null && !IsYou && person.Family.Members.Any(x => x.IsPlayer) ? labelRelations.GetPlayerRelation(person.GetConditionValueId) : null;
+		var relation = labelRelations is not null && !IsYou && person.Family.Members.Any(x => x.IsPlayer) ? labelRelations.GetPlayerRelation(person) : null;
 		PlayerLabel = IsYou ? OurResources.ThisIsYou : relation is null ? null : OurResources.ThisIsYourRelation.FormatCurrentCulture(relation);
 		Relation = IsYou ? OurResources.RelationYou : relation is null ? null : OurResources.RelationYour.FormatCurrentCulture(relation);
 

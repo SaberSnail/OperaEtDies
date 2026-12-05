@@ -7,7 +7,7 @@ namespace OperaEtDies.Data;
 /// </summary>
 public sealed class FrequencyOverride
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	public required FrequencyLevel Frequency { get; init; }
 }

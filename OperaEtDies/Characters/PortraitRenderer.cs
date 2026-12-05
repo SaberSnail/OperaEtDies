@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Media;
 using OperaEtDies.Data;
+using Condition = OperaEtDies.Data.Condition;
 
 namespace OperaEtDies.Characters;
 
@@ -46,8 +47,8 @@ public sealed class PortraitRenderer
 	/// </summary>
 	public IReadOnlyList<string> GetLayerIds(CharacterTraits traits, PortraitPlace? place, PortraitClothing clothing)
 	{
-		var getValueId = GetValueIdFunc(traits);
-		return m_layers.Where(x => x.Layer.IsDrawn(getValueId, place, clothing)).Select(x => x.Layer.Id).ToList();
+		var subject = GetSubject(traits);
+		return m_layers.Where(x => x.Layer.IsDrawn(subject, place, clothing)).Select(x => x.Layer.Id).ToList();
 	}
 
 	/// <summary>
@@ -64,10 +65,10 @@ public sealed class PortraitRenderer
 	/// </summary>
 	public DrawingImage Render(CharacterTraits traits, PortraitPlace? place, PortraitClothing clothing, Func<int, bool?>? layerOverride, Func<int, int, bool?>? shapeOverride)
 	{
-		var getValueId = GetValueIdFunc(traits);
-		var colors = GetColors(getValueId);
-		var scales = GetScales(getValueId);
-		var offsets = GetOffsets(getValueId);
+		var subject = GetSubject(traits);
+		var colors = GetColors(subject);
+		var scales = GetScales(subject);
+		var offsets = GetOffsets(subject);
 
 		var portrait = new DrawingGroup { ClipGeometry = m_bounds };
 
@@ -77,7 +78,7 @@ public sealed class PortraitRenderer
 		// The cuts of the layers that are drawn, which cut away parts of the layers under them.
 		var cuts = m_layers
 			.Select((layer, index) => (Layer: layer, Index: index))
-			.Where(x => x.Layer.Cut is not null && (layerOverride?.Invoke(x.Index) ?? x.Layer.Layer.IsDrawn(getValueId, place, clothing)))
+			.Where(x => x.Layer.Cut is not null && (layerOverride?.Invoke(x.Index) ?? x.Layer.Layer.IsDrawn(subject, place, clothing)))
 			.Select(x => (x.Index, x.Layer.Layer.Cut!, Geometry: Transform(x.Layer.Cut!, CombineTransforms(scales.GetValueOrDefault(x.Layer.Layer.Scale ?? ""), offsets.GetValueOrDefault(x.Layer.Layer.Offset ?? "")))))
 			.ToList();
 
@@ -87,11 +88,11 @@ public sealed class PortraitRenderer
 		for (var layerIndex = 0; layerIndex < m_layers.Count; layerIndex++)
 		{
 			var layer = m_layers[layerIndex];
-			var isLayerDrawn = layer.Layer.IsDrawn(getValueId, place, clothing);
+			var isLayerDrawn = layer.Layer.IsDrawn(subject, place, clothing);
 			var offset = offsets.GetValueOrDefault(layer.Layer.Offset ?? "");
 			var index = layerIndex;
 			bool IsDrawn(int shapeIndex) =>
-				IsShapeDrawn(isLayerDrawn, CharacterCondition.IsMet(layer.Shapes[shapeIndex].Shape.When, getValueId), layerOverride?.Invoke(index), shapeOverride?.Invoke(index, shapeIndex));
+				IsShapeDrawn(isLayerDrawn, Condition.IsMet(layer.Shapes[shapeIndex].Shape.When, subject), layerOverride?.Invoke(index), shapeOverride?.Invoke(index, shapeIndex));
 
 			// The layer goes in a group of its own when it's clipped, by the cuts of the layers over it or to the character.
 			var layerCuts = cuts.Where(x => x.Index > index && x.Item2.AppliesTo(layer.Layer)).Select(x => x.Geometry).ToList();
@@ -110,12 +111,12 @@ public sealed class PortraitRenderer
 				if (IsDrawn(shapeIndex))
 				{
 					var shape = layer.Shapes[shapeIndex];
-					layerColors ??= GetLayerColors(layer.Layer, clothing, colors, getValueId);
+					layerColors ??= GetLayerColors(layer.Layer, clothing, colors, subject);
 					if (shape.Include is { } set)
 					{
 						if (shape.Shape.Clip)
 							clip ??= GetClip(layer, scales, offset, IsDrawn);
-						target.Children.Add(CreateIncludeDrawing(set, shape.Shape.Clip ? clip : null, layerColors, getValueId, x => CombineTransforms(scales.GetValueOrDefault(x.Scale ?? set.Set.Scale ?? layer.Layer.Scale ?? ""), offset)));
+						target.Children.Add(CreateIncludeDrawing(set, shape.Shape.Clip ? clip : null, layerColors, subject, x => CombineTransforms(scales.GetValueOrDefault(x.Scale ?? set.Set.Scale ?? layer.Layer.Scale ?? ""), offset)));
 					}
 					else
 					{
@@ -147,7 +148,7 @@ public sealed class PortraitRenderer
 	/// <summary>
 	/// Works out every portrait color for a character, by id.
 	/// </summary>
-	public IReadOnlyDictionary<string, Color> GetColors(CharacterTraits traits) => GetColors(GetValueIdFunc(traits));
+	public IReadOnlyDictionary<string, Color> GetColors(CharacterTraits traits) => GetColors(GetSubject(traits));
 
 	/// <summary>
 	/// Gets every shape of every layer as it's placed in a character's portrait in a place wearing clothing, from bottom
@@ -156,14 +157,14 @@ public sealed class PortraitRenderer
 	/// </summary>
 	public IReadOnlyList<PortraitShapePlacement> GetShapePlacements(CharacterTraits traits, PortraitPlace? place, PortraitClothing clothing)
 	{
-		var getValueId = GetValueIdFunc(traits);
-		var scales = GetScales(getValueId);
-		var offsets = GetOffsets(getValueId);
+		var subject = GetSubject(traits);
+		var scales = GetScales(subject);
+		var offsets = GetOffsets(subject);
 		var placements = new List<PortraitShapePlacement>();
 		for (var layerIndex = 0; layerIndex < m_layers.Count; layerIndex++)
 		{
 			var layer = m_layers[layerIndex];
-			var isLayerConditionMet = layer.Layer.IsConditionMet(getValueId, place);
+			var isLayerConditionMet = layer.Layer.IsConditionMet(subject, place);
 			var isPlaceMet = layer.Layer.IsPlaceMet(place);
 			var isClothingMet = layer.Layer.IsClothingMet(clothing);
 			var offset = offsets.GetValueOrDefault(layer.Layer.Offset ?? "");
@@ -178,7 +179,7 @@ public sealed class PortraitRenderer
 					IsLayerConditionMet = isLayerConditionMet,
 					IsPlaceMet = isPlaceMet,
 					IsClothingMet = isClothingMet,
-					IsShapeConditionMet = CharacterCondition.IsMet(shape.Shape.When, getValueId),
+					IsShapeConditionMet = Condition.IsMet(shape.Shape.When, subject),
 				});
 			}
 		}
@@ -209,16 +210,15 @@ public sealed class PortraitRenderer
 	private static ParsedShape Parse(PortraitShape shape, ParsedShapeSet? include) =>
 		new(shape, shape.Path is { } path && PortraitShape.TryParsePath(path, out var geometry, out _) ? geometry : Geometry.Empty, include);
 
-	private Func<string, string?> GetValueIdFunc(CharacterTraits traits) =>
-		propertyId => m_properties.Find(propertyId)?.GetConditionValueId(traits.Values.GetValueOrDefault(propertyId));
+	private PropertySubject GetSubject(CharacterTraits traits) => new(m_properties, traits.Values);
 
 	/// <summary>
 	/// Works out every portrait color for a character, in order, since a color can use the colors before it.
 	/// </summary>
-	private Dictionary<string, Color> GetColors(Func<string, string?> getValueId)
+	private Dictionary<string, Color> GetColors(IConditionSubject subject)
 	{
 		var colors = new Dictionary<string, Color>(StringComparer.Ordinal);
-		AddColors(m_colors, colors, getValueId);
+		AddColors(m_colors, colors, subject);
 		return colors;
 	}
 
@@ -226,7 +226,7 @@ public sealed class PortraitRenderer
 	/// Gets the colors a layer's shapes use: the portrait colors, then the colors of the piece of clothing it draws, by
 	/// color name, then the layer's own colors, each replacing any with the same id before it.
 	/// </summary>
-	private static IReadOnlyDictionary<string, Color> GetLayerColors(PortraitLayer layer, PortraitClothing clothing, Dictionary<string, Color> colors, Func<string, string?> getValueId)
+	private static IReadOnlyDictionary<string, Color> GetLayerColors(PortraitLayer layer, PortraitClothing clothing, Dictionary<string, Color> colors, IConditionSubject subject)
 	{
 		var piece = layer.FindPiece(clothing);
 		if (piece is null && layer.Colors is null)
@@ -239,18 +239,18 @@ public sealed class PortraitRenderer
 				layerColors[name] = color;
 		}
 
-		AddColors(layer.Colors ?? [], layerColors, getValueId);
+		AddColors(layer.Colors ?? [], layerColors, subject);
 		return layerColors;
 	}
 
 	/// <summary>
 	/// Works out colors in order, adding each to the colors so later ones can use it.
 	/// </summary>
-	private static void AddColors(IEnumerable<PortraitColor> toAdd, Dictionary<string, Color> colors, Func<string, string?> getValueId)
+	private static void AddColors(IEnumerable<PortraitColor> toAdd, Dictionary<string, Color> colors, IConditionSubject subject)
 	{
 		foreach (var color in toAdd)
 		{
-			var reference = color.Variants?.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId))?.Color ?? color.Color;
+			var reference = color.Variants?.FirstOrDefault(x => Condition.IsMet(x.When, subject))?.Color ?? color.Color;
 			var value = Resolve(reference, colors);
 			if (color.Mix is { } mix && color.Amount is { } amount)
 				value = Blend(value, Resolve(mix, colors), amount);
@@ -261,12 +261,12 @@ public sealed class PortraitRenderer
 	/// <summary>
 	/// Works out the stretch of every portrait scale for a character, leaving out the ones that don't stretch anything.
 	/// </summary>
-	private Dictionary<string, Transform> GetScales(Func<string, string?> getValueId)
+	private Dictionary<string, Transform> GetScales(IConditionSubject subject)
 	{
 		var transforms = new Dictionary<string, Transform>(StringComparer.Ordinal);
 		foreach (var scale in m_scales)
 		{
-			var variant = scale.Variants?.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId));
+			var variant = scale.Variants?.FirstOrDefault(x => Condition.IsMet(x.When, subject));
 			var (x, y) = variant is null ? (scale.X, scale.Y) : (variant.X, variant.Y);
 			if (x != 1 || y != 1)
 			{
@@ -282,12 +282,12 @@ public sealed class PortraitRenderer
 	/// <summary>
 	/// Works out the shift of every portrait offset for a character, leaving out the ones that don't move anything.
 	/// </summary>
-	private Dictionary<string, Transform> GetOffsets(Func<string, string?> getValueId)
+	private Dictionary<string, Transform> GetOffsets(IConditionSubject subject)
 	{
 		var transforms = new Dictionary<string, Transform>(StringComparer.Ordinal);
 		foreach (var offset in m_offsets)
 		{
-			var variant = offset.Variants?.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId));
+			var variant = offset.Variants?.FirstOrDefault(x => Condition.IsMet(x.When, subject));
 			var (x, y) = variant is null ? (offset.X, offset.Y) : (variant.X, variant.Y);
 			if (x != 0 || y != 0)
 			{
@@ -381,10 +381,10 @@ public sealed class PortraitRenderer
 	/// Draws the shapes of an included shape set whose conditions are met, in the including layer's colors, clipped
 	/// to the given area if there is one.
 	/// </summary>
-	private static Drawing CreateIncludeDrawing(ParsedShapeSet set, Geometry? clip, IReadOnlyDictionary<string, Color> colors, Func<string, string?> getValueId, Func<PortraitShape, Transform?> getTransform)
+	private static Drawing CreateIncludeDrawing(ParsedShapeSet set, Geometry? clip, IReadOnlyDictionary<string, Color> colors, IConditionSubject subject, Func<PortraitShape, Transform?> getTransform)
 	{
 		var group = new DrawingGroup { ClipGeometry = clip };
-		foreach (var shape in set.Shapes.Where(x => CharacterCondition.IsMet(x.Shape.When, getValueId)))
+		foreach (var shape in set.Shapes.Where(x => Condition.IsMet(x.Shape.When, subject)))
 			group.Children.Add(CreateDrawing(shape, colors, getTransform(shape.Shape)));
 		return group;
 	}

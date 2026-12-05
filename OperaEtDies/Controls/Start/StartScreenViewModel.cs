@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility;
+﻿using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Controls.Locations;
 using OperaEtDies.Controls.Status;
@@ -17,7 +17,7 @@ public sealed class StartScreenViewModel : ViewModelBase, ISheet, INumberedChoic
 	public StartScreenViewModel(GameWorld world)
 	{
 		var player = world.Player;
-		InProgress = player.Current is { } current ? OurResources.StartInProgress.FormatCurrentCulture(current.Need.Title) : null;
+		InProgress = player.Current is { } current ? OurResources.StartInProgress.FormatCurrentCulture(current.Source.Name) : null;
 		Choices = world.GetPlayerStartChoices().Select(x => new StartChoiceViewModel(x, world, Start)).ToList();
 		m_actions = Choices.Select(x => x.Action).OfType<SplitActionViewModel>().ToList();
 		for (var index = 0; index < m_actions.Count; index++)
@@ -97,8 +97,10 @@ public sealed class StartChoiceViewModel : ViewModelBase
 	/// </summary>
 	internal static string? GetNote(PlayerStartChoice choice, GameWorld world) => choice.Block switch
 	{
-		PlayerStartBlock.Closed => PlayerActionText.FormatOpeningHours(choice.Need, world.GameData.Calendar),
+		PlayerStartBlock.Closed => PlayerActionText.FormatOpeningHours(choice.Need, world.GetPlayerHours(choice.Need), world.GameData.Calendar),
 		PlayerStartBlock.Done => choice.Need.Period == NeedPeriod.Week ? OurResources.StartDoneWeek : OurResources.StartDoneDay,
+		PlayerStartBlock.Planned => OurResources.StartPlanned,
+		PlayerStartBlock.HeldBack => OurResources.StartHeldBack,
 		PlayerStartBlock.NoPlace => OurResources.StartNoPlace,
 		_ => null,
 	};

@@ -28,6 +28,13 @@ public sealed class CharacterPropertyOption : IIdentified, IHasFrequency
 	internal bool IsPlayerAllowed { get; init; } = true;
 
 	/// <summary>
+	/// Whether the people generated in the village's families can be given the value at random. Only professions can be
+	/// left out for them this way.
+	/// </summary>
+	[System.Text.Json.Serialization.JsonIgnore]
+	internal bool IsResidentAllowed { get; init; } = true;
+
+	/// <summary>
 	/// How common the value is when chosen at random.
 	/// </summary>
 	public FrequencyLevel Frequency { get; init; } = new(Utility.Random.Frequency.Common);
@@ -45,7 +52,7 @@ public sealed class CharacterPropertyOption : IIdentified, IHasFrequency
 	/// <summary>
 	/// A condition on other properties that must be met for a character to have this value.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// How hard the value is to hide, from <see cref="CharacterObscuring.MinStrength"/> (easily hidden) to
@@ -59,6 +66,6 @@ public sealed class CharacterPropertyOption : IIdentified, IHasFrequency
 	/// Gets the value's frequency, given a function that gets the condition value id of other properties: the first
 	/// override whose condition is met, or else the usual frequency.
 	/// </summary>
-	public FrequencyLevel GetFrequency(Func<string, string?> getValueId) =>
-		FrequencyWhen?.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId))?.Frequency ?? Frequency;
+	public FrequencyLevel GetFrequency(IConditionSubject character) =>
+		FrequencyWhen?.FirstOrDefault(x => Condition.IsMet(x.When, character))?.Frequency ?? Frequency;
 }

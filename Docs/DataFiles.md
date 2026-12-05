@@ -28,6 +28,8 @@ Problems are reported against the file holding the item or setting they're about
 | `modestySettings` | settings | [Modesty Settings](#modesty-settings). Optional (each setting at its default). |
 | `professions` | list | [Profession](#profession) |
 | `families` | settings | [Families](#families) |
+| `households` | list | [Household Template](#household-template). Optional. |
+| `cast` | list | [Cast Part](#cast-part). Optional. |
 | `relationships` | settings | [Relationships](#relationships) |
 | `village` | settings | [Village](#village-settings) |
 | `quarterKinds` | list | [Quarter Kind](#quarter-kind) |
@@ -44,6 +46,7 @@ Problems are reported against the file holding the item or setting they're about
 | `schedules` | settings | [Schedules](#schedules-settings). Optional; without it, people stay at home. |
 | `needs` | list | [Need](#need). Optional. |
 | `stepLists` | list | [Step List](#step-list). Optional. |
+| `events` | list | [Event](#event). Optional. |
 | `urgencyFactors` | list | [Urgency Factor](#urgency-factor). Optional. |
 | `travelTimeFactors` | list | [Travel Time Factor](#travel-time-factor). Optional. |
 | `portraits` | settings | [Portraits](#portraits-settings). Optional; without it, characters have no portraits. |
@@ -119,19 +122,97 @@ Weights an ordered list by a bell curve.
 
 #### Condition
 
-Has at least one of `values`, `notValues`, and `hidden`, and is met when every part it has is met. A condition that "can't use `hidden`" is any condition outside templates.
+A condition on the values of the character (`self`), the other character (`other`), the location, and the world, and on the steps being carried out. It's met when every part it has is met, and has at least one. Where a condition is used, its notes say which parts it can check, and who and where they are; any other part is an error. A part on a subject that isn't there, such as `other` when there's no other character, isn't met. Conditions in steps (`when`, `who`, and `until`, and options' `when`) and in events' triggers and roles are about people in the world, so their character checks can also check `needs`, `cast`, and the `asleep` and `away` flags, and their location checks `people`.
 
 | Property | Type | Notes |
 |---|---|---|
-| `values` | map of string to list of string | Optional. Each key is a value list property, and each list holds its value ids or value group ids (see [Character Value](#character-value)). Outside templates, a key can also be an integer property with `groups`, with group ids. Met when every listed property has one of its listed values. A property with no value never meets it. |
+| `self` | [Character Check](#character-check) | Optional. Values the character must have. |
+| `other` | [Character Check](#character-check) | Optional. Values the other character must have. Its `flags` can also list `household`, set when they're in the character's household, and `friend`, set when they're one of the character's friends (a [Relationships](#relationships) score of at least `friendScore`). |
+| `location` | [Location Check](#location-check) | Optional. Values the location must have. |
+| `world` | [World Check](#world-check) | Optional. Values the world must have. |
+| `steps` | [Steps Check](#steps-check) | Optional. What must be true of the steps being carried out. |
+| `not` | [Condition](#condition) | Optional. Met when this condition isn't. |
+| `any` | list of [Condition](#condition) | Optional. At least one item. Met when at least one of these conditions is. |
+
+#### Character Check
+
+Values a character must have: their character properties (see [Character Property](#character-property)). It has at least one of its settings, and is met when every part it has is met.
+
+| Property | Type | Notes |
+|---|---|---|
+| `values` | map of string to list of string | Optional. Each key is a value list property, with its value ids or value group ids (see [Character Value](#character-value)), or outside templates, an integer property with `groups`, with group ids. Met when every listed property has one of its listed values. A property with no value never meets it. |
 | `notValues` | map of string to list of string | Optional. Like `values`, but met when every listed property has a value that isn't listed. |
-| `hidden` | list of string | Optional. Templates only. Property ids that must have no visible value. Character templates can also list `clothing`. In templates, a property whose value is obscured counts as having no value. |
+| `flags` | map of string to boolean | Optional. Each key is a flag property, or where the characters are people in the world (see [Condition](#condition)), `asleep`, set while the character is asleep, or `away`, set while they're beyond the village (in a quarter of a kind whose `area` is `beyond`). Met when each is set (true) or not set (false). |
+| `numbers` | map of string to [Number Range](#number-range) | Optional. Each key is an integer property. Met when each has a number in its range. |
+| `needs` | map of string to [Need Check](#need-check) | Optional. Only where the characters are people in the world (see [Condition](#condition)). Each key is a need id. Met when each need meets its check. A need the character doesn't have never meets it. |
+| `cast` | map of string to boolean | Optional. Only where the characters are people in the world (see [Condition](#condition)). Each key is the id of a [Cast Part](#cast-part). Met when the character fills each part (true) or doesn't (false). |
+| `hidden` | list of string | Optional. Only where noted (in templates). Unique property ids that must have no visible value. Character templates can also list `clothing`. In templates, a property whose value is obscured counts as having no value. |
+
+#### Need Check
+
+What a need must be. Has at least one of its settings: `levels` and `value` for a level need, and `done` and `met` for a quota need. Met when every part it has is met.
+
+| Property | Type | Notes |
+|---|---|---|
+| `levels` | list of string | Optional. Level needs only. At least one item, unique. Ids of the need's levels (see [Level](#level)). Met when the need is at one of them: the last level at or below its level. A need below all its levels is at none. |
+| `value` | [Number Range](#number-range) | Optional. Level needs only. Met when the need's level, rounded down, is in the range. |
+| `done` | [Amount Range](#amount-range) | Optional. Quota needs only. Met when what's done of the quota this period (by the family, for one it shares) is in the range: minutes, or runs for a quota measured in runs. |
+| `met` | boolean | Optional. Quota needs only. Met when this is whether the quota for the period is met (by the family, for one it shares). |
+
+#### Amount Range
+
+A range of minutes or of a count. Each end is a [Duration](#duration), whose number of minutes is the count for a count.
+
+| Property | Type | Notes |
+|---|---|---|
+| `minimum` | [Duration](#duration) | Optional (no lower limit). The lowest allowed. |
+| `maximum` | [Duration](#duration) | Optional (no upper limit). At least `minimum`. The highest allowed. Has at least one of `minimum` and `maximum`. |
+
+#### Location Check
+
+Values a location must have: its location properties (see [Character Property](#character-property)), and who must be there. Like a [Character Check](#character-check), without `hidden` and `needs`.
+
+| Property | Type | Notes |
+|---|---|---|
+| `values` | map of string to list of string | Optional. As for a [Character Check](#character-check), with value list location properties. |
+| `notValues` | map of string to list of string | Optional. As for a [Character Check](#character-check). |
+| `flags` | map of string to boolean | Optional. As for a [Character Check](#character-check), with flag location properties. |
+| `numbers` | map of string to [Number Range](#number-range) | Optional. As for a [Character Check](#character-check), with integer location properties. |
+| `people` | [Character Check](#character-check) | Optional. Only where the characters are people in the world (see [Condition](#condition)). Met when someone at the location other than the character meets it. |
+
+#### World Check
+
+Values the world must have: its world properties (see [Character Property](#character-property)), and the calendar's values at the time. Like a [Character Check](#character-check), without `hidden`. Its `values` can also list `season`, `week` (the week of the season), `day` (the day of the week), `specialDay` (met by any of the day's special days, and with no value on other days), `dayPart`, and `sky`, with the ids of the calendar's items, and its `numbers` can also list `gameDay` (the day of the game, 1 on the day it starts), and `gameWeek` (1 for the game's first seven days, 2 for the next seven, and so on).
+
+| Property | Type | Notes |
+|---|---|---|
+| `values` | map of string to list of string | Optional. As for a [Character Check](#character-check), with value list world properties and the calendar's values. |
+| `notValues` | map of string to list of string | Optional. As for a [Character Check](#character-check). |
+| `flags` | map of string to boolean | Optional. As for a [Character Check](#character-check), with flag world properties. |
+| `numbers` | map of string to [Number Range](#number-range) | Optional. As for a [Character Check](#character-check), with integer world properties and the calendar's numbers. |
+| `time` | [Time Range](#time-range) | Optional. Met when the time of day is in the range. |
+
+#### Time Range
+
+Times of day from `start` up to `end`, wrapping past midnight when `end` is before `start`. Each is a [Duration](#duration), the time since midnight. Has at least one of them, and they aren't the same time of day.
+
+| Property | Type | Notes |
+|---|---|---|
+| `start` | [Duration](#duration) | Optional (midnight). Less than 24 hours. The time of day it starts at. |
+| `end` | [Duration](#duration) | Optional (midnight at the end of the day). From 1 minute to 24 hours. The time of day it ends at, which isn't in it. |
+
+#### Number Range
+
+| Property | Type | Notes |
+|---|---|---|
+| `minimum` | integer | Optional (no lower limit). The lowest number allowed. |
+| `maximum` | integer | Optional (no upper limit). At least `minimum`. The highest number allowed. Has at least one of `minimum` and `maximum`. |
 
 #### Frequency Override
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. When the override applies. |
+| `when` | [Condition](#condition) | Checks `self`. When the override applies. |
 | `frequency` | [Frequency](#frequency) | Used in place of the usual frequency when `when` is met. |
 
 In a list of overrides, the first whose condition is met is used. The item then has the chance an item of the new frequency has among the list's usual frequencies, and the chances are scaled to add up to 100.
@@ -142,7 +223,7 @@ A string with placeholders. `{id}` is replaced by the visible value of the prope
 
 #### Other Person Text
 
-The `text` of a [Long Text](#long-text) the player is shown that can name the other person in what they're doing: the one they're asking or talking with, the one asking them, or the other of an appointment. It's a [Template](#template) whose only placeholder is `other`. `{other}` is their name (or "you" for the player, or "someone" if no one is known). `{other.x}` is what the character placeholder `{x}` would be for them (see [Template](#template)), as far as can be seen through their clothing, such as `{other.subject}` for a character template or `{other.gender.pronoun}` for the `pronoun` text of their gender. Either can end with `:first_upper`. What `x` names must be a character property or template, and a named entry must exist on every value of the property.
+The `text` of a [Long Text](#long-text) the player is shown that can name the other person in what they're doing: the one they're asking or talking with, the one asking them, or the other of an appointment. It's a [Template](#template) whose only placeholder is `other`. `{other}` is their name (or "you" for the player, or "someone" if no one is known). `{other.x}` is what the character placeholder `{x}` would be for them (see [Template](#template)), as far as can be seen through their clothing, such as `{other.subject}` for a character template or `{other.gender.pronoun}` for the `pronoun` text of their gender. `{other.relation}` is how they're related to the player, from the first [Player Relation](#player-relation) whose `when` is met, or their name if they're not in the player's family or none is met. Either can end with `:first_upper`. What `x` names must be a character property or template (other than `relation`), and a named entry must exist on every value of the property.
 
 #### Hours
 
@@ -186,11 +267,12 @@ Percentages. `uncommon`, `rare`, and `veryRare` together must be less than 100.
 
 | Property | Type | Notes |
 |---|---|---|
-| `id` | string | Unique within `properties`, and not `clothing`. |
+| `id` | string | Unique within `properties`, and not `clothing` or a value the world, the other character, or every character in the world has of its own (see [World Check](#world-check), [Condition](#condition), and [Character Check](#character-check)). |
 | `title` | string | Shown on the new game screen. |
-| `type` | string | `string`, `integer`, or `valueList`. |
+| `type` | string | `string`, `integer`, `valueList`, or `flag`. A flag is set or not, and has no value while it isn't set. |
+| `on` | string | Optional (`character`). `character`, `location`, or `world`. What the property is a value of: each character, each location, or the world. |
 | `role` | string | Optional. See [Roles](#roles). |
-| `when` | [Condition](#condition) | Optional. A character only has the property when it's met. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. A character only has the property when it's met. |
 | `setByGame` | boolean | Optional (false). The game sets the value, and it isn't shown on the new game screen. |
 | `follows` | string | Optional. Another property's id. This property comes right after it (see Order). No two properties can follow the same one. |
 | `values` | list of [Character Value](#character-value) | Value lists only, and required for them unless the property has the `profession` role, whose values are the professions. |
@@ -199,10 +281,12 @@ Percentages. `uncommon`, `rare`, and `veryRare` together must be less than 100.
 | `range` | [Integer Range](#integer-range) | Integers only. Optional if both `player` and `npc` have one. |
 | `groups` | list of [Integer Group](#integer-group) | Optional. Integers only. Named parts of the numbers that conditions can use. Groups can't overlap; a number in no group counts as no value. |
 | `defaults` | [String Defaults](#string-defaults) | Optional. Strings only. |
-| `player` | [Role Settings](#role-settings) | Optional. Replaces settings for the player. |
-| `npc` | [Role Settings](#role-settings) | Optional. Replaces settings for everyone else. |
+| `player` | [Character Kind Settings](#character-kind-settings) | Optional. Replaces settings for the player. |
+| `npc` | [Character Kind Settings](#character-kind-settings) | Optional. Replaces settings for everyone else. |
 | `regions` | list of string | Optional (none). Unique clothing slot ids, when there are clothing slots: the regions of the body the property shows on. Worn clothing hides a value when it covers every one of them at least as much as the value's prominence (string and integer values have a prominence of 10). How much a region is covered is the most `coverage` any worn piece gives it. Without regions, clothing never hides the property. |
 | `form` | boolean | Optional (false). Whether the property is about the form of the body, such as a paunch or broad shoulders: only worn clothing whose `bulk` has `hidesForm` counts toward hiding it. |
+
+A flag character property must have `setByGame`, and characters start without it. A location or world property only has `id`, `title`, `type`, `on`, and for a value list, `values` (each with only `id`, `title`, and `text`). It starts without a value (or at 0, for an integer) until the game sets it, and conditions check it with `location` or `world`.
 
 A value list property picks a value, by frequency or shape, from those whose conditions are met, and picks again when its value's condition stops being met. An integer picks a number in its range. A string picks a default, or is blank. On the new game screen, the player must fill in every string property they have; a property is hidden while it has no value or only one possible value.
 
@@ -219,7 +303,7 @@ A value list property picks a value, by frequency or shape, from those whose con
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often it's chosen. |
 | `frequencyWhen` | list of [Frequency Override](#frequency-override) | Optional. Frequencies that replace `frequency` when their conditions are met. |
 | `text` | map of string to string | Optional. Named text for templates. For a value with the `male` or `female` role, the game also uses its `possessive`, if it has one, such as "her", to describe things that are theirs, such as "her home". |
-| `when` | [Condition](#condition) | Optional. A character can only have the value when it's met. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. A character can only have the value when it's met. |
 | `prominence` | integer | Optional (10). From 1 to 10: how much clothing must cover the property's `regions` to hide the value. Only allowed when the property has `regions`. |
 
 #### Integer Group
@@ -241,13 +325,13 @@ Has `values`, or `keyedBy` with `valuesByKey`. A list whose key is a value of th
 | `valuesByKey` | map of string to list of [Weighted Value](#weighted-value) | Optional. Each key is a value of `keyedBy`. Unless there are `otherValues`, every value `keyedBy` can have (for each role using these defaults) needs a list. |
 | `otherValues` | list of [Weighted Value](#weighted-value) | Optional. Keyed defaults only. Used for keys without a list, and what randomizing just this property on the new game screen picks from. |
 
-#### Role Settings
+#### Character Kind Settings
 
 Each setting is only allowed for the property type it applies to, and replaces the property's setting of the same name.
 
 | Property | Type | Notes |
 |---|---|---|
-| `values` | list of string | Optional. Value lists only. The value ids allowed. Can be empty, in which case the role never has the property. |
+| `values` | list of string | Optional. Value lists only. The value ids allowed. Can be empty, in which case that kind of character never has the property. |
 | `range` | [Integer Range](#integer-range) | Optional. Integers only. |
 | `defaults` | [String Defaults](#string-defaults) | Optional. Strings only. |
 
@@ -265,10 +349,10 @@ Has `template` or `variants`. The ids `fullName` and `description` must exist. T
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Optional. Without it, the variant is always used. |
+| `when` | [Condition](#condition) | Optional. Checks `self`, which can use `hidden`. Without it, the variant is always used. |
 | `template` | string | [Template](#template). Can be empty. The text. |
 
-**Checks.** For each role, conditions are checked in every combination of the values they depend on (leaving out Frequency Overrides). Every value list property must have an allowed value in every combination where its own condition is met. Every template in use (`fullName`, `description`, templates no other template uses, and those their variants use) must, in every combination of what its conditions and placeholders depend on, have a variant that's used and whose placeholders all have visible values, with each property clothing can hide (with every piece of clothing worn at once), and `{clothing}`, checked both visible and hidden. A check can have at most 10000 combinations, and a template can use at most 10 of these.
+A template whose variants' conditions are all unmet is empty.
 
 ### Roles
 
@@ -282,7 +366,7 @@ The game finds the properties and values it depends on by their `role`. Each rol
 | `lastName` | `string` | |
 | `workRole` | `valueList`, set by game | `independent`, `helper` |
 | `householdRole` | `valueList`, set by game | `head`, `member` |
-| `headRelation` | `valueList`, set by game | `self` (for the head), `husband` (for the head's wife), `father` and `mother` (for the head's children), `son` and `daughter` (for a parent of the head), `sonInLaw` (for a parent of the head's wife), `daughterInLaw` (for a parent of a widow's late husband) |
+| `headRelation` | `valueList`, set by game | `self` (for the head), `spouse` (for the head's husband or wife), `father` and `mother` (for the head's children), `son` and `daughter` (for a parent of the head), `sonInLaw` (for a parent of a man's wife, where he's the head), `daughterInLaw` (for a parent of a woman's husband or late husband, where she's the head) |
 | `headName` | `string`, set by game | |
 | `atWork` | `valueList`, set by game | `atWork`, `notAtWork` |
 | `married` | `valueList`, set by game | `married`, `unmarried` |
@@ -301,11 +385,11 @@ A value of the `profession` property, and how its businesses work. The roles `ho
 | `title` | string | Shown on the new game screen, and in templates by `{profession}`. |
 | `role` | string | Optional. `homemaker` or `infirm`. |
 | `groups` | list of string | Optional. As for a [Character Value](#character-value). |
-| `player` | boolean | Optional (true). Whether the player can choose it. A profession without `business` must have it false. |
+| `availableTo` | list of string | Optional (`player` and `resident`). Can be empty. `player` (the player can choose it on the new game screen) and `resident` (people generated in the village's families can be given it at random). A profession without `business` can't have `player`. A [Household Member](#household-member) can be given any profession. |
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often it's chosen. |
 | `frequencyWhen` | list of [Frequency Override](#frequency-override) | Optional. Frequencies that replace `frequency` when their conditions are met. |
 | `text` | map of string to string | Optional. Named text for templates. |
-| `when` | [Condition](#condition) | Optional. A character can only have the profession when it's met. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. A character can only have the profession when it's met. |
 | `defaults` | map of string to list of [Weighted Value](#weighted-value) | Optional. Each key is a string property whose defaults are keyed by the `profession` property without their own `valuesByKey`. The profession's usual values, such as its last names. |
 | `business` | [Business](#business) | Optional. Without it, the profession isn't a business. |
 
@@ -316,7 +400,7 @@ A value of the `profession` property, and how its businesses work. The roles `ho
 | `wealth` | string | A wealth level, optionally followed by `+`, `++`, `-`, or `--`. Each step moves a fifth of the way to the next level: a step up adds a fifth of the level's amount and a step down takes away a tenth, so `low++` is 2.8 and `high-` is 7.2. What a business earns. |
 | `maxBusinesses` | integer | Optional (no limit). At least 1. The most businesses in the village. |
 | `helpers` | integer | Optional (no limit). At least 0. The most members of the owner's household who can help. |
-| `helperWhen` | [Condition](#condition) | Optional. Can't use `hidden`. Who can help. Without it, anyone can. |
+| `helperWhen` | [Condition](#condition) | Optional. Checks `self`. Who can help. Without it, anyone can. |
 | `forHouseholdElders` | boolean | Optional (false). Only for a business that works from home (see below). A household elder can take it up. |
 | `activity` | string | Optional. What the people in a business in this profession are shown doing while they work (on a step of a [need](#need) that's work without an `activity` of its own), instead of the need's `activity`. |
 | `steps` | list of [Step](#step) | Optional. At least one item, with at least one `do` step, and for a need measured in time, a `do` or `wander` step with `meetsQuota`. What the people in a business in this profession do to work, replacing the steps of each [need](#need) that's work. Checked as the steps of each need that's work, which there must be. |
@@ -365,7 +449,7 @@ The `clothingSettings` settings section. Optional.
 
 #### Clothing Color
 
-Any clothing can be any color.
+Any clothing can be any color chosen at random, and an outfit can give its clothing any color (see [Outfit](#outfit)).
 
 | Property | Type | Notes |
 |---|---|---|
@@ -374,6 +458,7 @@ Any clothing can be any color.
 | `color` | string | `#RRGGBB`. How it's drawn in portraits. |
 | `article` | string | Optional (`a`). Goes before `name` where a description asks for it. |
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often a piece is given it. |
+| `random` | boolean | Optional (true). Whether a piece can be given it at random. If any clothing has `colors`, at least one color must have it. |
 
 #### Clothing Item
 
@@ -400,10 +485,11 @@ Clothing worn together, given to people when they're created. Each person is giv
 |---|---|---|
 | `id` | string | |
 | `kind` | string | `everyday`, `work`, `night`, or `nothing` (what people have on when they'd otherwise wear nothing, such as for swimming, which is always complete). |
-| `when` | [Condition](#condition) | Optional. Can't use `hidden`. Who can be given it. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. Who can be given it. |
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often it's given. |
 | `clothing` | list of [Outfit Clothing](#outfit-clothing) | Can be a single entry instead of a list. No two entries can hold clothing that takes the same slot in the same layer, and no clothing item can be in it twice. Can be empty when `complete`, or for a `night` or `nothing` outfit. The clothing in the outfit. |
 | `complete` | boolean | Optional (false). Work outfits only. Whether it's a complete set of clothes worn on its own, such as a uniform: everything else is taken off when it's put on. Otherwise work clothes go over what's being worn. |
+| `colors` | map of string to map of string to string | Optional. Each key is the id of clothing the outfit can hold, with a map of its color names (see [Clothing Item](#clothing-item)) to the ids of the clothing colors it's given. Colors not listed are chosen at random. An accessory shared with an outfit given before keeps that outfit's colors. |
 
 #### Outfit Clothing
 
@@ -420,7 +506,7 @@ One of the options of an entry in an outfit's `clothing`.
 | Property | Type | Notes |
 |---|---|---|
 | `clothing` | string | Optional. A clothing item id. Without it, the option is nothing. |
-| `when` | [Condition](#condition) | Optional. Can't use `hidden`. Who can be given it. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. Who can be given it. |
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often it's chosen among the entry's options. |
 
 #### Modesty Rule
@@ -432,7 +518,7 @@ The player can't close the inventory or wardrobe while they aren't covered enoug
 | Property | Type | Notes |
 |---|---|---|
 | `id` | string | |
-| `when` | [Condition](#condition) | Optional. Can't use `hidden`. Who follows the rule. Without it, everyone does. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. Who follows the rule. Without it, everyone does. |
 | `slots` | map of string to list of [Modesty Minimum](#modesty-minimum) | Optional (none). Can be empty. Each key is a clothing slot id, and each list has at least one item, in order of `comfort`, each more than the one before it. |
 
 #### Modesty Minimum
@@ -444,7 +530,7 @@ The player can't close the inventory or wardrobe while they aren't covered enoug
 
 #### Modesty Settings
 
-The `modestySettings` settings section. How comfortable someone is with how covered they are, from 0 to 100, which decides the minimums of their [Modesty Rule](#modesty-rule). It starts from the company they're in: the least of the comfort of each other person where they are, by `company` (a spouse is the head of the household and the wife). Someone asleep counts `asleep` percent of the way from the comfort of no one being there to that. When everyone there is of the person's gender, `sameGender` is added. With no one else there, it's the comfort of the location's traffic (its own `traffic`, or for a quarter, its kind's, or else the `traffic` setting for its kind of location): the comfort of its frequency, less `traffic.step` for each step it's more common, counting the current [Day Part](#day-part)'s `trafficSteps`. Then the location's `modestyComfort` (or for a quarter without one, its kind's), the `modestyComfort` of the step the person is on, and `boldness` are added, and the comfort is kept from 0 to 100.
+The `modestySettings` settings section. How comfortable someone is with how covered they are, from 0 to 100, which decides the minimums of their [Modesty Rule](#modesty-rule). It starts from the company they're in: the least of the comfort of each other person where they are, by `company` (a spouse is the head of the household and the head's spouse). Someone asleep counts `asleep` percent of the way from the comfort of no one being there to that. When everyone there is of the person's gender, `sameGender` is added. With no one else there, it's the comfort of the location's traffic (its own `traffic`, or for a quarter, its kind's, or else the `traffic` setting for its kind of location): the comfort of its frequency, less `traffic.step` for each step it's more common, counting the current [Day Part](#day-part)'s `trafficSteps`. Then the location's `modestyComfort` (or for a quarter without one, its kind's), the `modestyComfort` of the step the person is on, and `boldness` are added, and the comfort is kept from 0 to 100.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -514,9 +600,9 @@ The `families` settings section.
 | Property | Type | Notes |
 |---|---|---|
 | `head` | [Head](#head) | The head of each household. |
-| `wife` | [Wife](#wife) | The wife of a man at the head of a household. |
+| `spouse` | [Spouse](#spouse) | The spouse of the head of a household. |
 | `children` | [Children](#children) | The children living with a household. |
-| `elder` | [Elder](#elder) | A parent of the head or the wife living with the household. |
+| `elder` | [Elder](#elder) | A parent of the head or the spouse living with the household. |
 | `parentAge` | [Parent Age](#parent-age) | The ages at which people can have children. |
 | `helperChance` | number | Chance. That a member helps in a household business, when allowed and there's room. |
 | `wealth` | [Family Wealth](#family-wealth) | How wealthy each household is. |
@@ -527,15 +613,17 @@ The `families` settings section.
 | Property | Type | Notes |
 |---|---|---|
 | `femaleChance` | number | Chance. That the head is a woman. |
-| `femaleMinWealth` | string | Wealth level. The lowest wealth a woman at the head of a household can have from her profession. |
+| `femaleMinWealth` | string | Wealth level. The lowest wealth an unmarried woman at the head of a household can have from her profession. |
 | `age` | [Integer Range](#integer-range) | Within the `age` property's non-player range, with a maximum of at least that range's minimum plus the [Parent Age](#parent-age) `minimum` (the youngest age at which the player can have an adult child). The player's age is the part of this range from that age up. |
 
-#### Wife
+#### Spouse
+
+The spouse of the head of a household, of the other gender.
 
 | Property | Type | Notes |
 |---|---|---|
-| `chance` | number | Chance. That a man at the head of a household has a wife. |
-| `ageDifference` | [Integer Range](#integer-range) | The wife's age minus her husband's. |
+| `chance` | [Gender Chances](#gender-chances) | Each a chance. That the head has a spouse, by the head's gender. |
+| `ageDifference` | [Integer Range](#integer-range) | The wife's age minus her husband's, whichever of them is the head. |
 
 #### Children
 
@@ -549,7 +637,7 @@ The `families` settings section.
 
 #### Elder
 
-A household elder: a parent of the head or the wife.
+A household elder: a parent of the head or the spouse.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -559,6 +647,13 @@ A household elder: a parent of the head or the wife.
 | `minAge` | [Gender Ages](#gender-ages) | Each at least 0. The youngest age at which a man or a woman can be an elder. |
 | `infirmChance` | map of string to number | Optional (none). Each key is an `age` group, and each value a chance: that a woman who is an elder is infirm. |
 | `homemakerChance` | number | Chance. That a woman who is an elder, and doesn't help in a household business, keeps house rather than taking up a profession for elders. |
+
+#### Gender Chances
+
+| Property | Type | Notes |
+|---|---|---|
+| `male` | number | The chance for men. |
+| `female` | number | The chance for women. |
 
 #### Gender Ages
 
@@ -610,6 +705,7 @@ The `relationships` settings section. Every two characters share a score from 0 
 | Property | Type | Notes |
 |---|---|---|
 | `score` | [Integer Range](#integer-range) | From 0 to 100. The starting score. |
+| `strangerScore` | [Integer Range](#integer-range) | Optional (`score`). From 0 to 100. The starting score of a member of a household from `households` and anyone outside their household, without bonuses, unless their household's `score` applies (see [Household Template](#household-template)). |
 | `familyBonus` | integer | At least 0. Added to the starting score of two members of a household not covered by another bonus. |
 | `spouseBonus` | integer | At least 0. Added for a married couple in a household. |
 | `elderBonus` | integer | At least 0. Added for an elder and their child, or a child of the head. |
@@ -632,21 +728,75 @@ Within a household, the bonus comes from the head relation values: the head and 
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. Who the relation is for. |
+| `when` | [Condition](#condition) | Checks `self`. Who the relation is for. |
 | `title` | string | Shown as in "This is your {title}". |
 
 ### How Households Are Generated
 
 The player's household comes first, with the player at its head, then the [Village](#village-settings) `familyCount` more. Everyone else uses the non-player settings and the household's last name, unless noted. Each head gets the `head` household role and everyone else `member`, along with the fitting head relation and the head's full name.
 
-* The head is a woman with `head.femaleChance`; a woman at the head lives with no men. The head's age comes from `head.age`. Their usual last name is their `lastName` value, but an unused other last name is used if that's blank or taken, or another head has the same profession.
-* A man has a wife with `wife.chance`; the player always does if the ages allow a wife who could have an adult child. The head and wife get `married` and everyone else `unmarried`, before other values are chosen. On the new game screen the player is `married` if male.
-* Children are added from oldest to youngest, with different ages within the `age` range, each parent's age minus the child's from `parentAge.minimum` to their maximum. The player always has one if possible.
-* A household elder is added with `elder.chance`: a parent of the head or the wife (a widow's own parent or her late husband's, with even chances). A wife's parent and a widow's own parent have an other last name. An elder outside the age range or under `elder.minAge` isn't added.
-* Each inherited property is set first: an elder has their child's value, a child of the head alone the head's, and a child of the head and wife takes after both. A relative's value the character can't have is ignored.
+* The head is a woman with `head.femaleChance`; a widow at the head (a woman without a spouse) lives with no men. The head's age comes from `head.age`. Their usual last name is their `lastName` value, but an unused other last name is used if that's blank or taken, or another head has the same profession.
+* The head has a spouse of the other gender with `spouse.chance` for the head's gender; the player always does if the ages allow a spouse who could be the other parent of an adult child. The spouse takes the head's last name. The head and spouse get `married` and everyone else `unmarried`, before other values are chosen. On the new game screen the player is always `married`.
+* Children are added from oldest to youngest, each a son with `children.sonChance` (a widow's are all daughters), with different ages within the `age` range, each parent's age minus the child's from `parentAge.minimum` to their maximum. The player always has one if possible.
+* A household elder is added with `elder.chance`: a parent of the head or the spouse, with even chances (for a widow, her own parent or her late husband's, and for a man without a spouse, his own parent). The elder is a woman with `elder.femaleChance`, and always is for a widow. The head's own parent shares the household's last name, and a spouse's parent has an other last name, except that a widow's late husband's parent shares it and her own parent doesn't. An elder outside the age range or under `elder.minAge` isn't added.
+* Each inherited property is set first: an elder has their child's value, a child of the head alone the head's, and a child of the head and spouse takes after both. A relative's value the character can't have is ignored.
 * A man who is an elder is infirm; a woman is infirm with `elder.infirmChance` for her age group, and otherwise helps as a member would, keeps house with `elder.homemakerChance`, or takes up a profession with `forHouseholdElders` (by frequency, within `maxBusinesses`), or keeps house if there's none.
-* Each member besides the head helps with `helperChance` in the head's or else the wife's business, if allowed and there's room, and gets the `helper` work role; everyone else gets `independent`. A wife or child who doesn't help keeps house (a daughter, with `children.homemakerChance`) or starts a business that works from home (or any business, if they can't have one that does). The head always starts a business. Businesses are chosen among the professions the person can have that have a place in the village and haven't reached `maxBusinesses`, dropping either rule if it leaves nothing. A woman at the head chooses among professions with at least `head.femaleMinWealth`, if she can have any. The player's choice is never limited.
+* Each member besides the head helps with `helperChance` in the head's or else the spouse's business, if allowed and there's room, and gets the `helper` work role; everyone else gets `independent`. A husband who doesn't help starts a business. A wife or child who doesn't help keeps house (a daughter, with `children.homemakerChance`) or starts a business that works from home (or any business, if they can't have one that does). The head always starts a business. Businesses are chosen among the professions the person can have that have a place in the village and haven't reached `maxBusinesses`, dropping either rule if it leaves nothing. A woman at the head without a spouse chooses among professions with at least `head.femaleMinWealth`, if she can have any. The player's choice is never limited.
 * A household's wealth is the sum of its businesses' wealth, what helpers add, and `wealth.homemaker` and `wealth.infirm` for each, multiplied by the `wealth.headAge` percentage and a percentage from `wealth.fortune`. Its level is `high` or `medium` if it reaches that threshold, and `low` otherwise.
+
+Then each household in `households` is added, in order (see [Household Template](#household-template)).
+
+#### Household Template
+
+A household generated with the village after its families, such as people in the story, made from categories of members rather than as a family. Its members have no businesses, and start with relationships at its `score` with everyone in the village's other households, and at the [Relationships](#relationships) `strangerScore` with everyone else outside the household.
+
+| Property | Type | Notes |
+|---|---|---|
+| `id` | string | Unique within `households`. |
+| `quarterKind` | string | A quarter kind whose `area` isn't `beyond`, with at least one quarter in `quarters`. The kind of quarter its home is in: the village's first quarter of the kind, or one added for it. |
+| `home` | string | A house id. Its home, which takes up none of the quarter's houses. |
+| `wealth` | string | `low`, `medium`, or `high`. |
+| `score` | [Integer Range](#integer-range) | Optional (the [Relationships](#relationships) `strangerScore`). From 0 to 100. The starting score of its members and everyone in the village's households (not those from `households`), without bonuses. |
+| `startsAway` | boolean | Optional (false). Whether its members start beyond the village, in the quarter of a kind whose `area` is `beyond`, dressed, until something brings them in. There must be such a kind with a `count` `min` of at least 1. |
+| `members` | list of [Household Member](#household-member) | Each id unique. Its members' categories, in order. The first category's member is the head of the household. |
+
+#### Household Member
+
+A category of a household's members. Each is given the category's values and an age in its range, and everything else is chosen at random among the non-player values (other than the values it gives), in the household's role values: the head gets the `head` household role and their head relation is `self`, everyone else gets `member` and the head's full name, and everyone gets the `independent` work role. The household's last name is the head's.
+
+| Property | Type | Notes |
+|---|---|---|
+| `id` | string | |
+| `count` | integer | Optional (1). At least 1, and 1 for the first category. How many members it has. |
+| `age` | [Integer Range](#integer-range) | Within the `age` property's non-player range. Their ages. |
+| `values` | map of string to string | Optional. Each key is a value list character property other than the age, last name, work role, household role, head name, and at work roles' (and for the first category, the head relation's), with the id of one of its values to give each member. The categories after the first must give the head relation's. |
+| `flags` | map of string to boolean | Optional. Each key is a flag character property, set (true) or not (false) for each member. |
+
+#### Cast Part
+
+Someone special to the story, such as the player's spouse or best friend, whom events and conditions refer to by the part's id (see [Events](#events) and [Character Check](#character-check)). The parts are filled once the world is created, in order: one of the people from `from` who meet `who` (other than the player, and anyone filling another part, unless it's `shared`) is chosen at random, weighted by `prefer`, and given `score`. A part no one can fill is left empty, which is logged as an error for a `required` part. A `set` step can give a part to someone else (see [Step Set](#step-set)).
+
+| Property | Type | Notes |
+|---|---|---|
+| `id` | string | Unique within `cast`. Not `other`, `quarter`, or `self`. |
+| `from` | string | `playerHousehold` (the player's household), `village` (the village's households, other than the player's and those from `households`), or `household` (a household from `households`). Where whoever fills it comes from. |
+| `household` | string | Required for `from` `household`, and not allowed otherwise. A household id. |
+| `member` | string | Optional. Only for `from` `household`. The id of one of the household's member categories, to choose only from its members. |
+| `who` | [Condition](#condition) | Optional. Checks `self` (the player), `other` (the one considered), and `world`. Who can fill it. Without it, anyone can. |
+| `prefer` | [Cast Preferences](#cast-preferences) | Optional. Who is more likely to fill it. |
+| `required` | boolean | Optional (false). Whether it must be filled. |
+| `shared` | boolean | Optional (false). Whether someone filling another part can fill it too. |
+| `score` | [Integer Range](#integer-range) | Optional. From 0 to 100. The relationship score with the player whoever fills it starts with. Without it, it's left as it is. |
+
+#### Cast Preferences
+
+Who is more likely to fill a [Cast Part](#cast-part). Each preference multiplies how likely each one is.
+
+| Property | Type | Notes |
+|---|---|---|
+| `nearby` | integer | Optional. At least 1. Someone whose home is this many quarters' walk from the player's is half as likely as someone in the same quarter, a quarter as likely at twice the distance, and so on. |
+| `similarAge` | integer | Optional. At least 1. Someone this many years older or younger than the player is half as likely as someone of the same age, a quarter as likely at twice the difference, and so on. |
+| `oldest` | boolean | Optional (false). Whether only the oldest of them can fill it. |
 
 ## Village
 
@@ -667,7 +817,7 @@ The `village` settings section.
 | Property | Type | Notes |
 |---|---|---|
 | `id` | string | |
-| `area` | string | `village` or `outskirts`. |
+| `area` | string | `village`, `outskirts`, or `beyond` (off the map, beyond the village, where people are away). |
 | `count` | [Quarter Count](#quarter-count) | Optional (no limits). How many quarters of the kind a village has. |
 | `optional` | [Quarter Kind Optional](#quarter-kind-optional) | Optional. Only for kinds with a `count` `min`. Can't be a layout's center. |
 | `path` | string | What a path to or from the kind is called. |
@@ -676,6 +826,7 @@ The `village` settings section.
 | `traffic` | [Frequency](#frequency) | Optional (the [Modesty Traffic](#modesty-traffic) `quarter`). How likely someone is to come by a quarter of the kind (see [Modesty Settings](#modesty-settings)). |
 | `modestyComfort` | integer | Optional (0). From -100 to 100. How much more (or less, when negative) comfortable people in a quarter of the kind are with how covered they are. |
 | `goTo` | boolean | Optional (false). Whether the player's "Go to" menu offers the quarter of the kind they can reach most quickly. |
+| `core` | boolean | Optional (false). Whether quarters of the kind go in the village's core, around its center. |
 
 #### Quarter Count
 
@@ -719,8 +870,18 @@ A village with the feature only has the kind's `count` `min` quarters `chance` p
 | Property | Type | Notes |
 |---|---|---|
 | `short` | [Long Text](#long-text) | One sentence, shown when the location is listed as a place to go. |
-| `medium` | [Long Text](#long-text) | One paragraph, shown on arrival. |
-| `long` | list of [Long Text](#long-text) | Paragraphs shown when examining the location. |
+| `medium` | list of [Description Text](#description-text) | The sentences of one paragraph, shown on arrival, joined with spaces. The first can't have a `when`. |
+| `long` | list of [Description Text](#description-text) | Paragraphs shown when examining the location. |
+
+#### Description Text
+
+A [Long Text](#long-text) in a location's description that can be shown only when a condition is met.
+
+| Property | Type | Notes |
+|---|---|---|
+| `text` | string | The text. |
+| `ai` | boolean | Whether AI wrote the text. Not used by the game. |
+| `when` | [Condition](#condition) | Optional. Checks `self` (the player), `location` (the location described), and `world`. When the text is shown. Without it, it always is. |
 
 #### Quarter
 
@@ -740,6 +901,7 @@ A group of houses and businesses, or a landmark if it has neither. Quarter, hous
 | `featureText` | map of string to [Long Text](#long-text) | Optional. Each key is a feature id, and each value a sentence like a feature's `text`, used instead of it. |
 | `traffic` | [Frequency](#frequency) | Optional (its kind's). How likely someone is to come by (see [Modesty Settings](#modesty-settings)). |
 | `modestyComfort` | integer | Optional (its kind's). From -100 to 100. How much more (or less, when negative) comfortable people there are with how covered they are. |
+| `enter` | [Location Entry](#location-entry) | Not allowed on a quarter, since paths lead through quarters. |
 
 #### Quarter Houses
 
@@ -767,8 +929,11 @@ A group of houses and businesses, or a landmark if it has neither. Quarter, hous
 | `wealth` | string | `low`, `medium`, or `high`. |
 | `traffic` | [Frequency](#frequency) | Optional (the [Modesty Traffic](#modesty-traffic) `house`). How likely someone is to come by (see [Modesty Settings](#modesty-settings)). |
 | `modestyComfort` | integer | Optional (0). From -100 to 100. How much more (or less, when negative) comfortable people there are with how covered they are. |
+| `enter` | [Location Entry](#location-entry) | Optional. Without it, anyone can come in. |
+| `hidden` | boolean | Optional (false). Whether it starts hidden, until a `reveal` step reveals it. It must be the `home` of a [Household Template](#household-template). |
+| `outdoors` | boolean | Optional (false). Whether it's out of doors, such as a camp, so portraits of people there are drawn as in its quarter. |
 
-A house has no `title`; it's titled by the village's `houseTitle`.
+A house has no `title`; it's titled by the village's `houseTitle`. Houses that are the home of a household from `households` are only used for them. A hidden house (one that starts hidden, or that a `hide` step hides) has no exits leading to it, so no one can walk there, it isn't one of the places people choose, and the player doesn't see the household that lives there (or its members) among the villagers, until it's revealed.
 
 #### Business Place
 
@@ -782,15 +947,26 @@ A house has no `title`; it's titled by the village's `houseTitle`.
 | `quarterKinds` | list of string | Each unique and a quarter kind. At least one must have a quarter with room for businesses. |
 | `traffic` | [Frequency](#frequency) | Optional (the [Modesty Traffic](#modesty-traffic) `business`). How likely someone is to come by (see [Modesty Settings](#modesty-settings)). |
 | `modestyComfort` | integer | Optional (0). From -100 to 100. How much more (or less, when negative) comfortable people there are with how covered they are. |
+| `enter` | [Location Entry](#location-entry) | Optional. Without it, anyone can come in. |
+
+#### Location Entry
+
+Who can come into a house or business's place. The player sees the way in, but can't take it when `when` isn't met (and is told `refused`), can't follow someone in, and stops before it when walking to a destination. People don't choose another household's home as a place to go when they can't come into it.
+
+| Property | Type | Notes |
+|---|---|---|
+| `when` | [Condition](#condition) | Checks `self` (the one coming in), `location` (the quarter it's in, which they come in from), and `world`, as for people in the world. Who can come in. |
+| `refused` | [Long Text](#long-text) | What the player is told when they can't come in. |
 
 There must be a house, and a quarter with houses, for each of `low`, `medium`, and `high`. Every kind with a `count` `min` needs a quarter without `borders`, and there must be a landmark quarter if `landmarkCount` can be more than 0.
 
 ### How the Village Is Laid Out
 
 * **Features.** First the village chooses `featureCount` features by frequency, with at most one river, adding any the player's profession needs for a place. A profession has a place if it works from home, or one of its places can go in a kind whose `borders` feature (if any) the village has. Quarters and places needing a missing feature are never used.
-* **Quarters.** The village gets each kind's `count` `min` quarters (an optional kind's are decided once houses and businesses are placed), and never more than its `max`; quarters of an optional kind are only added that way. Each household gets a house of its wealth in a quarter of that wealth, adding quarters until there's room: each plans a number of houses within its range, gets one, then its minimum, and the rest are spread. Each business that doesn't work from home gets a place of its profession in a quarter of one of its kinds with room, adding a quarter (preferring one with a minimum of 0 houses) if needed and its kind allows, or using a full one with a warning. Landmarks are added up to `landmarkCount`, alternating between the village and the outskirts. Unused templates are chosen first, by frequency; reusing one logs a warning.
-* **Shape.** A layout is chosen by frequency and arranges quarters as non-overlapping rectangles on a grid from its `center`. `radial` rings the center with four to six quarters; `linear` runs a main street of four to six through it, half the time with a second street alongside; `crossroads` sends arms of one or two quarters out in four directions; `warren` crowds quarters together with many small loops. The core is taken roughly richest first, the rest of the village branches off it near quarters of the same wealth, and landmarks come first. The outskirts leave in two or three groups (from the ends of the street or arms, or different sides) as chains, loops of three, hubs, or ladders.
+* **Quarters.** The village gets each kind's `count` `min` quarters (an optional kind's are decided once houses and businesses are placed), and never more than its `max`; quarters of an optional kind are only added that way. Each family gets a house of its wealth in a quarter of that wealth: the quarters it already has plan a number of houses within their range, then quarters are added until there's room, each planning a number within its range (at least one); each added quarter gets one, then each quarter its minimum, and the rest are spread. Hidden houses and households' homes aren't used for families. Each household from `households` then gets its `home` in a quarter of its kind. Each business that doesn't work from home gets a place of its profession in a quarter of one of its kinds with room, adding a quarter (preferring one with a minimum of 0 houses) if needed and its kind allows, or using a full one with a warning. Landmarks are added up to `landmarkCount`, alternating between the village and the outskirts (never beyond). Unused templates are chosen first, by frequency; reusing one logs a warning.
+* **Shape.** A layout is chosen by frequency and arranges quarters as non-overlapping rectangles on a grid from its `center`. `radial` rings the center with four to six quarters; `linear` runs a main street of four to six through it, half the time with a second street alongside; `crossroads` sends arms of one or two quarters out in four directions; `warren` crowds quarters together with many small loops. The core is taken from `core` kinds first, then roughly richest first, the rest of the village branches off it near quarters of the same wealth, and landmarks come first. The outskirts leave in two or three groups (from the ends of the street or arms, or different sides) as chains, loops of three, hubs, or ladders.
 * **Connections.** Quarters only connect where their edges meet, at most two per side. Each connection gets a direction (its side, or one step toward the nearer end), with no quarter having two exits in one direction, dropping connections that can't unless needed. A connection is named by the outskirts kind's `path` if one end is in the outskirts, or else either kind's (preferring one without a `count` `max` of 1), or a river's `crossings` across a river.
+* **Beyond.** A quarter of a kind beyond the village isn't on the map. It's joined to the outskirts quarter farthest from the center that has a direction free facing away from the center (or one step to either side), or failing that the farthest other quarter, by a path named by its kind's `path`. People can walk there, but the player never sees it or the path to it, can't follow anyone there, and it's never chosen as a place to go unless steps name its kind. Someone there is away: they don't act on their own needs, which don't change, until steps an event gives them bring them back. Coming back, each level need is set to its `arriveLevel`.
 * **River.** The river runs along one side of the village, touching the outermost quarters or one cell beyond. A quarter growing into it goes on the far bank, an outskirts quarter can connect across it, and quarters that border it are placed last, as close as there's room.
 * **Areas.** Each area feature is placed touching a quarter that borders it, or else an outskirts quarter far from the center. A quarter that should border a feature but doesn't logs a warning.
 * **Descriptions.** For each feature a quarter borders (touching a river, or sharing an edge with an area), its `featureText` or a random feature `text` is added to its medium description, with the direction.
@@ -806,6 +982,8 @@ The `calendar` settings section.
 | Property | Type | Notes |
 |---|---|---|
 | `startYear` | integer | At least 1. The year a new game starts in. |
+| `startSeason` | string | Optional (a random season). The id of a season. The season a new game starts in. |
+| `startWeek` | string | Optional (a random week). The id of a week. The week of the season a new game starts in. |
 | `yearFormat` | string | How a year is shown. Must include `{year}`. |
 | `sunrise` | integer | Optional (6). From 0 to 23. The hour the sun rises. The day dial's sun crosses its arc from sunrise to sunset, and the moon from sunset to sunrise. |
 | `sunset` | integer | Optional (18). After `sunrise`, and at most 24. The hour the sun sets. |
@@ -913,7 +1091,7 @@ Talking pauses what someone was doing until it's over. If their goal is a quota 
 
 About the need with the `socializing` role, met (at its `satisfyPerHour`) only while chatting with a friend (a [Relationships](#relationships) score of at least `friendScore`). It's chosen with its urgency times `seekFactor`. A need with a `seek` step looking for friends is only chosen by someone with a friend, when there's somewhere to look for one.
 
-When someone starts a task, they and each friend there may chat: each is willing by their socializing urgency times their score out of 100, less their goal's urgency times `chatGoalWeight` (unless their goal is socializing), and the more willing starts if at least `chatUrgency`. Neither can be talking, the starter can't be asleep or on their way to an appointment, and the other can't be asleep (unless the starter's socializing urgency is at least `wakeUrgency`). The other agrees unless their goal is at least `refuseUrgency`, and if they don't, the next most willing pair is tried. The player decides for themselves: someone asking the player stops time until the player answers, and waits `askPlayerAgainHours` after being turned down. Unless told what the friend is doing since their goal was chosen, they ask what it is first.
+When someone starts a task, they and each friend there may chat: each is willing by their socializing urgency times their score out of 100, less their goal's urgency times `chatGoalWeight` (unless their goal is socializing), and the more willing starts if at least `chatUrgency`. Neither can be talking, the starter can't be asleep or on their way to an appointment, and the other can't be asleep (unless the starter's socializing urgency is at least `wakeUrgency`). The other agrees unless their goal is at least `refuseUrgency`, and if they don't, the next most willing pair is tried. The player decides for themselves: someone asking the player stops time until the player answers, and waits `askPlayerAgainHours` after being turned down. Unless told what the friend is doing since their goal was chosen, they ask what it is first (taking `askDoingMinutes` more). When any talk between two people the game decides for ends with them still together, each tells the other what they're off to do next, once both have chosen it, such as walking home, and each remembers it as what the other said they were doing.
 
 Seeking out a friend with a `seek` step, the person picks a friend and place from clues, each weighing its weight in `clues`: the friend's workplace during their work hours, or home otherwise; their last sighting (or where they said they were going), fading to nothing after `sightingHours`; and places for needs met in a quarter on some days, within hours and not done. Each weight is divided by 1 plus the walk in minutes over `nearMinutes`, and multiplied by the hours since they last talked over that plus `recentHours`. The current place is never chosen. They look around for the step's `minutes`, calling out to a friend leaving the place they're heading to, and otherwise ask someone there what they've seen of their friends.
 
@@ -950,7 +1128,7 @@ Someone who doesn't choose a need waits at a place, then decides again.
 
 #### Start
 
-A new game starts at midnight on the first day of a random week of the calendar's `startYear`. Everyone is at home asleep, with each level need at its `startLevel`, except anyone other than the player whose work hours include midnight on a working day, who starts awake at work. Each sleeper wakes `wakeMinutes` from `wakeHour` (at least a minute after midnight), and time runs until the player has woken and finished their sleep's steps.
+A new game starts at midnight on the first day of a week of the calendar's `startYear`: its `startSeason` and `startWeek`, or a random one where it has none (see [Calendar Settings](#calendar-settings)). Everyone is at home asleep, with each level need at its `startLevel`, except anyone other than the player whose work hours include midnight on a working day, who starts awake at work. Each sleeper wakes `wakeMinutes` from `wakeHour` (at least a minute after midnight), and time runs until the player has woken and finished their sleep's steps, such as changing out of night clothes, which are done for them. An event that fires as they wake (such as the offer to skip the introduction) puts those steps on hold, and they're left for the player to take themselves.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -1004,7 +1182,7 @@ Has exactly one of `level` and `quota`, and exactly one of `place` and `steps`. 
 | `category` | string | `personal`, `work`, or `household`: where it's shown to the player, with their own needs, their work, or their household's chores. `work` and `household` are only for quota needs. |
 | `role` | string | Optional. `sleep` (required on one need when there are needs) or `socializing`, each on at most one level need. |
 | `activity` | string | Optional (the title). What someone meeting it is shown doing, unless their step has its own. For a need that's work, the activity of the profession of the person's business comes before it. Someone seen meeting it is described with the activity of the step they were on, and someone asked what they're doing for it tells the activity of the step they're on, or else of their next `do` step. |
-| `when` | [Condition](#condition) | Optional. Can't use `hidden`. Who has the need. Without it, everyone does. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. Who has the need. Without it, everyone does. |
 | `place` | [Place](#place) | Optional. Where it's met, for a need without `steps`. |
 | `steps` | list of [Step](#step) | Optional. At least one item, with at least one `do`, `wander`, or `seek` step. What people do to meet it, in order, for a need without a `place`. |
 | `onFail` | [Step Failure](#step-failure) | Optional (`stop`). What happens when one of its steps fails, for causes nothing closer to the step gives a result for. |
@@ -1017,7 +1195,7 @@ Has exactly one of `level` and `quota`, and exactly one of `place` and `steps`. 
 
 One step of what someone does to meet a need. Each kind of step allows only some of the settings. The steps are carried out in order, each checked when it's reached: a step whose `when` isn't met is passed, a step that's already done (such as being where a `goTo` step goes) is passed, and otherwise it's carried out. Steps that take time can be interrupted by talking, after which they carry on.
 
-A step fails when it can't be done, and then what happens is its `onFail` for the cause, or that of the `repeat`, `group`, or `choose` step, option, step list, or need it's in, the closest first (see [Step Failure](#step-failure)), except that a step in a `finally` always goes on to the next step. The causes are `no` (an `ask` step answered no, or someone said no to starting an appointment), `nobody` (no one to talk with, ask, lead, or find), `unreachable` (nowhere to go, or no way there), `missing` (what the step needs isn't at hand), `left` (the person left where the steps after the last step that goes somewhere were being done, other than through a step that goes somewhere; a `talk` or `ask` step `with` `sought` goes back to the `seek` step before it instead), `interrupted` (an appointment for another need took over), `hours` (it was reached outside its `hours`, or they ended while it was being carried out, or the need's hours ended while time spent on it was interrupted), `noShow` (no one came to an appointment, or a `meet` step's wait ended without it starting, and no one said no), `noOption` (none of a `choose` step's options can be chosen), and `shy` (someone wouldn't be covered enough for their [Modesty Rule](#modesty-rule), on a `dress` step or an `ask` step that makes an appointment).
+A step fails when it can't be done, and then what happens is its `onFail` for the cause, or that of the `repeat`, `group`, or `choose` step, option, step list, or need it's in, the closest first (see [Step Failure](#step-failure)), except that a step in a `finally` always goes on to the next step. The causes are `no` (an `ask` step answered no, or someone said no to starting an appointment), `nobody` (no one to talk with, ask, lead, or find), `unreachable` (nowhere to go, or no way there), `missing` (what the step needs isn't at hand), `left` (the person left where the steps after the last step that goes somewhere were being done, other than through a step that goes somewhere; a `talk` or `ask` step `with` `sought` goes back to the `seek` step before it instead), `interrupted` (an appointment for another need took over), `hours` (it was reached outside its `hours`, or they ended while it was being carried out, or the need's hours ended while time spent on it was interrupted), `noShow` (no one came to an appointment, or a `meet` step's wait ended without it starting, and no one said no), `noOption` (none of a `choose` step's options can be chosen), `shy` (someone wouldn't be covered enough for their [Modesty Rule](#modesty-rule), on a `dress` step or an `ask` step that makes an appointment), and `timeout` (a `gate` step's `timeout` passed).
 
 * `goTo`: done once the person is at a place like `place` (required). Otherwise they walk there the quickest way, and it fails as `unreachable` if there's nowhere to go or they don't get there. For the need with the `socializing` role, it goes where the person chose to look for a friend instead.
 * `do`: spends time where the person is, meeting a level need, or for a quota need with `meetsQuota`, counting toward it. Without `minutes`, it takes the rest of the time chosen for the goal: for a level need, until it's met (or for a nap, the nap's length), and for a quota need, what's left of the shift chosen when the goal was chosen. With `minutes` and `meetsQuota`, in a need measured in time, it takes at most what's left of the shift. Either way, it uses up that much of the shift, and is passed once none is left. With `atWork`, they're at work while doing it. With `hours`, it stops at their end, and fails as `hours`. With `partnerMeets`, the person's partner has that need met while they follow the person through it (such as an appointment's client), if they have it.
@@ -1032,29 +1210,49 @@ A step fails when it can't be done, and then what happens is its `onFail` for th
 * `call`: carries out the steps of the step list whose id is `list` (required), as though they were in its place. A step list can't call itself, directly or through other step lists.
 * `stop`: skips the rest of the steps.
 * `remember`: remembers where the person is by `name` (required), for a later step to go to (or check they're at) with a remembered place.
-* `wait`: done once `minutes` have passed since it was reached, or the next time it's `untilHour` (at once, if it's that hour exactly), meanwhile without meeting the need. It has exactly one of them.
+* `wait`: done once `minutes` have passed since it was reached, the next time it's `untilHour` (at once, if it's that hour exactly), or once `until` is met, meanwhile without meeting the need. It has exactly one of them.
 * `wander`: done once `minutes` (required) have passed since it was reached. Until then, they walk to another quarter of one of `place`'s kinds (required, and a quarter), with the kind chosen by frequency and nearer quarters more likely, and stay `stopMinutes` (required, minimum at least 1) there, again and again, staying less to finish on time. The time staying meets the need, and counts toward its quota with `meetsQuota`, which also takes the minutes from the shift. With `atWork`, they're at work while staying.
-* `seek`: looks for someone for `minutes` (required), walks there, and looks around, which doesn't meet the need. With `who`'s `friends`, it looks for a friend who meets `who`: it picks a friend and a place they might be from clues (see [Socializing](#socializing)). Otherwise it looks for anyone who meets `who` (anyone at all, without it, the person's own household included), at a place like `place`, or without one, in any quarter: for a quarter, a kind chosen by frequency, then a quarter of it weighted by 1 plus how many such people the person has seen there within `sightingHours`, over 1 plus the walk in minutes over `nearMinutes` (see [Socializing](#socializing)), and for `"otherHome"`, another household's home weighted by 0.25 plus how many such people live there and work from home, plus how many the person has seen there, over the same. Without a place, or for `"otherHome"`, the place they're in isn't chosen. With `meetsQuota`, looking around takes from the time chosen for the goal and counts toward the quota, as with `do`, so looking for clients can be work. It fails as `nobody` if there's nowhere to look.
+* `seek`: looks for someone for `minutes` (required), walks there, and looks around, which doesn't meet the need. Looking for friends (see `who`), it looks for a friend who meets `who`: it picks a friend and a place they might be from clues (see [Socializing](#socializing)). Otherwise it looks for anyone who meets `who` (anyone at all, without it, the person's own household included), at a place like `place`, or without one, in any quarter: for a quarter, a kind chosen by frequency, then a quarter of it weighted by 1 plus how many such people the person has seen there within `sightingHours`, over 1 plus the walk in minutes over `nearMinutes` (see [Socializing](#socializing)), and for `"otherHome"`, another household's home weighted by 0.25 plus how many such people live there and work from home, plus how many the person has seen there, over the same. Without a place, or for `"otherHome"`, the place they're in isn't chosen. With `meetsQuota`, looking around takes from the time chosen for the goal and counts toward the quota, as with `do`, so looking for clients can be work. It fails as `nobody` if there's nowhere to look.
 * `talk`: talks for `minutes` (required) with someone where the person is, as a chat, which meets the socializing need of each of them who counts the other as a friend. With `meetsQuota`, the time talking counts toward the quota and takes from the shift instead, as with `do`, and doesn't meet the person's socializing need. With `partnerMeets`, the one talked with has that need met while they talk, if they have it, instead of socializing. It's someone who isn't asleep, talking, or too busy to talk, meets `who`, and is the one `with` names, or the player (unless the world is headless) if they aren't doing anything or being asked something else, and haven't turned the one asking down within `askPlayerAgainHours`, see [Socializing](#socializing). They become the person's partner. It fails as `nobody` if there's no one. The player is asked whether they'll talk, and stops time until they answer. If they say no, it fails as `no`.
-* `ask`: asks such a person (or the player, if they aren't doing anything or being asked something else, and haven't turned the one asking down within `askPlayerAgainHours`, see [Socializing](#socializing)) a question, which takes `minutes` (required), and remembers the answer by `name` (required) for the `answeredYes` and `answeredNo` conditions of later steps. The answer is yes by `chance` (required). With `forMinutes`, it's also no unless the one asked can spare that many minutes: none of their needs would be at least `agreeUrgency` (see [Talking](#talking)) by the end of them, with their level needs rising meanwhile and that much less time left for their quotas. The one asked becomes the person's partner. With `appointment`, a yes also makes an appointment (see [Step Appointment](#step-appointment)), and the answer is no if there's no time for one, or if either of them would be too shy for it: at its place and time, with only the other there, they wouldn't be covered enough for their [Modesty Rule](#modesty-rule) in their first outfit of the kind of a `dress` step of its steps they change for (all of them for the person, and those `withPartner` for the one asked), on that step. A no for that fails it as `shy` instead of `no`, and the player can't say yes to one they'd be too shy for. With `job`, a yes also takes on a job (see [Step Job](#step-job)), and the answer is no if there's no place for it. Asking meets the goal's quota and the partner's need with `meetsQuota` and `partnerMeets`, as for `talk`. The player answers yes or no themselves, with time stopped until they do (no `forMinutes` check applies to them), and saying no counts as turning the one asking down. A no fails it as `no`, and having no one to ask, as `nobody`. It requires a `player`, with which the player asks it in conversation (see [Step Player](#step-player)).
+* `ask`: asks such a person (or the player, if they aren't doing anything or being asked something else, and haven't turned the one asking down within `askPlayerAgainHours`, see [Socializing](#socializing)) a question, which takes `minutes` (required), and remembers the answer by `name` (required) for the `answeredYes` and `answeredNo` conditions of later steps. The answer is yes by `chance` (required). With `forMinutes`, it's also no unless the one asked can spare that many minutes: none of their needs would be at least `agreeUrgency` (see [Talking](#talking)) by the end of them, with their level needs rising meanwhile and that much less time left for their quotas. The one asked becomes the person's partner. With `appointment`, a yes also makes an appointment (see [Step Appointment](#step-appointment)), and the answer is no if there's no time for one, or if either of them would be too shy for it: at its place and time, with only the other there, they wouldn't be covered enough for their [Modesty Rule](#modesty-rule) in their first outfit of the kind of a `dress` step of its steps they change for (all of them for the person, and those `withPartner` for the one asked), on that step. A no for that fails it as `shy` instead of `no`, and the player can't say yes to one they'd be too shy for. With `job`, a yes also takes on a job (see [Step Job](#step-job)), and the answer is no if there's no place for it. With `forced`, which only events can have, the player has to say yes: they're asked even if they turned the one asking down lately, they can't say no, and they aren't too shy for its appointment. Asking meets the goal's quota and the partner's need with `meetsQuota` and `partnerMeets`, as for `talk`. The player answers yes or no themselves, with time stopped until they do (no `forMinutes` check applies to them), and saying no counts as turning the one asking down. A no fails it as `no`, and having no one to ask, as `nobody`. It requires a `player`, with which the player asks it in conversation (see [Step Player](#step-player)).
 * `lead`: has the person's partner, if they're there, awake, and not talking or already following someone, follow the person for at most `minutes` (required), going wherever they go, or else it fails as `nobody`. The player follows them as part of their steps instead (putting their own on hold), until they're let go, `minutes` are up, they stop, or they call it off in conversation. It interrupts whatever the partner was doing, and someone following is too busy to talk.
 * `release`: lets go of anyone following the person, who then choose what to do next. Anyone still following is also let go when the person is done with the steps (or gives up on them).
 * `meet`: only directly among an appointment's `steps` (see [Step Appointment](#step-appointment)). Done once the appointment starts (see [Step Appointment](#step-appointment)). Otherwise the person walks to the appointment's place, and waits there until its time, and then for up to `minutes` (required) past it for the other. Once that's over, it fails as `no` if someone said no to starting it and neither has left since, or otherwise as `noShow`, or as `unreachable` if there's no way there. With `meetsQuota`, the time the worker spends waiting there counts toward the quota. It can't have an `onFail`: failing for any cause gives up the steps, which calls off the appointment.
 * `repeat`: carries out its `steps` (required, with at least one item, and including a `do` step with `meetsQuota`), then carries them out again for as long as some of the shift is left and the need is open and not done. With `reconsider`, after a pass, if another of their needs would be considered as a goal and weighs more than the goal does, someone other than the player stops. The player is asked whether to keep going after every pass of one that reconsiders, with time stopped until they answer. The steps after it are carried out once it stops. Only for needs measured in time.
+* `gate`: only in events. Done once `until` is met, once `on` happens (while `until` is met, if it has both), or with neither, once `delay` has passed since it was reached, chosen then. It holds no one up. With `until` or `on`, it fails as `timeout` once `timeout` has passed since it was reached, if it has one. It has at least one of `until`, `on`, and `delay`, and doesn't have `delay` with `until` or `on`, or `timeout` without them.
+* `narrate`: only in events. Tells the player `text` (required), as their character's thoughts with `thought`, taking `minutes` if it has them.
+* `hint`: only in events. Gives the player `text` (required) as a hint about the parts of the interface whose ids are in `ui` (required), without interrupting them. With `role`, it's about that person's parts, such as the talk button beside their name. With `close`, the player closes it, or uses the first part it's about (such as taking the way), and the event waits until they have.
+* `set`: only in events. Sets the values in `set` (required).
+* `reveal`: only in events. Reveals the parts of the interface whose ids are in `ui`, and the hidden houses whose ids are in `places`. It has at least one of them.
+* `hide`: only in events. Hides the houses whose ids are in `places` (required), each the `home` of a [Household Template](#household-template), until a `reveal` step reveals them (see [House](#house)).
+* `direct`: only in events. Gives the event's role named `role` (required) its `steps` (required, with at least one item) and `finally` to carry out as steps of their own, which start with nothing taken, remembered, or asked; a group role gives everyone in it their own copy. With `waits`, the event's steps go on once the role's are done (for a group role, everyone's).
+* `skipTutorial`: only in events. Skips the tutorial (see [Events](#events)).
 
-Steps other than `goTo`, `do`, `dress`, `undress`, `wait`, `wander`, `seek`, `talk`, `ask`, `meet`, and `repeat` take no time.
+Steps other than `goTo`, `do`, `dress`, `undress`, `wait`, `wander`, `seek`, `talk`, `ask`, `meet`, `repeat`, `narrate`, and `direct` with `waits` take no time.
 
 | Property | Type | Notes |
 |---|---|---|
-| `step` | string | `goTo`, `do`, `take`, `put`, `make`, `dress`, `undress`, `countRun`, `repeat`, `group`, `choose`, `call`, `stop`, `remember`, `wait`, `wander`, `seek`, `talk`, `ask`, `lead`, `release`, or `meet`. |
+| `step` | string | `goTo`, `do`, `take`, `put`, `make`, `dress`, `undress`, `countRun`, `repeat`, `group`, `choose`, `call`, `stop`, `remember`, `wait`, `wander`, `seek`, `talk`, `ask`, `lead`, `release`, `meet`, `gate`, `narrate`, `hint`, `set`, `reveal`, `hide`, `direct`, or `skipTutorial`. |
 | `id` | string | Optional. Unique among the steps of its need, step list, appointment, or profession (including those of its `repeat` and `group` steps, options, and `finally` steps). Names it for an `onFail` to skip to, or for a `repeat` step, to go on with or leave. |
-| `when` | [Step Condition](#step-condition) | Optional. When it's carried out. |
+| `when` | [Condition](#condition) | Optional. Checks `self` (the person), `other` (their partner), `location` (where they are), `world`, and `steps`. When it's carried out. |
 | `hours` | [Hours](#hours) | Optional (any hour). Without `days` or `onSpecialDays`. The hours it can be carried out in. |
 | `onFail` | [Step Failure](#step-failure) | Optional. Not allowed in a `finally`. What happens when it fails, and for a `repeat`, `group`, or `choose` step, when any step in it fails, for causes nothing closer gives a result for. |
 | `place` | [Place](#place) | `goTo`, `wander`, and `seek` only. Required for `goTo` and `wander`. Not allowed for `seek` looking for friends. Where to go, or for `seek`, where to look (anywhere, without it). |
-| `minutes` | [Family Duration](#family-duration) | `do`, `wait`, `wander`, `seek`, `talk`, `ask`, `lead`, and `meet` only. Optional, but required for a `do` step of a need measured in runs, for a `wait` step without `untilHour`, and for `wander`, `seek`, `talk`, `ask`, `lead`, and `meet` steps. Whole numbers. How long it takes, for `lead`, the longest the partner follows, or for `meet`, how long past the appointment's time to wait for the other. |
+| `minutes` | [Family Duration](#family-duration) | `do`, `wait`, `wander`, `seek`, `talk`, `ask`, `lead`, `meet`, and `narrate` only. Optional, but required for a `do` step of a need measured in runs or of an event, for a `wait` step without `untilHour` or `until`, and for `wander`, `seek`, `talk`, `ask`, `lead`, and `meet` steps. Whole numbers. How long it takes, for `lead`, the longest the partner follows, or for `meet`, how long past the appointment's time to wait for the other. |
 | `early` | [Duration](#duration) | `meet` only. Optional (0). How long before the appointment's time to arrive. |
 | `untilHour` | integer | `wait` only. Optional. From 0 to 23. The hour it waits until. |
+| `until` | [Condition](#condition) | `wait` and `gate` only. Optional. Checks what `when` checks. For `wait`, the condition it waits for, and for `gate`, the condition it waits for (with `on`, the condition `on` must happen while). |
+| `on` | [Event Happening](#event-happening) | `gate` only. Optional. What it waits for to happen. |
+| `delay` | [Duration Range](#duration-range) | `gate` only. Optional. Minimum at least 1. How long it waits, without `until` or `on`. |
+| `timeout` | [Duration Range](#duration-range) | `gate` only. Optional. Minimum at least 1. How long it waits for `until` or `on` before it fails as `timeout`. |
+| `text` | [Long Text](#long-text) | `narrate` and `hint` only. What the player is told. A [Template](#template) whose only placeholders are `other` and, in an event's own steps, the event's roles other than its group roles (see [Event Role](#event-role)), each used as `{other}` is in an [Other Person Text](#other-person-text) for the other person or that role, and in a `hint`, `quarter`: `{quarter.x}` is the title of the town's first quarter of the kind `x`, which must be a [Quarter Kind](#quarter-kind) id. |
+| `thought` | boolean | `narrate` only. Optional (false). Whether it's the player character's thoughts rather than narration. |
+| `ui` | list of string | `hint` (required) and `reveal` (optional) only. Unique and not blank. The ids of the parts of the interface it points at or reveals (see [Events](#events)). |
+| `places` | list of string | `reveal` and `hide` only. Optional for `reveal`. Not blank. The ids of the houses it reveals (each one that starts hidden or that a `hide` step hides) or hides. |
+| `set` | [Step Set](#step-set) | `set` only. The values it sets. |
+| `role` | string | `direct` (required) and `hint` (optional) only. The name of one of the event's roles (see [Event](#event)), other than a group role for `hint`. For `direct`, who carries out its steps, and for `hint`, whose parts of the interface it's about. |
+| `waits` | boolean | `direct` only. Optional (false). Whether the event's steps wait for the role's to be done. |
+| `close` | boolean | `hint` only. Optional (false). Whether the player closes the hint, which the event waits for. Using the first part of the interface it's about closes it too. Otherwise the player can't close it. |
 | `stopMinutes` | [Duration Range](#duration-range) | `wander` only. How long they stay at each quarter. |
 | `activity` | string | `do`, `wait`, and `wander` only. Optional (the need's activity). What someone doing it is shown doing. `{partner}` in it stands for their partner (the one their steps last talked with or asked, such as an appointment's client), by name, or "you" for the player, such as `Teaching {partner} to swim`. |
 | `meetsQuota` | boolean | `do`, `wander`, `seek`, `talk`, `ask`, and `meet` only. Optional (false). Only for a quota measured in time. The time spent on it counts toward the quota (for `meet`, the worker's time waiting). |
@@ -1072,19 +1270,20 @@ Steps other than `goTo`, `do`, `dress`, `undress`, `wait`, `wander`, `seek`, `ta
 | `replaces` | string | `make` only. Optional. The id of a bundle the one it makes replaces. |
 | `afterDelay` | [Duration](#duration) | `put` only, with `kind`. Optional. How long until its things can be used. |
 | `delayActivity` | string | `put` only. Required with `afterDelay`, and not allowed without it. Not blank. What its things are shown doing until they can be used, such as "Drying". |
-| `steps` | list of [Step](#step) | `repeat` and `group` only. The steps it repeats, or for `group`, carries out. |
-| `finally` | list of [Step](#step) | `repeat` and `group` only. Optional. Steps carried out whenever its steps are left, for `repeat`, once the loop as a whole is done. |
+| `steps` | list of [Step](#step) | `repeat`, `group`, and `direct` only. The steps it repeats, or for `group`, carries out, or for `direct`, gives the role. |
+| `finally` | list of [Step](#step) | `repeat`, `group`, and `direct` only. Optional. Steps carried out whenever its steps are left, for `repeat`, once the loop as a whole is done. |
 | `reconsider` | boolean | `repeat` only. Optional (false). Whether someone stops repeating (or the player is asked) when something else is more urgent. |
 | `options` | list of [Step Option](#step-option) | `choose` only. The options it chooses from. |
 | `first` | boolean | `choose` only. Optional (false). Whether it takes the first option whose `when` is met. |
 | `list` | string | `call` only. A step list id. |
 | `name` | string | `remember` and `ask` only. The name it remembers the place or the answer by. |
 | `with` | string | `talk` and `ask` only. `sought` (the friend a `seek` step chose to look for, or after a `seek` step with `who`, anyone there), `partner` (the one these steps last talked with or asked), or `anyone`. Who to talk with. |
-| `who` | [Step Who](#step-who) | `talk`, `ask`, and `seek` only. Optional. Without it, anyone can, the person's own household included. Only people who meet it can be talked with or are looked for. |
+| `who` | [Condition](#condition) | `talk`, `ask`, and `seek` only. Optional. Checks `self` (the person), `other` (the one considered), `location` (where the person is), and `world`. Without it, anyone can, the person's own household included. Only people who meet it can be talked with or are looked for. A `seek` step whose `who` has `other` with the `friend` flag set (outside its `not` and `any`) looks for friends: it picks a friend and where they might be from clues (see [Socializing](#socializing)), so it can't have a `place`. |
 | `chance` | [Step Chance](#step-chance) | `ask` only. The chance the answer is yes. |
 | `forMinutes` | [Family Duration](#family-duration) | `ask` only. Optional. Whole numbers. How long saying yes takes the one asked, such as going with the person to their home, which they must be able to spare. |
 | `appointment` | [Step Appointment](#step-appointment) | `ask` only. Optional. An appointment a yes makes, to meet later at a time that suits the one asked. |
 | `job` | [Step Job](#step-job) | `ask` only. Optional. Not with `appointment`. A job a yes takes on. |
+| `forced` | boolean | `ask` only. Optional (false). Only in events. Whether the player has to say yes. |
 | `player` | [Step Player](#step-player) | `goTo`, `do`, `take`, `put`, `dress`, `undress`, `wait`, and `ask` only. Required for `ask`. How the player takes the step. |
 
 A person can be in the middle of several needs' steps: their current ones, others on hold, and steps for appointments waiting for them to set off. Each keeps its own bundles, remembered places, partner, and answers, and forgets them once it's done or given up. A bundle is carried in the person's inventory, standing for the things taken into it, which are carried with it, and only its step can put it down. When steps are given up, the things in their bundles stay carried, and the bundles are done with. Someone other than the player only has others on hold while an appointment for the same need is under way (see [Step Appointment](#step-appointment)). When the current ones end, the last ones put on hold carry on.
@@ -1115,18 +1314,6 @@ The id of a bundle, or an object:
 #### Duration
 
 A whole number of minutes, at least 0, or text with hours and minutes (`"1:30"`), or days, hours (up to 23), and minutes (`"2:15:35"`), with two digits of minutes up to 59.
-
-#### Step Who
-
-Who a `talk`, `ask`, or `seek` step talks with, asks, or looks for: a [Condition](#condition) on their character (which can't use `hidden`), and optionally only the person's friends. Its `values` and `notValues` can also list `family`, which isn't a character property, with `member` for those in the household of the person taking the step, or `other` for those who aren't, such as `"notValues": { "family": [ "member" ] }` to leave out the person's own household. Without `family`, anyone who meets the rest can be, the person's own household included. A `who` with `friends`, or only `family`, needs no other property.
-
-| Property | Type | Notes |
-|---|---|---|
-| `values` | map of string to list of string | Optional. As for a [Condition](#condition), and `family`, with `member`, `other`, or both. |
-| `notValues` | map of string to list of string | Optional. As for a [Condition](#condition), and `family`, with `member`, `other`, or both. |
-| `hidden` | list of string | Not allowed. |
-| `friends` | boolean | Optional (false). Only the person's friends (a [Relationships](#relationships) score of at least `friendScore`), among those who meet the rest. A `seek` step looking for friends picks a friend and where they might be from clues (see [Socializing](#socializing)), so it can't have a `place`. |
-
 
 #### Step Appointment
 
@@ -1182,7 +1369,7 @@ The chance, from 0 to 100, that someone asked by an `ask` step says yes: `base`,
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. Who it applies to. |
+| `when` | [Condition](#condition) | Checks `self` (the one asking) and `other` (the one asked). Who it applies to. |
 | `factor` | number | At least 0. Multiplies the chance. |
 
 #### Step Option
@@ -1190,7 +1377,7 @@ The chance, from 0 to 100, that someone asked by an `ask` step says yes: `base`,
 | Property | Type | Notes |
 |---|---|---|
 | `frequency` | [Frequency](#frequency) | Optional (`common`). How often it's chosen. |
-| `when` | [Step Condition](#step-condition) | Optional. When it can be chosen. |
+| `when` | [Condition](#condition) | Optional. Checks what a step's `when` checks. When it can be chosen. |
 | `player` | [Step Option Player](#step-option-player) | Required for the options of a `choose` step without `first`. How the player sees it. |
 | `onFail` | [Step Failure](#step-failure) | Optional. What happens when one of its steps fails, for causes nothing closer gives a result for. |
 | `steps` | list of [Step](#step) | Optional (none). The steps carried out when it's chosen. |
@@ -1204,7 +1391,7 @@ The chance, from 0 to 100, that someone asked by an `ask` step says yes: `base`,
 
 #### Step List
 
-Steps that `call` steps can carry out, so needs can share them. Its steps are checked as part of each need that calls it. A step list that no need or profession calls, directly or through other step lists, is checked on its own, leaving out what depends on the need calling it or on the bundles, places, and answers of the steps before it, and a warning is logged, since it's never carried out.
+Steps that `call` steps can carry out, so needs and events can share them. Its steps are checked as part of each need or event that calls it. A step list that no need, profession, or event calls, directly or through other step lists, is checked on its own, leaving out what depends on the need calling it or on the bundles, places, and answers of the steps before it, and a warning is logged, since it's never carried out. Only a step list called by events, and by no need or profession, can have the kinds of step only events have.
 
 | Property | Type | Notes |
 |---|---|---|
@@ -1213,28 +1400,27 @@ Steps that `call` steps can carry out, so needs can share them. Its steps are ch
 | `steps` | list of [Step](#step) | Optional (none). |
 | `finally` | list of [Step](#step) | Optional. Steps carried out whenever its steps are left. |
 
-#### Step Condition
+#### Steps Check
 
-Has at least one of its settings, and every setting it has must be met.
+What must be true of the steps being carried out, and the person carrying them out. Has at least one of its settings, and every setting it has must be met.
 
 | Property | Type | Notes |
 |---|---|---|
 | `outfitAtHome` | string | Optional. `everyday`, `work`, `night`, or `nothing`. Met when the person's first outfit of the kind isn't one they're dressed in, every piece of it is worn, carried, or kept at home ready to wear, and some of it is at home. |
+| `wearing` | string | Optional. `everyday`, `work`, `night`, or `nothing`. Met when the person is wearing any piece of their outfits of the kind, or for `nothing`, when they're dressed in an outfit of nothing. |
 | `doneForToday` | boolean | Optional. Quota needs only. Met when this is whether the quota for the day or week is done (counting time others in the family plan to spend on a shared one), or the need's hours are over for now. For the player, it's always done, since what they started ends when they say so. |
+| `open` | string | Optional. Not blank. The id of a need with a quota. Met when the person has the need and it's open now: within its hours (their profession's business `hours`, for work, if it has them), on a day it can be met (or overdue, as for starting it). |
 | `at` | [Place](#place) | Optional. Met when the person is at a place like it: their home or workplace, a quarter of one of its kinds, or the remembered place. |
-| `hours` | [Hours](#hours) | Optional. Only a start and an end. Met within those hours. |
 | `shiftLeft` | integer | Optional. More than 0. Met when at least this many minutes are left of the time chosen for the goal. |
 | `businessProfession` | string | Optional. A profession id, of a profession with a business. Met when the person owns or helps in a business in that profession. |
 | `answeredYes` | string | Optional. The `name` of an `ask` step before it. Met when the answer was yes. |
 | `answeredNo` | string | Optional. The `name` of an `ask` step before it. Met when the answer was no, or nobody was asked. |
 | `hasJob` | boolean | Optional. Met when this is whether the person has a job for the need (see [Step Job](#step-job)) that isn't done. |
 | `carrying` | string | Optional. Not blank. The id of a bundle taken or made by a step before it (or in a `finally`, by any step of its steps, even one made in place of it since). Met when the person carries it. |
-| `not` | [Step Condition](#step-condition) | Optional. Met when this condition isn't. |
-| `any` | list of [Step Condition](#step-condition) | Optional. At least one item. Met when at least one of these conditions is. |
 
 #### Step Player
 
-How the player takes a step. The player starts a need's steps, as anyone else choosing it as a goal would, with the time anyone else would choose for it, when it's one they have, except a quota need once its quota is met or on a day it can't be met (unless overdue), and a need with somewhere its steps go that can't be reached, or with a `seek` step looking for friends when they have none. Starting a need they're in the middle of carries on with it. Starting one puts any others they're in the middle of on hold, and they can switch between them. Each step is checked as for anyone else, and the player's steps are checked again after anything they do, all of them, so a step done for one counts, such as putting down a bundle at home.
+How the player takes a step. The player starts a need's steps, as anyone else choosing it as a goal would, with the time anyone else would choose for it, when it's one they have, except a quota need once its quota is met, on a day it can't be met (unless overdue), outside its hours (their profession's business `hours`, for work, if it has them), or when the time anyone else would choose for it would be none (too little of its hours left once they've walked to its first `do` step), and a need with somewhere its steps go that can't be reached, or with a `seek` step looking for friends when they have none. Starting a need they're in the middle of carries on with it. Starting one puts any others they're in the middle of on hold, and they can switch between them. Each step is checked as for anyone else, and the player's steps are checked again after anything they do, all of them, so a step done for one counts, such as putting down a bundle at home.
 
 The player takes `goTo`, `take` (gathering all of its `outfit`, or with a `title`), `dress`, `undress`, and `seek` steps themselves: walking where it goes, taking along, putting on, or taking off clothes in their inventory or wardrobe, or being where someone it looks for is. They talk with or ask someone for `talk` and `ask` steps in conversation. A `wait` or `wander` step is done once its time is up, whatever they do meanwhile. A step with a `title` (other than `ask`) has a button with that title that carries it out, as anyone else would, and they're told its `result` and how long it took, and the `text` of the next `goTo` step with one. They choose the option of a `choose` step without `first` themselves, from those that can be chosen, and are asked whether to keep going after each pass of a `repeat` step with `reconsider`. Every other step is carried out as they go. The step they're on, or all of their steps, can instead be done for them, as anyone else would carry them out, other than asking whether to keep going. Anything that stops time for them, such as someone asking to chat, stops what's being done for them.
 
@@ -1259,6 +1445,7 @@ A level from 0 to 100 that grows by `perHour` each hour, except while it's met (
 | `urgentFrom` | number | Optional (0). At least 0 and less than 100. The level at which it starts to be urgent. |
 | `wakeUrgency` | number | Optional. At least 0. A sleeper (not the player) wakes once this need's urgency reaches it and passes sleep's, unless sleep pauses it. Without it, the need never wakes anyone. |
 | `startLevel` | [Integer Range](#integer-range) | Optional (0). From 0 to 100. The level at the start of a new game. |
+| `arriveLevel` | [Integer Range](#integer-range) | Optional (`startLevel`). From 0 to 100. The level when someone comes into the village from beyond it. |
 | `levels` | list of [Level](#level) | Optional. The words for how high it is, shown to the player. |
 
 #### Level
@@ -1267,6 +1454,7 @@ The title of the last level at or below the need's level is shown.
 
 | Property | Type | Notes |
 |---|---|---|
+| `id` | string | Unique among the need's levels. Names the level for conditions and `set` steps. |
 | `minimum` | number | From 0 to 100, higher than the one before. |
 | `title` | string | Shown to the player. |
 
@@ -1289,6 +1477,16 @@ A quota for each day or week, measured in time or runs, met within its hours, wh
 |---|---|---|
 | `minutes` | [Family Duration](#family-duration) | Whole numbers. The minutes it takes each period. |
 | `shift` | integer | More than 0. The most minutes spent at once. |
+| `heldBack` | [Quota Held Back](#quota-held-back) | Optional. Only for a quota by the day. Part of each day's quota that people meeting a condition leave for others. |
+
+#### Quota Held Back
+
+Part of a quota by the day that people meeting a condition leave for others. For them, the time left to do counts these minutes as done, so they stop once the rest is.
+
+| Property | Type | Notes |
+|---|---|---|
+| `minutes` | [Duration](#duration) | More than 0. The minutes they leave for others. |
+| `when` | [Condition](#condition) | Checks `self`. Who leaves them. |
 
 #### Family Amount
 
@@ -1315,7 +1513,7 @@ A length of time, in minutes, that can grow with the size of the family: as a [F
 | Property | Type | Notes |
 |---|---|---|
 | `id` | string | |
-| `when` | [Condition](#condition) | Can't use `hidden`. Who it applies to. |
+| `when` | [Condition](#condition) | Checks `self`. Who it applies to. |
 | `needs` | list of string | Need ids, each listed once. |
 | `factor` | number | More than 0. Multiplies those needs' urgency. |
 
@@ -1326,8 +1524,112 @@ Walking takes its travel time times every factor that applies, rounded up.
 | Property | Type | Notes |
 |---|---|---|
 | `id` | string | |
-| `when` | [Condition](#condition) | Can't use `hidden`. Who it applies to. |
+| `when` | [Condition](#condition) | Checks `self`. Who it applies to. |
 | `factor` | number | More than 0. Multiplies the walking time. |
+
+## Events
+
+Something that happens in the game when its trigger fires: steps carried out for the player, for a person, or for the world, such as a scripted moment of the story or a lesson of the tutorial. An event's steps are laid out and fail as a need's are (see [Step](#step)), with what events' steps can have:
+
+* They can't be `repeat`, `countRun`, `seek`, or `wander` steps, and their `ask` steps can't have `job`. Only events and the step lists only they call can have `gate`, `narrate`, `hint`, `set`, `reveal`, `hide`, `direct`, and `skipTutorial` steps, and `ask` steps with `forced`.
+* `do` steps need `minutes`, no step can have `meetsQuota`, no place can be `"jobSite"`, and the steps checks of their conditions can't have `doneForToday`, `shiftLeft`, or `hasJob`.
+* No one carries out the steps of an event for the world, other than a `direct` step's steps, so they can't be `goTo`, `do`, `take`, `put`, `make`, `dress`, `undress`, `remember`, `wait`, `talk`, `ask`, `meet`, `lead`, or `release` steps, their conditions can only check `world`, and their `set` steps can't set `self`, `household`, or `location`.
+* Only an event for the player can have `narrate` and `hint` steps, outside a `direct` step's steps.
+
+A `direct` step's steps are checked the same way, as the steps of the role it directs.
+
+Events' triggers are checked whenever something they depend on may have changed: as anyone's task ends, after anything the player does, when something happens (see [Event Happening](#event-happening)), and at the times their conditions can change on their own (when a calendar value or a time of day they check changes, and when a need would reach a level or limit they check). Events that fire at once go highest `priority` first, then in the order of the data, each carrying out the steps it can at once before the next is checked. Firing disarms an event, until it can fire again (see `repeat`), and an event doesn't fire while it's running for the same one it's for. A tutorial event doesn't fire once the tutorial is skipped.
+
+An event's steps run on their own, holding no one up: steps that take no one's time (`gate`, `set`, `reveal`, `hide`, `hint`, `skipTutorial`, `choose` for an event for the world or with `first`, and `direct`) are carried out as it reaches them, and it waits at a `gate` step, or for a role's steps with a `direct` step with `waits`. Once it reaches any other step, it becomes the current steps of the one it's for (once they aren't carrying out another event's steps), until it reaches a `gate` step or a `direct` step with `waits`, or ends. What they were doing stops: the player's steps are put on hold, and anyone else's current step fails as `interrupted`. Steps an event has someone carry out (its own, and a `direct` step's) are forced: the player can't stop them, start other steps, or have them stopped by stopping time (which only pauses them), the game carries them out for the player (other than `narrate` and `choose` steps), no one carrying them out is asked to chat or talks (other than with someone else the same event has carrying out its steps, through a `talk` or `ask` step, and with the player while on a `wait` step of a `direct` step of an event for the player), and no one sets off for an appointment meanwhile. Someone forced to stay where they're not covered enough still covers up or looks embarrassed, but doesn't head home. A walk the player is forced to take stops at each place they reach, until they wait to go on. Steps that take over the player while they're walking from one place to the next start where they arrive. A `narrate` step stops time until the player goes on, after which its `minutes` pass. A `hint` without `close` lasts until the next `gate` step after it passes or times out, or the event ends. A `hint` with `close` holds the event until the player closes it or uses its first part, or the event ends; with no one playing, the event goes on at once. The player is shown one hint at a time, the first given whose first part of the interface is shown. A `direct` step's steps start with the one the event is for as the role's partner, and those without `waits` are given up (with their `finally` steps) when the event ends. An appointment an `ask` step in an event's steps makes belongs to the event too: a `direct` step with `waits` waits until its role's appointments are kept, and the event ending calls them off.
+
+The parts of the interface events can point hints at, reveal, and wait for the player to use are named by these ids: `character`, `villagers`, `map`, `wardrobe`, `inventory`, `status`, and `mainMenu` (the toolbar); `clock`, `appointment` (the next appointment), `needs`, `need.` followed by the id of a need in the `personal` category, and `miniMap` (the left column); `stopTime`, `examine`, `wait`, `start`, `steps` (the player's steps), `doForMe`, `talk`, `follow`, `personSheet` (a person's name, which opens their character sheet), `paths`, `places`, and `way` (the exit marked as the way to the player's destination, used by taking it or walking all the way), and `keepGoing` (the button that keeps going when the player is asked whether to, after each pass of repeated steps such as each stretch of work; the center); `askDoing` (asking what they're doing), `askAbout` (asking whether they've seen someone: the person to ask about and the button; its use names the one asked about as the other, for a `role` to match), `chat`, and `endConversation` (in a conversation); `outfits` (the outfits in the wardrobe, used by changing clothes there), `outfit.everyday`, `outfit.work`, `outfit.night`, and `outfit.nothing` (the button in the wardrobe that changes into the player's first outfit of that kind, used by changing into an outfit of that kind there), `headThere` (the button beside a family in the villagers sheet that makes their home the destination), and `closeSheet` (closing a sheet); and `work`, `household`, `chore.` followed by the id of a need in the `household` category, `destination`, `goTo`, `appointments`, and `log` (the right column). Of these, `talk`, `follow`, and `personSheet` are one person's, and `headThere` is one family's, which a `role` names by one of its members.
+
+Skipping the tutorial (a `skipTutorial` step, or starting a game with it turned off, or without any tutorial events in the data) carries out the `onSkip` steps of each tutorial event that hasn't finished, for the player (for an event for the player) and roles chosen then, marking it finished, ends tutorial events that are running, without their `finally` steps, and reveals every part of the interface.
+
+#### Event
+
+| Property | Type | Notes |
+|---|---|---|
+| `id` | string | |
+| `kind` | string | Optional (`story`). `story` or `tutorial`. Skipping the introduction skips tutorial events. |
+| `trigger` | [Event Trigger](#event-trigger) | When it fires. |
+| `for` | string | Optional (`player`). `player`, `world`, or `trigger` (the person whose change triggered it). Who its steps are for: who carries them out (no one, for the world), and who conditions see as the character. |
+| `repeat` | string | Optional (`once`). `once`, `perPerson` (once for each person; only for `trigger`), or `again` (again once `after` has passed since it last fired, and its trigger has stopped being met). How often it can fire. |
+| `after` | [Duration](#duration) | Required for `repeat` `again`, and not allowed otherwise. At least 1. How long after it fires before it can fire again. |
+| `priority` | integer | Optional (0). Events that fire at once go highest first, then in the order of the data. |
+| `people` | map of string to [Event Role](#event-role) | Optional. The event's roles: the other people in it, by name, chosen when it fires. A name can't be blank, `other`, `quarter`, or `self`, and a group role's can't be the id of a [Cast Part](#cast-part). Each [Cast Part](#cast-part) is also one of its roles, by its id, unless one of these has that name: whoever fills it. An event whose steps name a part no one fills (as a `direct` step's `role`, or in a `set` step's `people` or `cast`) doesn't fire. |
+| `steps` | list of [Step](#step) | At least one item. What happens, in order. |
+| `onFail` | [Step Failure](#step-failure) | Optional (`stop`). What happens when one of its steps fails, for causes nothing closer to the step gives a result for. |
+| `finally` | list of [Step](#step) | Optional. Steps carried out whenever its steps are left. |
+| `onSkip` | list of [Step](#step) | Optional. Only for `tutorial`. At least one item, each a `set`, `reveal`, or `hide` step. What's carried out in its place when the introduction is skipped. |
+
+#### Event Trigger
+
+When an event fires: when `when` is met, when `on` happens, or with both, when `on` happens while `when` is met. Has at least one of them. For an event for the player, only what happens to the player (or to no one in particular) counts, and for an event for `trigger`, the one it happens to is the one it's for.
+
+| Property | Type | Notes |
+|---|---|---|
+| `when` | [Condition](#condition) | Optional. Checks `self` (the player, or the person whose change triggered it), `location` (where they are), `world`, and `steps`, or for an event for the world, only `world`. Its steps checks can't have `carrying`, `answeredYes`, `answeredNo`, `doneForToday`, `shiftLeft`, or `hasJob`. |
+| `on` | [Event Happening](#event-happening) | Optional. Something that happens. |
+
+#### Event Happening
+
+Something that happens. Has exactly one of `started`, `finished`, `failed`, `reached`, `usedUi`, `eventFinished`, and `asked`. A trigger or `gate` step only sees it if it happens while it's waiting, so what's already true is better checked with a condition.
+
+| Property | Type | Notes |
+|---|---|---|
+| `started` | string | Optional. A need id. Steps of the need starting. |
+| `finished` | string | Optional. A need id. Steps of the need being finished. |
+| `failed` | string | Optional. A need id. Steps of the need being given up after a step fails. |
+| `reached` | string | Optional. A kind of step (see [Step](#step)), other than those only events have. A step of the kind being reached. |
+| `need` | string | Optional. Only with `reached`. A need id. The need whose steps the step must be among. |
+| `usedUi` | string | Optional. The id of a part of the interface (see [Events](#events)). The player using it. |
+| `role` | string | Optional. Only with `usedUi`, in an event's `gate` step. The name of one of the event's roles, other than a group role. The part of the interface must be that person's, such as the talk button beside their name. |
+| `eventFinished` | string | Optional. An event id. The event's steps being finished. |
+| `asked` | string | Optional. One of `chat` (whether they'll talk, to chat or for the one asking's `talk` step), `question` (the one asking's `ask` step), `appointment` (whether to start an appointment with the one asking), or `any`. Someone else putting it to the player, as it's put to them, whether the player answers or the game answers for them. |
+
+#### Event Role
+
+One of the other people in an event, chosen at random when it fires from the people in the village other than the one it's for and the people chosen for its other roles. An event whose roles can't all be filled doesn't fire. A group role (with `all`) is filled once the others are, with everyone who can be chosen for it other than the people in the event's other roles (including the parts in the cast its steps name); it can be empty, which doesn't stop the event firing.
+
+| Property | Type | Notes |
+|---|---|---|
+| `who` | [Condition](#condition) | Optional. Checks `self` (the one the event is for), `other` (the one considered), `location` (where `self` is), and `world`, or for an event for the world, `other` and `world`. Who can be chosen. Without it, anyone can. |
+| `all` | boolean | Optional (false). Whether it's a group role. Text can't name a group role, and a `set` step's `cast` can't give it a part. |
+
+#### Step Set
+
+The values a `set` step sets. Has at least one of its settings.
+
+| Property | Type | Notes |
+|---|---|---|
+| `self` | [Property Changes](#property-changes) | Optional. Character properties of the one carrying out the steps (the one the event is for, or the role a `direct` step directs). |
+| `household` | [Property Changes](#property-changes) | Optional. Character properties of everyone in their household but them. |
+| `location` | [Property Changes](#property-changes) | Optional. Location properties of where they are. |
+| `world` | [Property Changes](#property-changes) | Optional. World properties. |
+| `people` | map of string to [Property Changes](#property-changes) | Optional. Character properties of the event's roles, by name, for a group role of everyone in it. Each a role of the event whose steps it's in. |
+| `cast` | map of string to string | Optional. Each key is the id of a [Cast Part](#cast-part), with who fills it from now on, in place of whoever did: the name of one of the event's roles other than its group roles, or `self` for the one carrying out the steps (only when there is one). |
+
+#### Property Changes
+
+New values for properties of the subject (see [Character Property](#character-property)), each of the subject's kind (character, location, or world), and for a character, changes to their needs. Has at least one of its settings.
+
+| Property | Type | Notes |
+|---|---|---|
+| `values` | map of string to string | Optional. Each key is a value list property, with the id of one of its values to set it to. |
+| `flags` | map of string to boolean | Optional. Each key is a flag property, to set (true) or clear (false). |
+| `numbers` | map of string to integer | Optional. Each key is an integer property, with the number to set it to. |
+| `needs` | map of string to [Need Change](#need-change) | Optional. Characters only. Each key is a need id, with how to change it. A need the character doesn't have isn't changed. |
+
+#### Need Change
+
+How a need is changed. Has exactly one of its settings: `level` or `value` for a level need, and `done` for a quota need.
+
+| Property | Type | Notes |
+|---|---|---|
+| `level` | string | Optional. Level needs only. The id of one of the need's levels (see [Level](#level)). Sets the need to that level's `minimum`. |
+| `value` | number | Optional. Level needs only. From 0 to 100. Sets the need's level. |
+| `done` | [Duration](#duration) | Optional. Quota needs only. Sets what's done of the quota this period: minutes, or runs for a quota measured in runs (its number of minutes). For a need the family shares, it's what the family has done, all of it counted as the character's. |
 
 ## Portraits
 
@@ -1358,7 +1660,7 @@ Worked out for each character in list order, using only colors before it.
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. Who the variant is for. |
+| `when` | [Condition](#condition) | Checks `self`. Who the variant is for. |
 | `color` | string | Color. |
 
 #### Portrait Scale
@@ -1378,7 +1680,7 @@ A stretch that doesn't change outline widths.
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. Who the variant is for. |
+| `when` | [Condition](#condition) | Checks `self`. Who the variant is for. |
 | `x` | number | Optional (1). More than 0. How much it stretches across. |
 | `y` | number | Optional (1). More than 0. How much it stretches up and down. |
 
@@ -1397,7 +1699,7 @@ A shift, applied after stretching.
 
 | Property | Type | Notes |
 |---|---|---|
-| `when` | [Condition](#condition) | Can't use `hidden`. Who the variant is for. |
+| `when` | [Condition](#condition) | Checks `self`. Who the variant is for. |
 | `x` | number | Optional (0). How far right. |
 | `y` | number | Optional (0). How far down. |
 
@@ -1406,7 +1708,7 @@ A shift, applied after stretching.
 | Property | Type | Notes |
 |---|---|---|
 | `id` | string | |
-| `when` | [Portrait Condition](#portrait-condition) | Optional. Who the layer is drawn for, and under which skies. |
+| `when` | [Condition](#condition) | Optional. Checks `self`, and the `world`'s `sky` alone: the sky the character is under, which is the sky of the game's time, or on the new game screen the sky at noon. Who the layer is drawn for, and under which skies. |
 | `at` | [Portrait Place](#portrait-place) | Optional. Without it, drawn anywhere. |
 | `backdrop` | boolean | Optional (false). Whether the layer is behind the character, so `onCharacter` layers are never drawn over it. |
 | `scale` | string | Optional. A Portrait Scale id, for shapes without their own. |
@@ -1418,17 +1720,6 @@ A shift, applied after stretching.
 | `colors` | list of [Portrait Color](#portrait-color) | Optional. Unique ids. The layer's own colors, worked out after the Portrait Colors and its clothing's colors, each using only the layer colors before it. |
 | `shapes` | list of [Portrait Shape](#portrait-shape) | Drawn bottom to top. |
 | `ai` | boolean | Whether AI drew the layer. Not used by the game. |
-
-#### Portrait Condition
-
-A [Condition](#condition) on the character (which can't use `hidden`), and optionally on the sky they're under. It needs at least one of `values`, `notValues`, and `skies`.
-
-| Property | Type | Notes |
-|---|---|---|
-| `values` | map of string to list of string | Optional. As for a [Condition](#condition). |
-| `notValues` | map of string to list of string | Optional. As for a [Condition](#condition). |
-| `hidden` | list of string | Not allowed. |
-| `skies` | list of string | Optional. Unique [Sky](#sky) ids. Met only under one of them. Without it, met under any sky, or none. A character is under the sky of the game's time, or on the new game screen the sky at noon. |
 
 #### Portrait Cut
 
@@ -1465,7 +1756,7 @@ Has a `path` and `fill`, `stroke`, or both; or has `include`, with nothing else 
 | Property | Type | Notes |
 |---|---|---|
 | `path` | string | Optional. WPF path markup (SVG path data, optionally starting with `F0` for even-odd fill, the default, or `F1` for nonzero). |
-| `when` | [Condition](#condition) | Optional. Can't use `hidden`. Who the shape is drawn for. |
+| `when` | [Condition](#condition) | Optional. Checks `self`. Who the shape is drawn for. |
 | `fill` | string | Optional. Color. |
 | `gradient` | string | Optional, with `fill`. `vertical`, `horizontal`, or `radial`, from `fill` to `fillTo` across the shape's bounds. |
 | `fillTo` | string | Optional, with `gradient`. Color. Without it, `fill` fades to transparent. |

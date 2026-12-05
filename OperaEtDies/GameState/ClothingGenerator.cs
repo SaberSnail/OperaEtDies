@@ -25,11 +25,11 @@ internal static class ClothingGenerator
 	{
 		// Accessories already given are shared by the outfits after.
 		var accessories = new Dictionary<ClothingItem, ClothingPiece>();
-		ClothingPiece GetPiece(ClothingItem clothing)
+		ClothingPiece GetPiece(ClothingItem clothing, Outfit outfit)
 		{
 			if (!accessories.TryGetValue(clothing, out var piece))
 			{
-				piece = CreatePiece(gameData, objects, random, clothing, person);
+				piece = CreatePiece(gameData, objects, random, clothing, person, outfit.Colors?.GetValueOrDefault(clothing.Id));
 				person.Home.Items.Add(piece);
 				if (clothing.Accessory)
 					accessories.Add(clothing, piece);
@@ -50,7 +50,7 @@ internal static class ClothingGenerator
 				{
 					if (!isModestEnough)
 						Log.Warn($"No {kind.ToString().ToLowerInvariant()} outfit is modest enough for {person.FullName}, so they were given {template.Id}.");
-					var pieces = clothing.Select(GetPiece).ToList();
+					var pieces = clothing.Select(x => GetPiece(x, template)).ToList();
 					objects.Create(id => new OwnedOutfit(id, person, kind, template, pieces));
 				}
 			}
@@ -102,9 +102,13 @@ internal static class ClothingGenerator
 
 	private static ILogSource Log { get; } = LogManager.CreateLogSource(nameof(ClothingGenerator));
 
-	private static ClothingPiece CreatePiece(GameData gameData, WorldObjects objects, Random random, ClothingItem clothing, Person owner)
+	/// <summary>
+	/// Creates a piece of clothing, with the colors given, and the rest chosen at random among the colors that can be.
+	/// </summary>
+	private static ClothingPiece CreatePiece(GameData gameData, WorldObjects objects, Random random, ClothingItem clothing, Person owner, IReadOnlyDictionary<string, string>? given)
 	{
-		var colors = clothing.Colors.ToDictionary(x => x, _ => gameData.FrequencyChances.Choose(random, gameData.ClothingColors), StringComparer.Ordinal);
+		var randomColors = gameData.ClothingColors.Where(x => x.Random).ToList();
+		var colors = clothing.Colors.ToDictionary(x => x, x => given?.GetValueOrDefault(x) is { } id ? gameData.ClothingColors.Get(id) : gameData.FrequencyChances.Choose(random, randomColors, gameData.ClothingColors), StringComparer.Ordinal);
 		return objects.Create(id => new ClothingPiece(id, clothing, colors, owner));
 	}
 }

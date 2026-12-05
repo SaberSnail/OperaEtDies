@@ -1,11 +1,13 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
+using GoldenAnvil.Utility.Logging;
 using OperaEtDies.Characters;
 using OperaEtDies.Data;
 using OperaEtDies.Time;
 using OperaEtDies.Town;
+using OperaEtDies.Utility.Random;
 
 namespace OperaEtDies.GameState;
 
@@ -19,16 +21,18 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// Creates the world for a new game from the game data and the player's chosen traits, generating the town around
 	/// the player's household.
 	/// </summary>
-	public static GameWorld CreateNewGame(GameData gameData, CharacterTraits playerTraits, Random random) =>
-		CreateFromTown(gameData, TownGenerator.Generate(gameData, playerTraits, random), random);
+	public static GameWorld CreateNewGame(GameData gameData, CharacterTraits playerTraits, Random random, bool isTutorialSkipped = false) =>
+		CreateFromTown(gameData, TownGenerator.Generate(gameData, playerTraits, random), random, isTutorialSkipped);
 
 	/// <summary>
 	/// Creates the world for a new game from a generated town. The town isn't kept: everything the game needs from it is
-	/// copied into world objects. Everyone starts asleep at home at midnight on the first day of a random week of the
-	/// calendar's start year, and time runs until the player wakes up.
-	/// The world's locations and families are in the same order as the town's locations and households.
+	/// copied into world objects. Everyone starts asleep at home at midnight on the first day of a week of the calendar's
+	/// start year (in its start season and week, if it has them), and time runs until the player wakes up.
+	/// The world's locations and families are in the same order as the town's locations and households. With the tutorial
+	/// skipped, it's skipped before anyone wakes, so none of its events fire. Anything watching events run (such as the
+	/// village report) can be given, so it sees the events that run before the player wakes.
 	/// </summary>
-	public static GameWorld CreateFromTown(GameData gameData, GeneratedTown town, Random random)
+	public static GameWorld CreateFromTown(GameData gameData, GeneratedTown town, Random random, bool isTutorialSkipped = false, EventHandler<EventStepEventArgs>? eventStepped = null)
 	{
 		var objects = new WorldObjects();
 
@@ -49,13 +53,16 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		var atWorkProperty = gameData.CharacterProperties.Get(families.Roles.Properties.AtWork);
 		var notAtWork = atWorkProperty.Values!.First(x => x.Id == families.Roles.NotAtWork);
 		var peopleByTownPerson = new Dictionary<TownPerson, Person>();
+		// A household from the data that starts away starts beyond the village.
+		var beyond = locationsByTownLocation.Values.FirstOrDefault(x => x.IsBeyond);
 		foreach (var household in town.Households)
 		{
 			var home = locationsByTownLocation[household.House!];
+			var start = household.Template is { StartsAway: true } && beyond is not null ? beyond : home;
 			var members = household.Members
-				.Select(x => peopleByTownPerson[x] = objects.Create(id => new Person(id, gameData, x.Traits.With(atWorkProperty.Id, notAtWork), x.Role, x.IsPlayer, home, startTime)))
+				.Select(x => peopleByTownPerson[x] = objects.Create(id => new Person(id, gameData, x.Traits.With(atWorkProperty.Id, notAtWork), x.Role, x.IsPlayer, start, startTime)))
 				.ToList();
-			objects.Create(id => new Family(id, household.LastName, members, home, household.WealthLevel));
+			objects.Create(id => new Family(id, household.LastName, members, home, household.WealthLevel, household.Template));
 		}
 
 		foreach (var business in town.Businesses)
@@ -64,8 +71,11 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 				business.Location is { } location ? locationsByTownLocation[location] : null));
 		}
 
-		// Everyone has a relationship with everyone else, closer for family (depending on how they're related) and for neighbors.
+		// Everyone has a relationship with everyone else, closer for family (depending on how they're related) and for
+		// neighbors. Members of households from the data are strangers to everyone outside their household, unless the
+		// household says how well others know them.
 		var people = peopleByTownPerson.Values.ToList();
+		var strangers = peopleByTownPerson.Where(x => x.Key.Household.Template is not null).Select(x => x.Value).ToHashSet();
 		var relationships = gameData.Relationships;
 		var headRelation = families.Roles.Properties.HeadRelation;
 		for (var first = 0; first < people.Count; first++)
@@ -73,8 +83,12 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			for (var second = first + 1; second < people.Count; second++)
 			{
 				var (a, b) = (people[first], people[second]);
-				var score = relationships.ChooseScore(random, a.Family == b.Family ? families.Roles.HeadRelations.GetFamilyTie(a.Traits.GetValueId(headRelation), b.Traits.GetValueId(headRelation)) : null,
-					isNeighbor: a.Home.Quarter is { } quarter && quarter == b.Home.Quarter);
+				// A household from the data can have its own score toward the village's households, but not toward another from the data.
+				var householdScore = a.Family.Template is null ? b.Family.Template?.Score : b.Family.Template is null ? a.Family.Template.Score : null;
+				var score = a.Family != b.Family && (strangers.Contains(a) || strangers.Contains(b)) ? relationships.ChooseStrangerScore(random, householdScore) :
+
+					relationships.ChooseScore(random, a.Family == b.Family ? families.Roles.HeadRelations.GetFamilyTie(a.Traits.GetValueId(headRelation), b.Traits.GetValueId(headRelation)) : null,
+						isNeighbor: a.Home.Quarter is { } quarter && quarter == b.Home.Quarter);
 				objects.Create(id => new Relationship(id, a, b, score));
 			}
 		}
@@ -86,16 +100,110 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		// What the player sees happen is logged from the start.
 		objects.Create(id => new EventLog(id, []));
 
+		// The world's properties start without values.
+		objects.Create(id => new WorldState(id, startTime, new PropertyValues(gameData.WorldProperties)));
+
+		// With no tutorial events in the data, there's nothing to teach, so the tutorial starts skipped.
 		var world = new GameWorld(gameData, objects, random, startTime);
+		world.EventStepped += eventStepped;
+		world.FillCast(peopleByTownPerson.ToDictionary(x => x.Value, x => x.Key.Member), startTime);
+		if (isTutorialSkipped || !gameData.Schedules.Events.Any(x => x.Kind == EventKind.Tutorial))
+			world.m_scheduler.SkipTutorial(startTime);
 		world.StartAsleep();
 		return world;
 	}
 
 	/// <summary>
-	/// Chooses when a new game starts: midnight on the first day of a random week of the start year, each equally likely.
+	/// Fills the parts in the cast, in the order of the data, each with someone from where the part comes from who meets
+	/// its condition (with the player as the character), chosen at random by its preferences. No one fills two parts unless
+	/// a part allows it. Whoever fills a part is given its score with the player. A part no one can fill is left empty,
+	/// which is an error if it's required. The members of households from the data are given with the id of the category
+	/// they're in.
+	/// </summary>
+	private void FillCast(IReadOnlyDictionary<Person, string?> members, TimePoint time)
+	{
+		var ageProperty = GameData.Families.Roles.Properties.Age;
+		var playerAge = Player.Traits.GetInteger(ageProperty);
+		var distances = GetQuarterDistances(Player.Home.Quarter);
+		foreach (var part in GameData.Schedules.Cast)
+		{
+			var source = part.From switch
+			{
+				CastSource.PlayerHousehold => Player.Family.Members,
+				CastSource.Village => Families.Where(x => x != Player.Family && x.Template is null).SelectMany(x => x.Members),
+				_ => Families.Where(x => x.Template?.Id == part.Household).SelectMany(x => x.Members).Where(x => part.Member is null || members.GetValueOrDefault(x) == part.Member),
+			};
+			var candidates = source.Where(x => !x.IsPlayer && (part.Shared || x.Cast.Count == 0) && Condition.IsMet(part.Who, m_scheduler.CreateContext(Player, x, time))).ToList();
+			if (part.Prefer is { Oldest: true } && candidates.Count != 0)
+			{
+				var oldest = candidates.Max(x => x.Traits.GetInteger(ageProperty));
+				candidates = candidates.Where(x => x.Traits.GetInteger(ageProperty) == oldest).ToList();
+			}
+
+			if (candidates.Count == 0)
+			{
+				if (part.Required)
+					Log.Error($"No one could fill the part {part.Id} in the cast.");
+			}
+			else
+			{
+				var maxDistance = distances.Values.DefaultIfEmpty().Max() + 1;
+				var chosen = Random.NextWeighted(candidates, x =>
+					(part.Prefer?.Nearby is { } nearby ? Math.Pow(0.5, (x.Home.Quarter is { } quarter ? distances.GetValueOrDefault(quarter, maxDistance) : maxDistance) / (double) nearby) : 1) *
+					(part.Prefer?.SimilarAge is { } similarAge ? Math.Pow(0.5, Math.Abs(x.Traits.GetInteger(ageProperty) - playerAge) / (double) similarAge) : 1));
+				chosen.AddCast(part.Id);
+				if (part.Score is { } score)
+					Player.GetRelationship(chosen).Score = Random.NextInRange(score);
+			}
+		}
+	}
+
+	/// <summary>
+	/// Gets how many paths away each quarter is from a quarter, going only through quarters.
+	/// </summary>
+	private static Dictionary<Location, int> GetQuarterDistances(Location? start)
+	{
+		var distances = new Dictionary<Location, int>();
+		if (start is not null)
+		{
+			distances[start] = 0;
+			var pending = new Queue<Location>([start]);
+			while (pending.TryDequeue(out var quarter))
+			{
+				foreach (var next in quarter.Exits.Select(x => x.Location).Where(x => x.Template is QuarterTemplate && !distances.ContainsKey(x)))
+				{
+					distances[next] = distances[quarter] + 1;
+					pending.Enqueue(next);
+				}
+			}
+		}
+
+		return distances;
+	}
+
+	/// <summary>
+	/// Gets who fills a part in the cast, or null if no one does.
+	/// </summary>
+	public Person? GetCast(string id) => People.FirstOrDefault(x => x.Cast.Contains(id, StringComparer.Ordinal));
+
+	/// <summary>
+	/// Gives a part in the cast to someone, taking it from whoever had it.
+	/// </summary>
+	internal void SetCast(string id, Person person)
+	{
+		foreach (var other in People.Where(x => x != person))
+			other.RemoveCast(id);
+		person.AddCast(id);
+	}
+
+	private static ILogSource Log { get; } = LogManager.CreateLogSource(nameof(GameWorld));
+
+	/// <summary>
+	/// Chooses when a new game starts: midnight on the first day of a week of the start year, in the calendar's start season
+	/// and week, or where it has none, a random one, each equally likely.
 	/// </summary>
 	private static TimePoint ChooseStartTime(GameCalendar calendar, Random random) =>
-		calendar.CreateTimePoint(calendar.StartYear, random.Next(calendar.SeasonsInYear) + 1, random.Next(calendar.WeeksInSeason) + 1, 1);
+		calendar.CreateTimePoint(calendar.StartYear, calendar.StartSeason ?? (random.Next(calendar.SeasonsInYear) + 1), calendar.StartWeek ?? (random.Next(calendar.WeeksInSeason) + 1), 1);
 
 	/// <summary>
 	/// Creates the world for a loaded game from the saved world objects.
@@ -116,6 +224,9 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			throw new SaveLoadException(OurResources.SavePlayerInvalid);
 		if (people.Any(x => x.Relationships.Count != people.Count - 1))
 			throw new SaveLoadException(OurResources.SaveRelationshipsMissing);
+		if (people.SelectMany(x => x.Cast).GroupBy(x => x, StringComparer.Ordinal).FirstOrDefault(x => x.Count() > 1) is { } repeated)
+			throw new SaveLoadException(OurResources.SaveCastInvalid.FormatCurrentCulture(repeated.Key));
+
 
 		// Everyone has an outfit for wearing nothing, even in a game saved before there were any.
 		foreach (var person in people)
@@ -127,6 +238,8 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			throw new SaveLoadException(OurResources.SaveEventLogInvalid);
 		if (logs == 0)
 			objects.Create(id => new EventLog(id, []));
+		if (objects.OfType<WorldState>().Count() != 1)
+			throw new SaveLoadException(OurResources.SaveWorldStateInvalid);
 
 		return new GameWorld(gameData, objects, random, time);
 	}
@@ -146,6 +259,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		Relationships = objects.OfType<Relationship>().ToList();
 		m_appointments = [.. objects.OfType<Appointment>()];
 		m_jobs = [.. objects.OfType<Job>()];
+		m_eventRuns = [.. objects.OfType<EventRun>()];
 		foreach (var job in m_jobs)
 			job.Worker.AddJob(job);
 		var families = objects.OfType<Family>().ToList();
@@ -154,6 +268,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		Player = People.Single(x => x.IsPlayer);
 		Npcs = People.Where(x => !x.IsPlayer).ToList();
 		EventLog = objects.OfType<EventLog>().Single();
+		State = objects.OfType<WorldState>().Single();
 		m_scheduler = new Scheduler(this);
 		m_stepsDestination = GetPlayerStepsDestination();
 		UpdatePeopleSky();
@@ -163,6 +278,23 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// The game data the world was created with.
 	/// </summary>
 	public GameData GameData { get; }
+
+	/// <summary>
+	/// The state of the world as a whole, such as the values of its properties.
+	/// </summary>
+	public WorldState State { get; }
+
+	/// <summary>
+	/// Gets the world as conditions see it at a time.
+	/// </summary>
+	public IConditionSubject GetConditionSubject(TimePoint time) => new WorldSubject(this, time);
+
+	/// <summary>
+	/// Gets what the conditions of a location's description are checked against now: the player reading it, the
+	/// location, and the world.
+	/// </summary>
+	public ConditionContext GetDescriptionContext(Location location) =>
+		new() { Self = Player, Location = location, World = GetConditionSubject(Time) };
 
 	/// <summary>
 	/// Every object in the world.
@@ -181,17 +313,19 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 
 	/// <summary>
 	/// Makes an appointment, with a sequence for each of them, waiting until it's time to set off: the worker's, from the
-	/// first of its steps, and the client's part in them, from its "meet" step.
+	/// first of its steps, and the client's part in them, from its "meet" step. For an appointment an event's steps made,
+	/// both sequences are part of the event's run, so they end with it.
 	/// </summary>
-	internal Appointment AddAppointment(Person worker, Person client, Need need, int step, Location place, TimePoint time)
+	internal Appointment AddAppointment(Person worker, Person client, StepSource source, int step, Location place, TimePoint time, EventRun? run = null)
 	{
-		var appointment = Objects.Create(id => new Appointment(id, worker, client, need, step, place, time));
+		var appointment = Objects.Create(id => new Appointment(id, worker, client, source, step, place, time));
 		m_appointments.Add(appointment);
-		var (start, meet, _) = need.GetAppointmentSteps(step)!.Value;
-		worker.AddSequence(new StepSequence(need, start, setOff: SetOffState.Waiting) { Appointment = appointment });
-		client.AddSequence(new StepSequence(need, meet, role: SequenceRole.Client, setOff: SetOffState.Waiting) { Appointment = appointment });
+		var (start, meet, _) = source.GetAppointmentSteps(step)!.Value;
+		worker.AddSequence(new StepSequence(source, start, setOff: SetOffState.Waiting) { Appointment = appointment, Run = run });
+		client.AddSequence(new StepSequence(source, meet, role: SequenceRole.Client, setOff: SetOffState.Waiting) { Appointment = appointment, Run = run });
 		return appointment;
 	}
+
 
 	/// <summary>
 	/// Takes an appointment out of the world, once it's kept or called off. A sequence of its steps that has started
@@ -208,6 +342,273 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			if (person.StartRequest == appointment)
 				person.StartRequest = null;
 		}
+	}
+
+	/// <summary>
+	/// The events that have fired and haven't finished, in the order they fired.
+	/// </summary>
+	public IReadOnlyList<EventRun> EventRuns => m_eventRuns;
+
+	/// <summary>
+	/// Starts running an event that fired, for a subject (or the world), with the people chosen for its roles and the
+	/// sequence that runs through its steps.
+	/// </summary>
+	internal EventRun AddEventRun(GameEvent gameEvent, Person? subject, IReadOnlyDictionary<string, Person> roles, IReadOnlyDictionary<string, IReadOnlyList<Person>> groups, StepSequence sequence,
+		TimePoint time)
+	{
+		var run = Objects.Create(id => new EventRun(id, gameEvent, subject, roles, groups, sequence, time));
+		m_eventRuns.Add(run);
+		return run;
+	}
+
+	/// <summary>
+	/// Tells events that the player used a part of the interface, by its id, which events' triggers and "gate" steps can
+	/// wait for, and the person whose part of the interface it is, if it's one person's, such as the talk button beside
+	/// their name.
+	/// </summary>
+	public void ReportUiUsed(string id, Person? other = null)
+	{
+		ArgumentException.ThrowIfNullOrWhiteSpace(id);
+
+		// Using the part a hint the player closes is about closes it too, so it isn't left waiting once the part is gone,
+		// such as the way to their destination once they've taken it.
+		foreach (var hint in GetHints().Where(x => x.Close && x.Ui.Count != 0 && x.Ui[0] == id && (x.Person is null || x.Person == other)))
+			hint.Run.RemoveHint(hint.Step);
+
+		m_scheduler.RaiseHappening(new EventOccurrence(EventOccurrenceKind.UsedUi, id, Person: Player, Other: other));
+		m_scheduler.CheckEvents(Time);
+		UpdatePlayerDestination();
+	}
+
+	/// <summary>
+	/// Gets the narration the player is being told and hasn't gone on from, with whether it's their character's thoughts,
+	/// or null if there's none.
+	/// </summary>
+	public EventNarration? GetNarration() =>
+		Scheduler.IsNarrating(Player) && Player.Current is { Run: { } run, CurrentStep: { Text: { } text } step } sequence
+			? new EventNarration(run.FillText(text.Text, sequence.Partner), step.Thought, EventRun.FillTextParts(text.Text, sequence.Partner, run.Roles))
+			: null;
+
+	/// <summary>
+	/// Has the player go on from the narration they're being told, after which its minutes pass, which nothing interrupts.
+	/// Returns how much time passed.
+	/// </summary>
+	public async Task<TimeOffset> ContinueNarrationAsync()
+	{
+		var start = Time;
+		if (m_scheduler.ContinueNarration(Player, Time))
+		{
+			if (Player.TaskEnd is { } end && end > Time)
+				await AdvanceTimeAsync(end - Time, canStop: false).ConfigureAwait(true);
+			await UpdatePlayerStepsAsync().ConfigureAwait(true);
+		}
+
+		return Time - start;
+	}
+
+	/// <summary>
+	/// Gets the story an event is telling the player that they haven't gone on from: the narration they're being told, or
+	/// the options of an event's "choose" step they're being asked to choose from, with the paragraph before it, if there
+	/// is one. Returns null if they're being told nothing.
+	/// </summary>
+	public EventStory? GetEventStory()
+	{
+		if (Player.Current is not { Run: { } run } sequence)
+			return null;
+
+		var narration = GetNarration();
+		var options = narration is null && sequence.CurrentStep is { Kind: StepKind.Choose } ? GetPlayerOptions(sequence) : [];
+		if (narration is null && options.Count == 0)
+			return null;
+
+		var previous = run.Previous is { } reference ? DescribeStory(reference, run.Roles, sequence.Partner) : null;
+		return new EventStory(sequence, previous, narration is null ? null : new EventStoryParagraph(narration.Text, narration.IsThought ? EventStoryKind.Thought : EventStoryKind.Narration, narration.Parts),
+			options, EventStepRef.Create(sequence, sequence.Step));
+	}
+
+	/// <summary>
+	/// Describes a paragraph of an event's story: the text of a "narrate" step, or the title of the option chosen of a
+	/// "choose" step.
+	/// </summary>
+	public static EventStoryParagraph DescribeStory(EventStepRef step, IReadOnlyDictionary<string, Person>? roles, Person? other)
+	{
+		ArgumentNullException.ThrowIfNull(step);
+		return step.ChosenOption is { } option
+			? new EventStoryParagraph(option.Player?.Title ?? "", EventStoryKind.Choice)
+			: new EventStoryParagraph(EventRun.FillText(step.Data.Text?.Text ?? "", other, roles), step.Data.Thought ? EventStoryKind.Thought : EventStoryKind.Narration,
+				EventRun.FillTextParts(step.Data.Text?.Text ?? "", other, roles));
+	}
+
+	/// <summary>
+	/// Keeps track of a paragraph of an event's story the player was told (narration, or the option they chose), as what
+	/// they were told before the next one, and logs it.
+	/// </summary>
+	internal void OnEventStoryTold(Person person, StepSequence sequence, int step, int? option, TimePoint time)
+	{
+		if (person == Player && sequence.Run is { } run && EventStepRef.Create(sequence, step, option) is { } reference)
+		{
+			run.Previous = reference;
+			EventLog.Add(new LogEntry(time, option is null ? LogEntryKind.Narrated : LogEntryKind.Chose, Player, Player.Location, Other: sequence.Partner, EventStep: reference,
+				Roles: run.Roles.Count == 0 ? null : run.Roles));
+		}
+	}
+
+	/// <summary>
+	/// Gets the hints the player is being given about parts of the interface, in the order the events giving them fired.
+	/// The player is shown one at a time, the first.
+	/// </summary>
+	public IReadOnlyList<EventHint> GetHints() =>
+		m_scheduler.GetHints().Select(x => (x.Run, x.Step, Data: x.Run.Sequence.Source.Steps[x.Step]))
+			.Select(x => new EventHint(x.Run, x.Step, x.Run.FillText(x.Data.Text?.Text ?? "", x.Run.Sequence.Partner, Locations), x.Data.Ui ?? [], x.Data.Close,
+				x.Data.Role is { } role ? x.Run.Roles.GetValueOrDefault(role) : null))
+			.ToList();
+
+	/// <summary>
+	/// Has the player close a hint they're being given that they can close, and carries on the event that's waiting for
+	/// them to.
+	/// </summary>
+	public void CloseHint(EventHint hint)
+	{
+		ArgumentNullException.ThrowIfNull(hint);
+		if (hint.Close)
+		{
+			hint.Run.RemoveHint(hint.Step);
+			m_scheduler.CheckEvents(Time);
+			UpdatePlayerDestination();
+		}
+	}
+
+	/// <summary>
+	/// Whether a part of the interface has been revealed by events, so the player is shown it.
+	/// </summary>
+	public bool IsRevealed(string id) => State.IsRevealed(id);
+
+	/// <summary>
+	/// Skips the tutorial, as a "skipTutorial" step does, such as for a new game with the tutorial turned off.
+	/// </summary>
+	public void SkipTutorial()
+	{
+		m_scheduler.SkipTutorial(Time);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Reveals every part of the interface, for developers, without skipping the tutorial.
+	/// </summary>
+	public void RevealAll() => State.IsAllRevealed = true;
+
+	/// <summary>
+	/// Passes an event, as skipping the tutorial passes a tutorial event, for developers: it ends wherever it's running,
+	/// unless it has finished its "onSkip" steps are carried out in its place, and it's disarmed as firing would disarm it.
+	/// </summary>
+	public void PassEvent(GameEvent gameEvent)
+	{
+		ArgumentNullException.ThrowIfNull(gameEvent);
+		PassEvents([gameEvent]);
+	}
+
+	/// <summary>
+	/// Passes several events, as <see cref="PassEvent"/> does, all of them before any other event can fire, so an event
+	/// one of them lets start isn't caught up in passing the rest, such as a lesson that waits for another lesson's turn.
+	/// </summary>
+	public void PassEvents(IEnumerable<GameEvent> gameEvents)
+	{
+		ArgumentNullException.ThrowIfNull(gameEvents);
+		foreach (var gameEvent in gameEvents)
+			m_scheduler.PassEvent(gameEvent, Time);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Fires an event now for the player (or the world), for developers, whatever its trigger and whether it's armed, if it
+	/// isn't running for them already and its roles can all be filled. Returns whether it fired.
+	/// </summary>
+	public bool FireEvent(GameEvent gameEvent)
+	{
+		ArgumentNullException.ThrowIfNull(gameEvent);
+		var isFired = m_scheduler.FireEvent(gameEvent, Time);
+		m_scheduler.CheckEvents(Time);
+		return isFired;
+	}
+
+	/// <summary>
+	/// Arms an event again, for developers, as if it had never fired or been passed.
+	/// </summary>
+	public void RearmEvent(GameEvent gameEvent)
+	{
+		ArgumentNullException.ThrowIfNull(gameEvent);
+		m_scheduler.RearmEvent(gameEvent);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Ends a running event, for developers, as if its steps were done.
+	/// </summary>
+	public void EndEventRun(EventRun run)
+	{
+		ArgumentNullException.ThrowIfNull(run);
+		m_scheduler.EndEventRun(run, Time);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Passes the "gate" step a running event is waiting at, for developers. Returns whether it was waiting at one.
+	/// </summary>
+	public bool PassEventGate(EventRun run)
+	{
+		ArgumentNullException.ThrowIfNull(run);
+		var isPassed = m_scheduler.PassEventGate(run);
+		m_scheduler.CheckEvents(Time);
+		return isPassed;
+	}
+
+	/// <summary>
+	/// Works out why an event is or isn't firing now, for developers.
+	/// </summary>
+	public EventDiagnosis DiagnoseEvent(GameEvent gameEvent) => m_scheduler.DiagnoseEvent(gameEvent, Time);
+
+	/// <summary>
+	/// The next time events need checking whether or not anything else happens, or null if nothing would need checking.
+	/// </summary>
+	public TimePoint? NextEventCheck => m_scheduler.GetNextEventCheck(Time);
+
+	/// <summary>
+	/// Sets the value of one of a person's properties, as a "set" step does, then checks events, so triggers that wait for
+	/// it fire. The value is of the kind <see cref="PropertyValues.Get"/> returns, and null (or false for a flag) takes it
+	/// away.
+	/// </summary>
+	public void SetPropertyValue(Person person, string propertyId, object? value)
+	{
+		ArgumentNullException.ThrowIfNull(person);
+		person.SetPropertyValue(propertyId, value);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Sets the value of one of a location's or the world's properties, as a "set" step does, then checks events, so triggers
+	/// that wait for it fire.
+	/// </summary>
+	public void SetPropertyValue(PropertyValues values, string propertyId, object? value)
+	{
+		ArgumentNullException.ThrowIfNull(values);
+		values.Set(propertyId, value);
+		m_scheduler.CheckEvents(Time);
+	}
+
+	/// <summary>
+	/// Raised whenever an event fires, reaches a step, ends, or is passed, for watching events run.
+	/// </summary>
+	public event EventHandler<EventStepEventArgs>? EventStepped;
+
+	internal void OnEventStepped(EventStepEventArgs args) => EventStepped?.Invoke(this, args);
+
+	/// <summary>
+	/// Takes a running event out of the world, once it's finished.
+	/// </summary>
+	internal void RemoveEventRun(EventRun run)
+	{
+		Objects.Remove(run);
+		m_eventRuns.Remove(run);
 	}
 
 	/// <summary>
@@ -277,6 +678,23 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			}
 			m_isHeadless = value;
 		}
+	}
+
+	/// <summary>
+	/// Whether, while the world is headless, a stand-in player answers each hint at once by using the parts of the interface
+	/// it's about, so the tutorial can run with no one playing. Like <see cref="IsHeadless"/>, it's a setting for this
+	/// session, and isn't saved.
+	/// </summary>
+	public bool AnswersHints { get; set; }
+
+	/// <summary>
+	/// Has a stand-in player answer the hints being given now, using the parts of the interface they're about, as
+	/// <see cref="AnswersHints"/> does for hints given while it's on.
+	/// </summary>
+	public void AnswerHints()
+	{
+		foreach (var (id, person) in GetHints().SelectMany(x => x.Ui.Select(y => (y, x.Person))).ToList())
+			ReportUiUsed(id, person);
 	}
 
 	/// <summary>
@@ -381,8 +799,9 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			}
 			while (!isDone && !IsPlayerStopping());
 
-			// The player asking time to stop stops whatever they were doing.
-			if (IsPlayerStopping() && player.Tasks.Count != 0 && player.CurrentTask is not TalkTask)
+			// The player asking time to stop stops whatever they were doing, other than steps an event gave them, which only
+			// pause.
+			if (IsPlayerStopping() && player.Tasks.Count != 0 && player.CurrentTask is not TalkTask && !Scheduler.IsForced(player))
 				ClearPlayerTasks();
 		}
 
@@ -415,15 +834,17 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		// No time passes while the player is being asked whether to set off for an appointment, a question someone asked
 		// them, or whether to start an appointment, until they answer.
-		if (GetPlayerSetOffSequence() is not null || Player.AskRequest is not null || Player.StartRequest is not null)
+		if (GetPlayerSetOffSequence() is not null || Player.AskRequest is not null || Player.StartRequest is not null || IsPlayerReading)
 			return false;
 
-		// Whether to stop is only checked as tasks end, so time passes the same way however it's sliced.
+		// Whether to stop is only checked as tasks end, so time passes the same way however it's sliced. A walk an event
+		// takes the player on stops at each place they reach.
 		var player = Player;
 		var isStopped = false;
+		m_scheduler.IsPlayerArrivedForced = false;
 		Time = m_scheduler.RunUntil(Time, end, () =>
 		{
-			var isStopping = IsPlayerAsked || shouldStop?.Invoke() == true;
+			var isStopping = IsPlayerAsked || m_scheduler.IsPlayerArrivedForced || shouldStop?.Invoke() == true;
 			isStopped |= isStopping;
 			return isStopping;
 		}, isContinuing);
@@ -481,8 +902,10 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			TaskStarted -= OnTaskStarted;
 		}
 
-		// The player can only follow someone where they would be dressed enough, with the people there.
-		if (following is not null && following.Location != location && GetPlayerUncoveredSlotsAt(following.Location).Count == 0)
+		// The player can only follow someone where they would be dressed enough, with the people there, and where they can
+		// go, which isn't beyond the village.
+		if (following is not null && following.Location != location && !following.Location.IsBeyond && CanEnter(Player, following.Location, Time) &&
+			GetPlayerUncoveredSlotsAt(following.Location).Count == 0)
 			await MovePlayerAsync(following.Location).ConfigureAwait(true);
 		else
 			await UpdatePlayerStepsAsync().ConfigureAwait(true);
@@ -560,6 +983,12 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	public int? GetPlayerShiftMinutes(Need need) => m_scheduler.GetSequenceMinutes(Player, need, Time);
 
 	/// <summary>
+	/// Gets the hours of the day the player can spend on a quota need: their profession's work hours, for work at their
+	/// workplace, if it has its own, or the need's hours otherwise.
+	/// </summary>
+	public (int Start, int End) GetPlayerHours(Need need) => Scheduler.GetHours(Player, need);
+
+	/// <summary>
 	/// Gets when the player would finish spending so many minutes on a need if they started it now, walking to its first
 	/// "do" step included.
 	/// </summary>
@@ -605,15 +1034,29 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		var choices = new List<PlayerStartChoice>();
 		foreach (var need in GameData.Schedules.Needs.Where(x => x.Steps.Count != 0 && Scheduler.HasNeed(player, x)))
 		{
-			var block = player.GetSequence(need) is not null ? PlayerStartBlock.None :
+			var block = Scheduler.IsForced(player) ? PlayerStartBlock.Busy :
+				player.GetSequence(need) is not null ? PlayerStartBlock.None :
 				need.Kind == NeedKind.Quota && !m_scheduler.IsQuotaDayOpen(player, need, Time) ? PlayerStartBlock.Closed :
-				need.Kind == NeedKind.Quota && GetPlayerRemainingMinutes(need) <= 0 ? PlayerStartBlock.Done :
+				need.Kind == NeedKind.Quota && GetPlayerRemainingMinutes(need) <= 0 ? GetPlayerDoneBlock(need) :
+				need.Kind == NeedKind.Quota && (!m_scheduler.IsQuotaOpen(player, need, Time) || m_scheduler.GetSequenceMinutes(player, need, Time) == 0) ? PlayerStartBlock.Closed :
 				!m_scheduler.CanReachPlaces(player, need, Time) || (need.Seeks && !m_scheduler.GetFriends(player).Any()) ? PlayerStartBlock.NoPlace :
 				PlayerStartBlock.None;
 			choices.Add(new PlayerStartChoice(need, block, player.GetSequence(need) is not null));
 		}
 
 		return choices;
+	}
+
+	/// <summary>
+	/// Gets why the player can't start a quota need with none of it left for them: they leave the rest for someone
+	/// else, others in the household plan to do it, or it's done.
+	/// </summary>
+	private PlayerStartBlock GetPlayerDoneBlock(Need need)
+	{
+		var heldBack = Scheduler.GetHeldBackMinutes(Player, need);
+		return heldBack > 0 && GetPlayerRemainingMinutes(need) + heldBack > 0 ? PlayerStartBlock.HeldBack :
+			Scheduler.GetUndoneMinutes(Player, need, Time) > 0 ? PlayerStartBlock.Planned :
+			PlayerStartBlock.Done;
 	}
 
 	/// <summary>
@@ -640,6 +1083,9 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(need);
 		var player = Player;
+		if (Scheduler.IsForced(player))
+			throw new InvalidOperationException("The player can't start other steps while carrying out an event's steps.");
+
 		player.UpdateNeeds(Time);
 		var sequence = player.GetSequence(need);
 		if (sequence is null)
@@ -647,6 +1093,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			ClearPlayerTasks();
 			var shift = m_scheduler.GetSequenceMinutes(player, need, Time);
 			sequence = Scheduler.StartSequence(player, need, 0, shift is { } most && minutes is { } chosen ? Math.Min(most, chosen) : shift, [], null);
+			m_scheduler.RaiseHappening(new EventOccurrence(EventOccurrenceKind.Started, need.Id, Person: player));
 		}
 		else
 		{
@@ -664,7 +1111,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
-		if (player.Current != sequence && sequence.HasSetOff)
+		if (player.Current != sequence && sequence.HasSetOff && !Scheduler.IsForced(player))
 		{
 			ClearPlayerTasks();
 			player.MakeCurrent(sequence);
@@ -708,13 +1155,18 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		var player = Player;
 		var start = Time;
 		m_scheduler.Continue(player, Time);
-		for (var count = 0; count < MaxPlayerRuns && player.Tasks.Count != 0 && player.Sequences.Contains(sequence) && !IsPlayerAsked && !IsStopRequested; count++)
+		// A walk an event takes the player on stops at each place they reach, until they go on.
+		for (var count = 0; count < MaxPlayerRuns && player.Tasks.Count != 0 && player.Sequences.Contains(sequence) && !IsPlayerAsked && !IsStopRequested && (count == 0 || !m_scheduler.IsPlayerArrivedForced); count++)
 			await AdvanceTimeAsync(GameData.Calendar.CreateTimeOffset(1, 0, 0), () => player.Tasks.Count == 0 || player.Current != sequence).ConfigureAwait(true);
 		// Someone asking the player to chat, or an appointment to set off for, stops what's being done for them, so they can answer.
 		if (IsPlayerAsked && player.CurrentTask is not TalkTask)
 			ClearPlayerTasks();
 		if (player.Sequences.Contains(sequence) && sequence.Takeover == StepTakeover.Step && player.Tasks.Count == 0)
 			sequence.Takeover = StepTakeover.None;
+
+		// A step that takes no time, such as putting the water away, can finish the steps with no time passing to check events.
+		m_scheduler.CheckEvents(Time);
+		UpdatePlayerDestination();
 		return Time - start;
 	}
 
@@ -746,6 +1198,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 				await RunPlayerStepsAsync(current).ConfigureAwait(true);
 		}
 
+		m_scheduler.CheckEvents(Time);
 		UpdatePlayerDestination();
 		return Time - start;
 	}
@@ -758,7 +1211,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		return sequence.CurrentStep is { Kind: StepKind.Choose, First: false } && m_scheduler.IsAskingPlayer(Player, sequence)
-			? m_scheduler.GetAvailableOptions(Player, sequence, sequence.Need, sequence.Step, Time).Select(x => x.Option).ToList()
+			? m_scheduler.GetAvailableOptions(Player, sequence, sequence.Source, sequence.Step, Time).Select(x => x.Option).ToList()
 			: [];
 	}
 
@@ -772,8 +1225,9 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		if (!GetPlayerOptions(sequence).Contains(option))
 			throw new InvalidOperationException("The player can't choose that option now.");
 
-		var need = sequence.Need;
+		var need = sequence.Source;
 		var chosen = need.GetOptions(sequence.Step).First(x => x.Option == option);
+		OnEventStoryTold(Player, sequence, sequence.Step, need.GetOptions(sequence.Step).ToList().FindIndex(x => x.Option == option), Time);
 		sequence.GoTo(Scheduler.GetOptionStart(need, sequence.Step, chosen));
 		FocusPlayerSteps(sequence);
 		return ContinuePlayerStepsAsync(sequence);
@@ -791,7 +1245,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// to keep going, or null if nothing is more urgent now.
 	/// </summary>
 	public Need? GetPlayerMoreUrgentNeed(StepSequence sequence) =>
-		IsAskingPlayerToKeepGoing(sequence) ? m_scheduler.GetMoreUrgentNeed(Player, sequence.Need, Time) : null;
+		IsAskingPlayerToKeepGoing(sequence) ? m_scheduler.GetMoreUrgentNeed(Player, sequence.Need!, Time) : null;
 
 	/// <summary>
 	/// Answers whether the player keeps going with a sequence that's asking them, while time passes for everyone: they go
@@ -803,7 +1257,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		if (!IsAskingPlayerToKeepGoing(sequence))
 			throw new InvalidOperationException("The player isn't being asked whether to keep going.");
 
-		var need = sequence.Need;
+		var need = sequence.Source;
 		sequence.GoTo(keepGoing ? need.GetLoopStart(sequence.Step) : need.GetNextStep(sequence.Step));
 		FocusPlayerSteps(sequence);
 		return ContinuePlayerStepsAsync(sequence);
@@ -811,21 +1265,37 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 
 	/// <summary>
 	/// Carries on with a sequence of the player's after they decided something: for them, if all of it is being done for
-	/// them, or else up to the next step they take themselves.
+	/// them, or else up to the next step they take themselves. Then events are checked, since what they decided can set
+	/// what a trigger waits for (such as choosing to play the introduction).
 	/// </summary>
-	private Task<TimeOffset> ContinuePlayerStepsAsync(StepSequence sequence) => sequence.Takeover == StepTakeover.All ? RunPlayerStepsAsync(sequence) : UpdatePlayerStepsAsync();
+	private async Task<TimeOffset> ContinuePlayerStepsAsync(StepSequence sequence)
+	{
+		if (sequence.Takeover != StepTakeover.All)
+			return await UpdatePlayerStepsAsync().ConfigureAwait(true);
+
+		var spent = await RunPlayerStepsAsync(sequence).ConfigureAwait(true);
+		m_scheduler.CheckEvents(Time);
+		return spent;
+	}
 
 	/// <summary>
 	/// Gets what the player can do instead of just stopping a sequence of steps they're in the middle of: finish up, if any
 	/// of its "finally" steps would still need doing, and keep the bundle its steps made, to finish them later, if they
 	/// carry one a later step puts down (which is given).
 	/// </summary>
+	public static bool CanStopPlayerSteps(StepSequence sequence) => sequence?.Source.AsEvent is null;
+
+	/// <summary>
+	/// Gets the choices the player has about stopping a sequence of steps they're in the middle of (other than steps an
+	/// event gave them, which can't be stopped): whether they can finish up first, and the bundle its steps made that they
+	/// could keep, to finish them later, if any.
+	/// </summary>
 	public PlayerStopOptions GetPlayerStopOptions(StepSequence sequence)
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
 		var canFinishUp = player.Sequences.Contains(sequence) && m_scheduler.HasStepsToFinishUp(player, sequence, Time);
-		var kept = player.Sequences.Contains(sequence) && !sequence.IsUnwinding && Scheduler.FindKeptStep(sequence) is { } keptStep && sequence.Need.Steps.Skip(keptStep)
+		var kept = player.Sequences.Contains(sequence) && !sequence.IsUnwinding && Scheduler.FindKeptStep(sequence) is { } keptStep && sequence.Source.Steps.Skip(keptStep)
 			.FirstOrDefault(x => x is { Kind: StepKind.Put, ItemKind: null, Bundle: { } bundle } && sequence.Bundles.ContainsKey(bundle.Id))?.Bundle is { } keptBundle
 			? sequence.Bundles[keptBundle.Id] : null;
 		return new PlayerStopOptions(canFinishUp, kept);
@@ -839,7 +1309,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
-		if (player.Sequences.Contains(sequence))
+		if (player.Sequences.Contains(sequence) && CanStopPlayerSteps(sequence))
 		{
 			if (player.Current == sequence)
 				ClearPlayerTasks();
@@ -855,7 +1325,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
-		if (player.Sequences.Contains(sequence))
+		if (player.Sequences.Contains(sequence) && CanStopPlayerSteps(sequence))
 		{
 			if (player.Current == sequence)
 				ClearPlayerTasks();
@@ -879,7 +1349,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
-		if (player.Sequences.Contains(sequence))
+		if (player.Sequences.Contains(sequence) && CanStopPlayerSteps(sequence))
 		{
 			if (player.Current == sequence)
 				ClearPlayerTasks();
@@ -917,7 +1387,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = Player;
-		var need = sequence.Need;
+		var need = sequence.Source;
 		var steps = new List<PlayerStep>();
 		void AddMeeting(int index, bool isOn)
 		{
@@ -1035,10 +1505,12 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	public bool IsPlayerDestinationFromSteps => Player.Destination is { } destination && destination == m_stepsDestination && Player.Current is not null;
 
 	/// <summary>
-	/// Whether choosing the given place as the player's destination would give up the steps they're in the middle of,
-	/// since the destination they have now is the one those steps chose.
+	/// Whether choosing the given place as the player's destination would give up the steps they're in the middle of:
+	/// the destination they have now is the one those steps chose, or they're doing them where they are, which heading
+	/// elsewhere would leave, such as work.
 	/// </summary>
-	public bool WouldDestinationStopPlayerSteps(Location place) => place != Player.Destination && IsPlayerDestinationFromSteps;
+	public bool WouldDestinationStopPlayerSteps(Location place) => place != Player.Destination && (IsPlayerDestinationFromSteps ||
+		(place != Player.Location && Player.Current is { Place: { } stepsPlace, IsDone: false } sequence && stepsPlace == Player.Location && CanStopPlayerSteps(sequence)));
 
 	/// <summary>
 	/// Chooses the place the player is heading for, replacing any other, or clears it with null. Choosing a place while the
@@ -1130,7 +1602,13 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// Whether the player is being asked something they need to answer before time can pass: someone asking them to chat,
 	/// whether to set off for an appointment, a question someone asked them, or whether to start an appointment.
 	/// </summary>
-	public bool IsPlayerAsked => Player.TalkRequest is not null || GetPlayerSetOffSequence() is not null || Player.AskRequest is not null || Player.StartRequest is not null;
+	public bool IsPlayerAsked => Player.TalkRequest is not null || GetPlayerSetOffSequence() is not null || Player.AskRequest is not null || Player.StartRequest is not null || IsPlayerReading;
+
+	/// <summary>
+	/// Whether the player is being told an event's narration they haven't gone on from. With no one playing, the game reads
+	/// it for them as it carries out their steps, so it doesn't stop time.
+	/// </summary>
+	private bool IsPlayerReading => !m_isHeadless && Scheduler.IsNarrating(Player);
 
 	/// <summary>
 	/// Has the player answer whether to start the appointment the other asked them about, or told them they're ready for
@@ -1196,7 +1674,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// Has the player follow someone as part of their steps, until they're let go or the player stops: it's the player's
 	/// current sequence, with the others put on hold.
 	/// </summary>
-	internal void StartFollowing(Person player, Person leader, Need need, TimePoint until)
+	internal void StartFollowing(Person player, Person leader, StepSource need, TimePoint until)
 	{
 		ClearPlayerTasks();
 		player.AddSequence(new StepSequence(need, need.Steps.Count, role: SequenceRole.Follower) { Leader = leader, Place = player.Location, Until = until });
@@ -1526,7 +2004,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		ArgumentNullException.ThrowIfNull(person);
 		if (BoldnessProperty is { } property)
 		{
-			var range = GameData.GetRange(property, person.IsPlayer ? CharacterRole.Player : CharacterRole.Npc);
+			var range = GameData.GetRange(property, person.IsPlayer ? CharacterKind.Player : CharacterKind.Npc);
 			person.SetInteger(property.Id, Math.Clamp(value, range.Minimum, range.Maximum));
 		}
 	}
@@ -1636,8 +2114,13 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 			foreach (var need in settings.Needs.Where(x => x.StartLevel is not null))
 				person.SetLevel(need, Random.NextInRange(need.StartLevel!));
 
-			// Someone whose work hours include midnight starts awake at work. Everyone else is asleep at home.
-			if (!person.IsPlayer && m_scheduler.IsInWorkHours(person, Time))
+			// Someone away starts dressed in their work clothes, ready to come into the village. Someone whose work hours
+			// include midnight starts awake at work. Everyone else is asleep at home.
+			if (person.IsAway)
+			{
+				ClothingGenerator.DressAtStart(person, isAtWork: true);
+			}
+			else if (!person.IsPlayer && m_scheduler.IsInWorkHours(person, Time))
 			{
 				person.Location = person.Workplace;
 				ClothingGenerator.DressAtStart(person, isAtWork: true);
@@ -1818,7 +2301,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	/// </summary>
 	internal static SightingPlan GetPlan(Person person)
 	{
-		var goal = person.Tasks.Any(x => x is BusyTask) || (person.Current is { } current && current.Need.Steps.Skip(current.Step).Any(x => x.Kind == StepKind.Do)) ? person.Goal : null;
+		var goal = person.Tasks.Any(x => x is BusyTask) || (person.Current is { } current && current.Source.Steps.Skip(current.Step).Any(x => x.Kind == StepKind.Do)) ? person.Goal : null;
 		var destination = person.CurrentTask is TravelTask ? person.Tasks.TakeWhile(x => x is TravelTask).OfType<TravelTask>().Last().Destination : null;
 		return new SightingPlan(goal, destination, goal is null ? null : GetDoing(person, goal));
 	}
@@ -1848,7 +2331,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		// The player chatting with someone for a "talk" step of theirs meets what the step meets, as for anyone else.
 		if (isSocializing && first == Player && !IsAutomatic(first) && firstNeed is null && secondNeed is null && GetPlayerTalkSequence(second) is { CurrentStep: { } talkStep } talkSequence)
 		{
-			firstNeed = talkStep.MeetsQuota && talkSequence.Need.Quota?.Time is not null ? talkSequence.Need : null;
+			firstNeed = talkStep.MeetsQuota && talkSequence.Need?.Quota?.Time is not null ? talkSequence.Need : null;
 			secondNeed = talkStep.PartnerMeets is { } partnerMeets ? settings.Needs.FirstOrDefault(x => x.Id == partnerMeets && Scheduler.HasNeed(second, x)) : null;
 			isSocializing = !talkStep.MeetsQuota;
 		}
@@ -1906,9 +2389,32 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	{
 		person.UpdateNeeds(Time);
 		person.IsAtWork = false;
-		person.SetTasks([]);
+		person.DropTasks(Time);
 		if (person.Current is { } current)
 			current.IsCarriedOut = false;
+	}
+
+	/// <summary>
+	/// Whether someone can go into a location: anyone can unless it says who can come in, which is checked with the
+	/// quarter it's in as the place they're coming in from.
+	/// </summary>
+	public bool CanEnter(Person person, Location location, TimePoint time) =>
+		location.Entry is not { } entry || Condition.IsMet(entry.When, new ConditionContext { Self = person, Location = location.Quarter ?? location, World = GetConditionSubject(time) });
+
+	/// <summary>
+	/// Gets what the player is told when they can't go into a location now, or null if they can.
+	/// </summary>
+	public string? GetPlayerEntryRefusal(Location location) => CanEnter(Player, location, Time) ? null : location.Entry!.Refused.Text;
+
+	/// <summary>
+	/// Raised when hidden places are revealed, so they can be reached.
+	/// </summary>
+	public event EventHandler? PlacesChanged;
+
+	internal void OnPlacesChanged()
+	{
+		m_stepsDestination = GetPlayerStepsDestination();
+		PlacesChanged.Raise(this);
 	}
 
 	/// <summary>
@@ -1932,6 +2438,14 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		var from = person.Location;
 		var playerLocation = PlayerSeenLocation;
 		person.Location = location;
+
+		// Someone coming into the village from beyond it arrives with their level needs where they'd be for someone just
+		// arriving, rather than as they were when they went away.
+		if (from.IsBeyond && !location.IsBeyond)
+		{
+			foreach (var need in GameData.Schedules.Needs.Where(x => (x.ArriveLevel ?? x.StartLevel) is not null))
+				person.SetLevel(need, Random.NextInRange((need.ArriveLevel ?? need.StartLevel)!));
+		}
 
 		// Reaching their destination clears it.
 		if (location == person.Destination)
@@ -1999,6 +2513,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	public async Task<bool> WalkPlayerToAsync(Location location)
 	{
 		ArgumentNullException.ThrowIfNull(location);
+		var before = Player.Sequences.ToHashSet();
 		m_isPlayerWalking = true;
 		try
 		{
@@ -2011,7 +2526,13 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 
 		var isThere = Player.TalkRequest is null;
 		if (isThere)
+		{
+			// An event that took over the player on the way starts where they arrive, rather than where they set out from,
+			// which they'd otherwise have left.
+			foreach (var sequence in Player.Sequences.Where(x => x.Run is not null && !before.Contains(x) && x.Place == Player.Location))
+				sequence.Place = location;
 			await MovePlayerAsync(location).ConfigureAwait(true);
+		}
 		return isThere;
 	}
 
@@ -2026,6 +2547,10 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		LogEntry? entry = task switch
 		{
 			BusyTask { IsAside: true } => new LogEntry(time, LogEntryKind.ChangingClothes, person, location),
+			BusyTask busy when person.Current is { Run: { } run } current && busy.Step is { } eventStep && eventStep < current.Source.Steps.Count =>
+				current.Source.Steps[eventStep].Kind == StepKind.Narrate ? null :
+				new LogEntry(time, LogEntryKind.Busy, person, location, EventStep: EventStepRef.Create(current, eventStep), Roles: run.Roles.Count == 0 ? null : run.Roles,
+					Other: ActivityText.HasPartner(current.Source.GetActivity(eventStep)) ? current.Partner : null),
 			BusyTask busy => person.Goal is { } goal
 				? new LogEntry(time, LogEntryKind.Busy, person, location, Need: goal, Step: busy.Step is { } step && step < goal.Steps.Count ? step : null,
 					Other: ActivityText.HasPartner(goal.GetActivity(busy.Step, person.Business?.Profession.Id)) ? person.Current?.Partner : null)
@@ -2041,7 +2566,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 		};
 
 		var latest = entry is null ? null : IsChangingClothes(entry) ? EventLog.GetLatest(person) : EventLog.GetLatest(person, x => !IsChangingClothes(x));
-		var isRepeat = entry is not null && latest is not null && latest with { Time = time } == entry;
+		var isRepeat = entry is not null && latest is not null && latest.IsSameAs(entry);
 		var isOtherHalf = entry is { Kind: LogEntryKind.Talking } && EventLog.Entries.Count != 0 && EventLog.Entries[^1] is { Kind: LogEntryKind.Talking } last &&
 			last.Time == time && last.Person == entry.Other && last.Other == person;
 		if (entry is not null && !isRepeat && !isOtherHalf)
@@ -2143,6 +2668,7 @@ public sealed class GameWorld : NotifyPropertyChangedBase
 	private Location? m_stepsDestination;
 	private readonly System.Collections.ObjectModel.Collection<Appointment> m_appointments;
 	private readonly System.Collections.ObjectModel.Collection<Job> m_jobs;
+	private readonly System.Collections.ObjectModel.Collection<EventRun> m_eventRuns;
 	private bool m_isHeadless;
 
 	// Who left where at the moment of the last departure, so people who leave together see each other go. It's only
@@ -2226,7 +2752,7 @@ public enum PlayerStartBlock
 	None,
 
 	/// <summary>
-	/// It can't be met today.
+	/// It can't be met now: not today, outside its hours, or with too little of them left to get there and start.
 	/// </summary>
 	Closed,
 
@@ -2236,9 +2762,24 @@ public enum PlayerStartBlock
 	Done,
 
 	/// <summary>
+	/// It's shared by the household, and others in it plan to do what's left of it.
+	/// </summary>
+	Planned,
+
+	/// <summary>
+	/// What's left of it today is left for someone else.
+	/// </summary>
+	HeldBack,
+
+	/// <summary>
 	/// There's somewhere its steps go that can't be reached, or no one to look for.
 	/// </summary>
 	NoPlace,
+
+	/// <summary>
+	/// They're carrying out steps an event gave them, which they can't stop.
+	/// </summary>
+	Busy,
 }
 
 /// <summary>
@@ -2252,7 +2793,7 @@ public sealed record PlayerStep(StepSequence Sequence, PlayerStepKind Kind, int 
 	/// <summary>
 	/// The step itself (for an option, the "choose" step, and for going to or meeting at an appointment, its "meet" step).
 	/// </summary>
-	public Step Step => Sequence.Need.Steps[StepIndex];
+	public Step Step => Sequence.Source.Steps[StepIndex];
 }
 
 /// <summary>
@@ -2299,7 +2840,7 @@ public sealed record PlayerAsk(StepSequence Sequence, int StepIndex)
 	/// <summary>
 	/// The step itself.
 	/// </summary>
-	public Step Step => Sequence.Need.Steps[StepIndex];
+	public Step Step => Sequence.Source.Steps[StepIndex];
 }
 
 /// <summary>

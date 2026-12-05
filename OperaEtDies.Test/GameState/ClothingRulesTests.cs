@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using OperaEtDies.Characters;
 using OperaEtDies.Data;
 using OperaEtDies.GameState;
@@ -81,7 +81,7 @@ public sealed class ClothingRulesTests
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		gameData.Schedules.Needs = [.. gameData.Schedules.Needs, swimming];
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		world.IsHeadless = true;
 
 		// Two people from different households, alone in a quarter, with the clothes they slept in on.
@@ -142,7 +142,7 @@ public sealed class ClothingRulesTests
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		gameData.Schedules.Needs = [.. gameData.Schedules.Needs, swimming];
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		var player = world.Player;
 		var person = world.Npcs.First(x => x.Family != player.Family);
 		var place = world.Locations.First(x => x.Template is QuarterTemplate);
@@ -183,7 +183,7 @@ public sealed class ClothingRulesTests
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		gameData.Schedules.Needs = [.. gameData.Schedules.Needs, swimming];
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		world.IsHeadless = true;
 		var person = world.Npcs[0];
 		var other = world.Npcs.First(x => x.Family != person.Family);
@@ -309,9 +309,10 @@ public sealed class ClothingRulesTests
 	[Test]
 	public void WorkClothesTakenToBeWashedArentWorn()
 	{
-		var world = CreateWorld(0);
-		var person = world.Npcs.First(x => x.Workplace != x.Home && x.Family.Members.Count > 1 && x.GetOutfits(OutfitKind.Work).Any(y => y.Pieces.Any(z => !z.Clothing.Accessory)) && !x.IsAsleep &&
-			ClothingRules.IsOutfitAtHome(x, OutfitKind.Work, world.Time));
+		// Someone who works away from home, awake, with their work clothes at home, in the first village that has one.
+		var (world, person) = Enumerable.Range(0, 20).Select(CreateWorld).Select(world => (World: world, Person: world.Npcs.FirstOrDefault(x => x.Workplace != x.Home && x.Family.Members.Count > 1 &&
+			x.GetOutfits(OutfitKind.Work).Any(y => y.Pieces.Any(z => !z.Clothing.Accessory)) && !x.IsAsleep && ClothingRules.IsOutfitAtHome(x, OutfitKind.Work, world.Time)))).First(x => x.Person is not null);
+		ArgumentNullException.ThrowIfNull(person);
 		var washer = person.Family.Members.First(x => x != person);
 		person.Location = person.Home;
 		washer.Location = washer.Home;
@@ -519,6 +520,25 @@ public sealed class ClothingRulesTests
 	}
 
 	[Test]
+	public void AConditionCanCheckWhatKindOfClothesSomeoneIsWearing()
+	{
+		var world = CreateWorld(0);
+		var player = world.Player;
+		world.IsHeadless = true;
+		world.AdvanceTime(world.GameData.Calendar.CreateTimeOffset(2, 0, 0), () => player.IsAsleep && ClothingRules.IsWearingAny(player, OutfitKind.Night));
+		Assume.That(ClothingRules.IsWearingAny(player, OutfitKind.Night), Is.True, "The player never slept in night clothes.");
+		Assert.That((ClothingRules.IsWearingClothesOf(player, OutfitKind.Night), ClothingRules.IsWearingClothesOf(player, OutfitKind.Everyday), ClothingRules.IsWearingClothesOf(player, OutfitKind.Nothing)), Is.EqualTo((true, false, false)));
+
+		// Taking off part of an outfit still leaves some of it on.
+		var nightPiece = player.Clothing.Pieces.First(x => player.GetOutfits(OutfitKind.Night).Any(y => y.Pieces.Contains(x)));
+		player.Clothing.TakeOff(nightPiece);
+		Assert.That(ClothingRules.IsWearingClothesOf(player, OutfitKind.Night), Is.EqualTo(player.Clothing.Pieces.Any(x => player.GetOutfits(OutfitKind.Night).Any(y => y.Pieces.Contains(x)))));
+		foreach (var piece in player.Clothing.Pieces.ToList())
+			player.Clothing.TakeOff(piece);
+		Assert.That(ClothingRules.IsWearingClothesOf(player, OutfitKind.Night), Is.False);
+	}
+
+	[Test]
 	public void NightClothesComeOffOnlyWhenChoosingSomethingOtherThanSleep()
 	{
 		var world = CreateWorld(0);
@@ -718,7 +738,7 @@ public sealed class ClothingRulesTests
 		// The data is loaded just for this test, since its steps are changed.
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		var person = world.People.First(x => x.Business is not null);
 		var profession = person.Business!.Profession.Id;
 		var everyday = OutfitModesty.GetComfort(gameData, OutfitKind.Everyday, person.Traits, profession)!.Value;
@@ -856,7 +876,7 @@ public sealed class ClothingRulesTests
 	private static GameWorld CreateWorld(int seed)
 	{
 		var random = new Random(seed);
-		var world = GameWorld.CreateNewGame(s_gameData, CharacterRandomizer.CreateRandomPlayer(s_gameData, random), random);
+		var world = GameWorld.CreateNewGame(s_gameData, CharacterRandomizer.CreateRandomPlayer(s_gameData, random), random, isTutorialSkipped: true);
 		return world;
 	}
 

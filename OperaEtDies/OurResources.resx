@@ -108,8 +108,8 @@
 		<comment>{0} is the location's id. {1} is the name of the missing description in the data file.</comment>
 	</data>
 	<data name="LocationDescriptionParagraphBlank" xml:space="preserve">
-		<value>The location "{0}" has a blank paragraph in its long description.</value>
-		<comment>{0} is the location's id.</comment>
+		<value>The location &quot;{0}&quot; has blank text in its {1}.</value>
+		<comment>{0} is the location&apos;s id. {1} is the name of the description in the data file.</comment>
 	</data>
 	<data name="NewGameHeader" xml:space="preserve">
 		<value>New Game</value>
@@ -233,40 +233,17 @@
 		<value>The template "{0}" must have either "template" or "variants".</value>
 		<comment>{0} is the template's id.</comment>
 	</data>
-	<data name="TemplateVariantMissing" xml:space="preserve">
-		<value>The template "{0}" has no variant whose condition is met for the "{1}" role when {2}.</value>
-		<comment>{0} is the template's id. {1} is the role ("player" or "npc"). {2} describes the values of the properties used by conditions.</comment>
-	</data>
-	<data name="TemplatePropertyMissing" xml:space="preserve">
-		<value>The "{0}" template uses "{1}", but that property has no value for the "{2}" role when {3}.</value>
-		<comment>{0} is the template's id. {1} is the property id. {2} is the role ("player" or "npc"). {3} describes the values of the properties used by conditions.</comment>
-	</data>
 	<data name="ConditionEmpty" xml:space="preserve">
-		<value>The "{0}" condition must use at least one property.</value>
+		<value>The "{0}" condition must check something.</value>
 		<comment>{0} is the location of the condition in the data file.</comment>
 	</data>
 	<data name="ConditionHiddenNotAllowed" xml:space="preserve">
 		<value>The "{0}" condition uses "hidden", but only template conditions can.</value>
 		<comment>{0} is the location of the condition in the data file.</comment>
 	</data>
-	<data name="ConditionPropertyInvalid" xml:space="preserve">
-		<value>The "{0}" condition uses "{1}", but that isn't a value list property.</value>
-		<comment>{0} is the location of the condition in the data file. {1} is the property id it uses.</comment>
-	</data>
 	<data name="ConditionValueUnknown" xml:space="preserve">
 		<value>The "{0}" list includes "{1}", but the property "{2}" has no value with that id.</value>
 		<comment>{0} is the name of the list in the data file. {1} is the value id. {2} is the property id.</comment>
-	</data>
-	<data name="ConditionCombinationsTooManyForProperty" xml:space="preserve">
-		<value>Checking that the property "{0}" always has a value takes more than {2} combinations of values for the "{1}" role, which is too many to check. It combines the values of: {3}.</value>
-	</data>
-	<data name="ConditionCombinationsTooManyForTemplate" xml:space="preserve">
-		<value>Checking the template "{0}" takes more than {2} combinations of values for the "{1}" role, which is too many to check. It combines the values of: {3}.</value>
-		<comment>{0} is the role ("player" or "npc"). {1} is the most combinations allowed.</comment>
-	</data>
-	<data name="ConditionPropertyNoValues" xml:space="preserve">
-		<value>The property "{0}" has no values whose conditions are met for the "{1}" role when {2}.</value>
-		<comment>{0} is the property id. {1} is the role ("player" or "npc"). {2} describes the values of the properties used by conditions.</comment>
 	</data>
 	<data name="ConditionCombinationValue" xml:space="preserve">
 		<value>{0} is "{1}"</value>
@@ -307,10 +284,6 @@
 	<data name="TemplateHiddenPropertyUnknown" xml:space="preserve">
 		<value>The "{0}" list includes "{1}", but there is no character property with that id.</value>
 		<comment>{0} is the name of the list in the data file. {1} is the id in the list.</comment>
-	</data>
-	<data name="TemplateHideableTooMany" xml:space="preserve">
-		<value>The template "{0}" uses more than {1} properties that obscurers can hide, which is too many to check.</value>
-		<comment>{0} is the template's id. {1} is the most properties allowed.</comment>
 	</data>
 	<data name="FrequencyChanceInvalid" xml:space="preserve">
 		<value>The "{0}" chance is {1}, but it must be at least 0.</value>
@@ -367,10 +340,6 @@
 	<data name="PropertyDependencyCycle" xml:space="preserve">
 		<value>The properties {0} depend on each other in a circle, through their conditions or keyed defaults, so their values can't be chosen in order.</value>
 		<comment>{0} is a list of the quoted property ids.</comment>
-	</data>
-	<data name="ConditionPropertyWithoutValues" xml:space="preserve">
-		<value>The "{0}" condition uses "{1}", but that isn't a value list property or an integer property with groups.</value>
-		<comment>{0} is the location of the condition in the data file. {1} is the property id it uses.</comment>
 	</data>
 	<data name="IntegerGroupsOverlap" xml:space="preserve">
 		<value>The groups "{0}" and "{1}" of the property "{2}" overlap.</value>
@@ -683,8 +652,36 @@
 		<value>Generate villages, write them to standard output, and exit.</value>
 		<comment>Explains the --generate-villages command line option.</comment>
 	</data>
+	<data name="CommandLineNewGame" xml:space="preserve">
+		<value>Start a new game at once with a random player, skipping the main menu and creating a character.</value>
+		<comment>Explains the --new-game command line option.</comment>
+	</data>
+	<data name="CommandLineSkipTutorial" xml:space="preserve">
+		<value>Start new games with the tutorial skipped.</value>
+		<comment>Explains the --skip-tutorial command line option.</comment>
+	</data>
+	<data name="CommandLinePass" xml:space="preserve">
+		<value>Pass an event in new games, as skipping the tutorial does. Can be given more than once.</value>
+		<comment>Explains the --pass command line option.</comment>
+	</data>
+	<data name="CommandLineSet" xml:space="preserve">
+		<value>Set a flag or value on world, player, or a part in the cast in new games. Can be given more than once.</value>
+		<comment>Explains the --set command line option.</comment>
+	</data>
+	<data name="CommandLineAdvance" xml:space="preserve">
+		<value>Run new games with no one playing until a day (its number, or a day of the week's id) and time.</value>
+		<comment>Explains the --advance command line option.</comment>
+	</data>
+	<data name="CommandLineFire" xml:space="preserve">
+		<value>Fire an event at once in new games. Can be given more than once.</value>
+		<comment>Explains the --fire command line option.</comment>
+	</data>
+	<data name="CommandLinePlayTutorial" xml:space="preserve">
+		<value>With --generate-villages, play the tutorial with a stand-in player who follows every hint, instead of skipping it.</value>
+		<comment>Explains the --play-tutorial command line option.</comment>
+	</data>
 	<data name="CommandLineSeed" xml:space="preserve">
-		<value>The random seed for the first generated village.</value>
+		<value>The random seed of a new game, or of the first generated village.</value>
 		<comment>Explains the --seed command line option.</comment>
 	</data>
 	<data name="CommandLineHelpTitle" xml:space="preserve">
@@ -1690,7 +1687,7 @@
 		<value>The profession "{0}" has the "{1}" role, so it can't have "business".</value>
 	</data>
 	<data name="ProfessionPlayerNotBusiness" xml:space="preserve">
-		<value>The profession "{0}" isn't a business, so it must have "player" set to false, since the player always runs a business.</value>
+		<value>The profession "{0}" isn't a business, so its "availableTo" can't have "player", since the player always runs a business.</value>
 	</data>
 	<data name="BusinessProfessionUnknown" xml:space="preserve">
 		<value>The location "{0}" is for the profession "{1}", which isn't a business in "professions".</value>
@@ -1901,10 +1898,14 @@
 		<value>You stopped {0}.</value>
 	</data>
 	<data name="StepWaitInvalid" xml:space="preserve">
-		<value>"{0}" is a "wait" step, so it must have exactly one of "minutes" and "untilHour".</value>
+		<value>"{0}" is a "wait" step, so it must have exactly one of "minutes", "untilHour", and "until".</value>
 	</data>
 	<data name="StepConditionQuotaOnly" xml:space="preserve">
 		<value>"{0}" is only allowed in a need with a quota.</value>
+	</data>
+	<data name="StepConditionOpenNotQuota" xml:space="preserve">
+		<value>"{0}" has "{1}", but it isn't a need with a quota.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the need's id.</comment>
 	</data>
 	<data name="StepPlaceUnknown" xml:space="preserve">
 		<value>"{0}" is "{1}", but no step before it remembers a place by that name.</value>
@@ -2020,6 +2021,18 @@
 	<data name="StartDoneWeek" xml:space="preserve">
 		<value>Done for this week</value>
 	</data>
+	<data name="StartHeldBack" xml:space="preserve">
+		<value>The rest is left for someone else</value>
+		<comment>Why the player can't start a chore now: the rest of today's is left for someone else.</comment>
+	</data>
+	<data name="QuotaHeldBackNotDaily" xml:space="preserve">
+		<value>"{0}" can only be used for a quota by the day.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="StartPlanned" xml:space="preserve">
+		<value>Someone else in the household is seeing to the rest</value>
+		<comment>Why the player can't start a chore the household shares: others in the household plan to do what's left of it.</comment>
+	</data>
 	<data name="StartNoPlace" xml:space="preserve">
 		<value>Nowhere to go for it</value>
 	</data>
@@ -2076,9 +2089,6 @@
 	</data>
 	<data name="PlayerStepLead" xml:space="preserve">
 		<value>Take them along</value>
-	</data>
-	<data name="StepWhoFamilyInvalid" xml:space="preserve">
-		<value>{0} has "{1}", but family can only be "member" or "other".</value>
 	</data>
 	<data name="ConversationAskStep" xml:space="preserve">
 		<value>{0} ({1})</value>
@@ -2364,7 +2374,7 @@
 		<value>The saved game has more than one event log.</value>
 	</data>
 	<data name="SaveLogEntryInvalid" xml:space="preserve">
-		<value>The event log {0} has an entry at {1} with a step its need doesn&apos;t have, or a step without a need.</value>
+		<value>The event log {0} has an entry at {1} with a step its need or event doesn&apos;t have, or a step that doesn&apos;t fit what happened.</value>
 		<comment>{0} is the world id of the event log, and {1} is the saved time of the entry.</comment>
 	</data>
 	<data name="EventLogHeader" xml:space="preserve">
@@ -3046,8 +3056,493 @@
 		<value>The sky &quot;{0}&quot; starts at the same time as &quot;{1}&quot;.</value>
 		<comment>{0} and {1} are the ids of the skies.</comment>
 	</data>
-	<data name="PortraitSkyUnknown" xml:space="preserve">
-		<value>&quot;{0}&quot; has &quot;{1}&quot;, but it isn&apos;t a sky in the calendar&apos;s &quot;skies&quot; list.</value>
-		<comment>{0} is the path to the portrait layer's skies, {1} is the sky id.</comment>
+	<data name="ConditionSubjectNotAllowed" xml:space="preserve">
+		<value>The &quot;{0}&quot; condition checks &quot;{1}&quot;, which conditions there can&apos;t check.</value>
+		<comment>{0} is the location of the condition in the data file. {1} is the subject: self, other, location, world, or steps.</comment>
+	</data>
+	<data name="ConditionCheckEmpty" xml:space="preserve">
+		<value>The &quot;{0}&quot; check must have at least one of &quot;values&quot;, &quot;notValues&quot;, &quot;flags&quot;, &quot;numbers&quot;, or &quot;hidden&quot;.</value>
+		<comment>{0} is the location of the check in the data file.</comment>
+	</data>
+	<data name="ConditionValueIdUnknown" xml:space="preserve">
+		<value>The &quot;{0}&quot; map includes &quot;{1}&quot;, but there is no such value to check.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the id it uses.</comment>
+	</data>
+	<data name="ConditionValueIdNotValues" xml:space="preserve">
+		<value>The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a value list (or, outside templates, an integer property with groups).</value>
+		<comment>{0} is the location of the map in the data file. {1} is the id it uses.</comment>
+	</data>
+	<data name="ConditionFlagIdNotFlag" xml:space="preserve">
+		<value>The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a flag.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the id it uses.</comment>
+	</data>
+	<data name="ConditionNumberIdNotNumber" xml:space="preserve">
+		<value>The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a number.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the id it uses.</comment>
+	</data>
+	<data name="OtherPropertySettingNotAllowed" xml:space="preserve">
+		<value>The property &quot;{0}&quot; isn&apos;t a character property, so it can&apos;t have &quot;{1}&quot;.</value>
+		<comment>{0} is the property id. {1} is the setting.</comment>
+	</data>
+	<data name="OtherPropertyValueSettingNotAllowed" xml:space="preserve">
+		<value>The value &quot;{0}&quot; in &quot;{1}&quot; belongs to a property that isn&apos;t a character property, so it can only have an id, a title, and text.</value>
+		<comment>{0} is the value id. {1} is the list.</comment>
+	</data>
+	<data name="FlagPropertyNotSetByGame" xml:space="preserve">
+		<value>The property &quot;{0}&quot; is a flag, so it must have &quot;setByGame&quot;.</value>
+		<comment>{0} is the property id.</comment>
+	</data>
+	<data name="SaveWorldStateInvalid" xml:space="preserve">
+		<value>The save must hold exactly one world state.</value>
+		<comment></comment>
+	</data>
+	<data name="SavePropertyValueInvalid" xml:space="preserve">
+		<value>{0} has the value {1} for the property &quot;{2}&quot;, which isn&apos;t one of its values.</value>
+		<comment>{0} is the id of the world object. {1} is the saved value. {2} is the property id.</comment>
+	</data>
+	<data name="LocationDescriptionFirstConditional" xml:space="preserve">
+		<value>The location &quot;{0}&quot; has a &quot;when&quot; on the first sentence of its medium description, which is always shown.</value>
+		<comment>{0} is the location&apos;s id.</comment>
+	</data>
+	<data name="PropertyIdReserved" xml:space="preserve">
+		<value>&quot;{0}&quot; can&apos;t be the id of a property, since conditions use it for a value of the world, of the other character, or of every character in the world.</value>
+		<comment>{0} is the reserved id.</comment>
+	</data>
+	<data name="ConditionNeedsNotAllowed" xml:space="preserve">
+		<value>The "{0}" condition checks needs, but conditions there aren't about people in the world.</value>
+		<comment>{0} is the location of the condition in the data file.</comment>
+	</data>
+	<data name="StepGateEmpty" xml:space="preserve">
+		<value>"{0}" is a "gate" step, so it must have "until", "on", or "delay".</value>
+		<comment>{0} is the location of the step in the data file.</comment>
+	</data>
+	<data name="StepGateDelayWithCondition" xml:space="preserve">
+		<value>"{0}" isn't allowed for a "gate" step with "until" or "on", which can have a "timeout" instead.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="StepGateTimeoutWithoutCondition" xml:space="preserve">
+		<value>"{0}" is only allowed for a "gate" step with "until" or "on".</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="FailCauseTimeout" xml:space="preserve">
+		<value>it waited too long</value>
+		<comment>Why a step failed, to go in a sentence: a gate's timeout passed before what it waited for.</comment>
+	</data>
+	<data name="EventSettingNotAllowed" xml:space="preserve">
+		<value>"{0}" isn't allowed for this event.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventPerPersonNotTrigger" xml:space="preserve">
+		<value>"{0}" is "perPerson", which is only allowed for an event for "trigger".</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventRoleNameReserved" xml:space="preserve">
+		<value>The "{0}" roles include "{1}", which can't be the name of a role.</value>
+		<comment>{0} is the location of the roles in the data file. {1} is the reserved name.</comment>
+	</data>
+	<data name="EventTriggerEmpty" xml:space="preserve">
+		<value>The "{0}" trigger must have at least one of "when" and "on".</value>
+		<comment>{0} is the location of the trigger in the data file.</comment>
+	</data>
+	<data name="EventTriggerStepsCheckInvalid" xml:space="preserve">
+		<value>"{0}" isn't allowed in an event's trigger, since nothing has been carried out for the event before it fires.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventStepsCheckInvalid" xml:space="preserve">
+		<value>"{0}" isn't allowed in an event, since events aren't for a need.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventHappeningInvalid" xml:space="preserve">
+		<value>"{0}" must have exactly one of "started", "finished", "failed", "reached", "usedUi", "eventFinished", and "asked".</value>
+		<comment>{0} is the location of the happening in the data file.</comment>
+	</data>
+	<data name="EventHappeningRoleWithoutUsedUi" xml:space="preserve">
+		<value>"{0}" is only allowed with "usedUi".</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventHappeningRoleNotInGate" xml:space="preserve">
+		<value>"{0}" is only allowed in an event's "gate" step, since an event's roles are chosen when it fires.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventHintRoleGroup" xml:space="preserve">
+		<value>"{0}" names the group role "{1}". A hint can only point at one person's controls.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the name of the role.</comment>
+	</data>
+	<data name="EventHappeningNeedWithoutReached" xml:space="preserve">
+		<value>"{0}" is only allowed with "reached".</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="EventHappeningReachedInvalid" xml:space="preserve">
+		<value>"{0}" is "{1}", which only events have, so it can't be waited for.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="SetPropertyUnknown" xml:space="preserve">
+		<value>The "{0}" values include "{1}", which isn't a property of the {2}.</value>
+		<comment>{0} is the location of the values in the data file. {1} is the property id. {2} is character, location, or world.</comment>
+	</data>
+	<data name="SetPropertyWrongType" xml:space="preserve">
+		<value>The "{0}" values include "{1}", which isn't a {2} property.</value>
+		<comment>{0} is the location of the values in the data file. {1} is the property id. {2} is the type of property: value list, flag, or integer.</comment>
+	</data>
+	<data name="EventTextPlaceholderUnknown" xml:space="preserve">
+		<value>The "{0}" text uses "{1}", but the only placeholders it can use are "other", for the other person, the event's roles, and in a hint, "quarter".</value>
+		<comment>{0} is where the text is. {1} is the id used in the text.</comment>
+	</data>
+	<data name="EventTextQuarterUnknown" xml:space="preserve">
+		<value>The "{0}" text uses "quarter.{1}", but there's no kind of quarter "{1}".</value>
+		<comment>{0} is where the text is. {1} is the kind of quarter named in the text.</comment>
+	</data>
+	<data name="StepKindNotInEvents" xml:space="preserve">
+		<value>"{0}" is a "{1}" step, which events can't have.</value>
+		<comment>{0} is the location of the step in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="StepKindEventOnly" xml:space="preserve">
+		<value>"{0}" is a "{1}" step, which only events can have.</value>
+		<comment>{0} is the location of the step in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="StepKindNeedsPerson" xml:space="preserve">
+		<value>"{0}" is a "{1}" step, which an event for the world can only have among a "direct" step's steps.</value>
+		<comment>{0} is the location of the step in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="StepKindNeedsPlayer" xml:space="preserve">
+		<value>"{0}" is a "{1}" step, which only an event for the player can have, outside a "direct" step's steps.</value>
+		<comment>{0} is the location of the step in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="StepKindNotInSkip" xml:space="preserve">
+		<value>"{0}" is a "{1}" step, but "onSkip" can only have "set" and "reveal" steps.</value>
+		<comment>{0} is the location of the step in the data file. {1} is the kind of step.</comment>
+	</data>
+	<data name="EventGroupRoleIsCast" xml:space="preserve">
+		<value>"{0}" is a group role, so it can't have the name of the part in the cast "{1}".</value>
+		<comment>{0} is the location of the role in the data file. {1} is its name.</comment>
+	</data>
+	<data name="EventGroupRoleCast" xml:space="preserve">
+		<value>"{0}" gives the part to "{1}", but that's a group role, which can't be given a part in the cast.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the role name.</comment>
+	</data>
+	<data name="EventTextGroupRole" xml:space="preserve">
+		<value>The "{0}" text uses "{1}", but that's a group role, which text can't name.</value>
+		<comment>{0} is where the text is. {1} is the role name.</comment>
+	</data>
+	<data name="DeveloperGroupCount" xml:space="preserve">
+		<value>{0} people</value>
+		<comment>For developers, the size of a group role in a running event that has too many people to list. {0} is the number of people.</comment>
+	</data>
+	<data name="EventRoleUnknown" xml:space="preserve">
+		<value>"{0}" names "{1}", which isn't one of the event's roles.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the role name.</comment>
+	</data>
+	<data name="EventPlaceInvalid" xml:space="preserve">
+		<value>"{0}" is "jobSite", which events can't go to, since they aren't for a need.</value>
+		<comment>{0} is the location of the place in the data file.</comment>
+	</data>
+	<data name="EventSetWithoutPerson" xml:space="preserve">
+		<value>"{0}" isn't allowed where no one carries out the steps.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="TimeRangeEmpty" xml:space="preserve">
+		<value>"{0}" starts and ends at the same time of day, so it never holds.</value>
+		<comment>{0} is the location of the time range in the data file.</comment>
+	</data>
+	<data name="ConditionNeedNotLevel" xml:space="preserve">
+		<value>"{0}" checks a quota need, so it can only have "done" and "met".</value>
+		<comment>{0} is the location of the need check in the data file.</comment>
+	</data>
+	<data name="ConditionNeedNotQuota" xml:space="preserve">
+		<value>"{0}" checks a level need, so it can only have "levels" and "value".</value>
+		<comment>{0} is the location of the need check in the data file.</comment>
+	</data>
+	<data name="NeedChangeInvalid" xml:space="preserve">
+		<value>"{0}" must have exactly one of "level", "value", and "done".</value>
+		<comment>{0} is the location of the need change in the data file.</comment>
+	</data>
+	<data name="NeedChangeNotCharacter" xml:space="preserve">
+		<value>"{0}" changes needs, but only characters have needs.</value>
+		<comment>{0} is the location of the needs in the data file.</comment>
+	</data>
+	<data name="SaveSequenceSourceInvalid" xml:space="preserve">
+		<value>The saved steps "{0}" must be either a need's or an event's.</value>
+		<comment>{0} is the id of the need or event the saved steps are for.</comment>
+	</data>
+	<data name="EventStepsName" xml:space="preserve">
+		<value>What's happening</value>
+		<comment>What steps an event has someone carry out are called where they're shown to the player.</comment>
+	</data>
+	<data name="EventStepsActivity" xml:space="preserve">
+		<value>Busy</value>
+		<comment>What someone carrying out steps an event gave them is shown doing, when the step says nothing else.</comment>
+	</data>
+	<data name="SaveEventRunInvalid" xml:space="preserve">
+		<value>The saved event "{0}" isn't valid for its event in the data.</value>
+		<comment>{0} is the id of the event.</comment>
+	</data>
+	<data name="UiIdUnknown" xml:space="preserve">
+		<value>&quot;{0}&quot; has &quot;{1}&quot;, which isn&apos;t a part of the interface events can name.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the id found.</comment>
+	</data>
+	<data name="LogChose" xml:space="preserve">
+		<value>You chose: {0}.</value>
+		<comment>{0} is the title of the option the player chose in an event.</comment>
+	</data>
+	<data name="PlayerStepsGoOnToolTip" xml:space="preserve">
+		<value>Go on with what&apos;s happening.</value>
+	</data>
+	<data name="PlayerStepsYourselfToolTip" xml:space="preserve">
+		<value>Do this step yourself, such as by walking where it goes.</value>
+	</data>
+	<data name="StoryContinue" xml:space="preserve">
+		<value>Continue</value>
+		<comment>The button that goes on from narration in an event.</comment>
+	</data>
+	<data name="HintDismissToolTip" xml:space="preserve">
+		<value>Dismiss this hint.</value>
+	</data>
+	<data name="ConditionPeopleNotAllowed" xml:space="preserve">
+		<value>The "{0}" condition checks the people there, but conditions there aren't about people in the world.</value>
+		<comment>{0} is the location of the condition in the data file.</comment>
+	</data>
+	<data name="HouseholdQuarterKindBeyond" xml:space="preserve">
+		<value>"{0}" is "{1}", which is beyond the village, so a household can't have its home there.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the quarter kind.</comment>
+	</data>
+	<data name="HouseholdQuarterKindNoQuarters" xml:space="preserve">
+		<value>"{0}" is "{1}", but no quarter in "quarters" is of that kind.</value>
+		<comment>{0} is the location of the setting in the data file. {1} is the quarter kind.</comment>
+	</data>
+	<data name="HouseholdNoBeyond" xml:space="preserve">
+		<value>"{0}" is true, but no quarter kind is beyond the village with a "count" "min" of at least 1, so there's nowhere for its members to be.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="HouseholdHeadCount" xml:space="preserve">
+		<value>"{0}" must be 1, since the first category is the head of the household.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="HouseholdAgeOutOfRange" xml:space="preserve">
+		<value>"{0}" must be within the age property's range for non-player characters, from {1} to {2}.</value>
+		<comment>{0} is the location of the setting in the data file. {1} and {2} are the lowest and highest ages.</comment>
+	</data>
+	<data name="HouseholdValueNotValueList" xml:space="preserve">
+		<value>The "{0}" map includes "{1}", but it isn't a value list property.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the property id.</comment>
+	</data>
+	<data name="HouseholdValueSetByGame" xml:space="preserve">
+		<value>The "{0}" map includes "{1}", but the game sets that property itself.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the property id.</comment>
+	</data>
+	<data name="HouseholdHeadRelationMissing" xml:space="preserve">
+		<value>The "{0}" map must include "{1}", since only the head of the household is related to the head as themselves.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the head relation property id.</comment>
+	</data>
+	<data name="HouseholdHouseHiddenUnused" xml:space="preserve">
+		<value>The house "{0}" is hidden, but it isn't the home of any household in "households".</value>
+		<comment>{0} is the house's id.</comment>
+	</data>
+	<data name="LocationEnterOnQuarter" xml:space="preserve">
+		<value>"{0}" is on a quarter, but only houses and businesses can have it, since paths lead through quarters.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="StepRevealEmpty" xml:space="preserve">
+		<value>"{0}" is a "reveal" step, so it must have "ui", "places", or both.</value>
+		<comment>{0} is the location of the step in the data file.</comment>
+	</data>
+	<data name="StepRevealPlaceNotHidden" xml:space="preserve">
+		<value>"{0}" includes "{1}", but it isn't a house in "houses" that's hidden or that a "hide" step hides.</value>
+
+		<comment>{0} is the location of the list in the data file. {1} is the place's id.</comment>
+	</data>
+	<data name="ClothingColorsNoneRandom" xml:space="preserve">
+		<value>Clothing has "colors", so at least one clothing color in "clothingColors" must have "random" true.</value>
+	</data>
+	<data name="OutfitColorsClothingNotInOutfit" xml:space="preserve">
+		<value>The "{0}" map includes "{1}", but the outfit can't hold that clothing.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the clothing id.</comment>
+	</data>
+	<data name="OutfitColorsNameUnknown" xml:space="preserve">
+		<value>The "{0}" map includes "{1}", but the clothing "{2}" has no color with that name.</value>
+		<comment>{0} is the location of the map in the data file. {1} is the color name. {2} is the clothing id.</comment>
+	</data>
+	<data name="StepHidePlaceNotHome" xml:space="preserve">
+		<value>"{0}" includes "{1}", but it isn't the home of a household in "households".</value>
+		<comment>{0} is the location of the list in the data file. {1} is the place's id.</comment>
+	</data>
+	<data name="CastSettingNotAllowed" xml:space="preserve">
+		<value>"{0}" isn't allowed for this part of the cast.</value>
+		<comment>{0} is the location of the setting in the data file.</comment>
+	</data>
+	<data name="ConditionCastNotAllowed" xml:space="preserve">
+		<value>"{0}" can't check "cast" here, since the characters aren't people in the world.</value>
+		<comment>{0} is the location of the check in the data file.</comment>
+	</data>
+	<data name="CastIdReserved" xml:space="preserve">
+		<value>The part "{0}" in "cast" can't have that id, since events use it for something else.</value>
+		<comment>{0} is the part's id.</comment>
+	</data>
+	<data name="SaveCastInvalid" xml:space="preserve">
+		<value>More than one person in the save has the part "{0}" in the cast.</value>
+		<comment>{0} is the part's id.</comment>
+	</data>
+	<data name="StepSettingEventOnly" xml:space="preserve">
+		<value>"{0}" is only allowed in events.</value>
+		<comment>A step setting only events can have. {0} is its path.</comment>
+	</data>
+	<data name="StepJobNotInEvents" xml:space="preserve">
+		<value>"{0}" isn't allowed in events, since a job is for a need.</value>
+		<comment>A job in an event step. {0} is its path.</comment>
+	</data>
+	<data name="DeveloperEventsTitle" xml:space="preserve">
+		<value>Events</value>
+		<comment>For developers, the title of the sheet showing events and the story's flags and values.</comment>
+	</data>
+	<data name="DeveloperEventsToolTip" xml:space="preserve">
+		<value>Events, flags, and values (developers)</value>
+		<comment>For developers, the tool tip of the toolbar button that opens the events sheet.</comment>
+	</data>
+	<data name="DeveloperPropertyNone" xml:space="preserve">
+		<value>(none)</value>
+		<comment>For developers, the choice of no value for a value list property.</comment>
+	</data>
+	<data name="DeveloperLocationProperties" xml:space="preserve">
+		<value>Here: {0}</value>
+		<comment>For developers, heads the properties of the place the player is. {0} is the place.</comment>
+	</data>
+	<data name="DeveloperWorldPropertiesHeader" xml:space="preserve">
+		<value>World</value>
+		<comment>For developers, heads the world's properties in the events sheet.</comment>
+	</data>
+	<data name="DeveloperPersonPropertiesHeader" xml:space="preserve">
+		<value>Flags and Values</value>
+		<comment>For developers, heads a person's properties on their character sheet.</comment>
+	</data>
+	<data name="DeveloperRevealedAll" xml:space="preserve">
+		<value>everything</value>
+		<comment>For developers, says every part of the interface has been revealed.</comment>
+	</data>
+	<data name="DeveloperTutorialState" xml:space="preserve">
+		<value>Tutorial skipped: {0}. Revealed: {1}.</value>
+		<comment>For developers, whether the tutorial is skipped ({0}, yes or no) and the parts of the interface revealed ({1}).</comment>
+	</data>
+	<data name="DeveloperNextEventCheck" xml:space="preserve">
+		<value>Events are next checked at {0}, unless something happens sooner.</value>
+		<comment>For developers, when events are next checked. {0} is the time.</comment>
+	</data>
+	<data name="DeveloperNoEventCheck" xml:space="preserve">
+		<value>Nothing is waiting for a time to check events.</value>
+		<comment>For developers, when no time is set to check events.</comment>
+	</data>
+	<data name="DeveloperYes" xml:space="preserve">
+		<value>yes</value>
+		<comment>For developers, a yes in a list of facts.</comment>
+	</data>
+	<data name="DeveloperNo" xml:space="preserve">
+		<value>no</value>
+		<comment>For developers, a no in a list of facts.</comment>
+	</data>
+	<data name="DeveloperEventWorld" xml:space="preserve">
+		<value>the world</value>
+		<comment>For developers, who an event is for when it's for the world.</comment>
+	</data>
+	<data name="DeveloperEventSummary" xml:space="preserve">
+		<value>{0} ({1}, for {2}, {3})</value>
+		<comment>For developers, an event: its id ({0}), its kind ({1}), who it's for ({2}), and how often it fires ({3}).</comment>
+	</data>
+	<data name="DeveloperEventStatus" xml:space="preserve">
+		<value>Fired: {0}. Finished: {1}.</value>
+		<comment>For developers, whether an event has fired ({0}) and finished ({1}), each yes or no.</comment>
+	</data>
+	<data name="DeveloperEventFiredFor" xml:space="preserve">
+		<value>Fired for: {0}.</value>
+		<comment>For developers, who an event that fires once for each person has fired for. {0} is a list of names.</comment>
+	</data>
+	<data name="DeveloperEventCooldowns" xml:space="preserve">
+		<value>Waiting to be armed again: {0}.</value>
+		<comment>For developers, who an event that fires again last fired for, and when. {0} is a list.</comment>
+	</data>
+	<data name="DeveloperEventRunning" xml:space="preserve">
+		<value>Running.</value>
+		<comment>For developers, says an event is running.</comment>
+	</data>
+	<data name="DeveloperEventDiagnosis" xml:space="preserve">
+		<value>Armed: {0}. Trigger's condition met: {1}. Roles can be filled: {2}.</value>
+		<comment>For developers, why an event is or isn't firing: whether it's armed ({0}), its trigger's condition is met ({1}), and its roles can be filled ({2}), each yes or no.</comment>
+	</data>
+	<data name="DeveloperEventWaitsFor" xml:space="preserve">
+		<value>Also waits for {0}.</value>
+		<comment>For developers, what an event's trigger waits to happen. {0} is the happening as it's written in the data.</comment>
+	</data>
+	<data name="DeveloperNoEvents" xml:space="preserve">
+		<value>There are no events in the data.</value>
+		<comment>For developers, in place of the list of events when there are none.</comment>
+	</data>
+	<data name="DeveloperRunningHeader" xml:space="preserve">
+		<value>Running</value>
+		<comment>For developers, heads the events running in the events sheet.</comment>
+	</data>
+	<data name="DeveloperAllEventsHeader" xml:space="preserve">
+		<value>All Events</value>
+		<comment>For developers, heads every event in the data in the events sheet.</comment>
+	</data>
+	<data name="DeveloperNoRuns" xml:space="preserve">
+		<value>No events are running.</value>
+		<comment>For developers, in place of the events running when there are none.</comment>
+	</data>
+	<data name="DeveloperRunSummary" xml:space="preserve">
+		<value>{0} for {1}, at step {2} ({3})</value>
+		<comment>For developers, an event running: its id ({0}), who it's for ({1}), the index of the step it's on ({2}), and the step's kind ({3}).</comment>
+	</data>
+	<data name="DeveloperRunRoles" xml:space="preserve">
+		<value>Roles: {0}.</value>
+		<comment>For developers, the people in a running event's roles. {0} is a list of role = name.</comment>
+	</data>
+	<data name="DeveloperRunGate" xml:space="preserve">
+		<value>Waiting at a gate for {0}.</value>
+		<comment>For developers, what the gate a running event is at waits for. {0} is a list.</comment>
+	</data>
+	<data name="DeveloperGateCondition" xml:space="preserve">
+		<value>its condition</value>
+		<comment>For developers, says a gate waits for its condition to be met.</comment>
+	</data>
+	<data name="DeveloperGateUntil" xml:space="preserve">
+		<value>until {0}</value>
+		<comment>For developers, when a gate's delay or timeout ends. {0} is the time.</comment>
+	</data>
+	<data name="DeveloperRunOnSubject" xml:space="preserve">
+		<value>Its steps are being carried out by the one it's for.</value>
+		<comment>For developers, says a running event's steps are the current steps of the one it's for.</comment>
+	</data>
+	<data name="DeveloperRunHints" xml:space="preserve">
+		<value>Giving hints from steps {0}.</value>
+		<comment>For developers, the indexes of the hint steps a running event is giving. {0} is a list of numbers.</comment>
+	</data>
+	<data name="DeveloperRunDirected" xml:space="preserve">
+		<value>{0} is at step {1} of the steps from step {2}.</value>
+		<comment>For developers, steps a running event gave someone: who ({0}), the step they're on ({1}), and the index of the direct step that gave them ({2}).</comment>
+	</data>
+	<data name="DeveloperSkipTutorial" xml:space="preserve">
+		<value>Skip Tutorial</value>
+		<comment>For developers, a button that skips the tutorial.</comment>
+	</data>
+	<data name="DeveloperRevealAll" xml:space="preserve">
+		<value>Reveal Everything</value>
+		<comment>For developers, a button that reveals every part of the interface.</comment>
+	</data>
+	<data name="DeveloperFireEvent" xml:space="preserve">
+		<value>Fire</value>
+		<comment>For developers, a button that fires an event at once, whatever its trigger.</comment>
+	</data>
+	<data name="DeveloperPassEvent" xml:space="preserve">
+		<value>Pass</value>
+		<comment>For developers, a button that passes an event as skipping the tutorial does.</comment>
+	</data>
+	<data name="DeveloperRearmEvent" xml:space="preserve">
+		<value>Arm Again</value>
+		<comment>For developers, a button that arms an event again, as if it had never fired.</comment>
+	</data>
+	<data name="DeveloperEndRun" xml:space="preserve">
+		<value>End</value>
+		<comment>For developers, a button that ends a running event as if its steps were done.</comment>
+	</data>
+	<data name="DeveloperPassGate" xml:space="preserve">
+		<value>Pass Gate</value>
+		<comment>For developers, a button that passes the gate a running event is waiting at.</comment>
 	</data>
 </root>

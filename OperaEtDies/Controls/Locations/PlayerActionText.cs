@@ -32,17 +32,17 @@ internal static class PlayerActionText
 
 	/// <summary>
 	/// Describes the days and hours a quota need can be met, in the calendar's order of the days, such as "Open on Moonday
-	/// from 7:00 to 14:00".
+	/// from 7:00 to 14:00", with the hours given (such as a profession's work hours in place of the need's own).
 	/// </summary>
-	public static string FormatOpeningHours(Need need, GameCalendar calendar)
+	public static string FormatOpeningHours(Need need, (int Start, int End) hours, GameCalendar calendar)
 	{
 		var days = need.Days is { } dayIds ? calendar.Days.Where(x => dayIds.Contains(x.Id, StringComparer.Ordinal)).Select(x => x.Title).ToList() : null;
 		var dayText = days is null ? OurResources.OpeningHoursEveryDay :
 			days.Count == 1 ? days[0] :
 			days.Count == 2 ? OurResources.OpeningHoursTwoDays.FormatCurrentCulture(days[0], days[1]) :
 			OurResources.OpeningHoursManyDays.FormatCurrentCulture(string.Join(OurResources.OpeningHoursDaySeparator, days.Take(days.Count - 1)), days[^1]);
-		var start = OurResources.GameClock.FormatCurrentCulture(need.Start!.Value, 0);
-		var end = OurResources.GameClock.FormatCurrentCulture(need.End!.Value, 0);
+		var start = OurResources.GameClock.FormatCurrentCulture(hours.Start, 0);
+		var end = OurResources.GameClock.FormatCurrentCulture(hours.End, 0);
 		return (need.OnSpecialDays ? OurResources.OpeningHours : OurResources.OpeningHoursNotSpecialDays).FormatCurrentCulture(dayText, start, end);
 	}
 }

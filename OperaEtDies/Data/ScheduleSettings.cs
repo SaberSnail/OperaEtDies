@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 using GoldenAnvil.Utility;
 using OperaEtDies.Utility.Random;
@@ -132,6 +132,34 @@ public sealed class ScheduleSettings
 	}
 
 	/// <summary>
+	/// The parts in the cast, from the cast section of the data, which events can name as roles.
+	/// </summary>
+	[JsonIgnore]
+	public IReadOnlyList<CastPart> Cast
+	{
+		get => m_cast;
+		internal set
+		{
+			m_cast = value;
+			ConnectStepLists();
+		}
+	}
+
+	/// <summary>
+	/// The events, from the events section of the data.
+	/// </summary>
+	[JsonIgnore]
+	public IReadOnlyList<GameEvent> Events
+	{
+		get => m_events;
+		internal set
+		{
+			m_events = value;
+			ConnectStepLists();
+		}
+	}
+
+	/// <summary>
 	/// Gives every need the step lists by id, so their "call" steps can carry them out.
 	/// </summary>
 	private void ConnectStepLists()
@@ -143,6 +171,14 @@ public sealed class ScheduleSettings
 			need.ProfessionSteps = m_professionSteps;
 			need.ProfessionActivities = m_professionActivities;
 		}
+
+		var castIds = m_cast.OfType<CastPart>().Where(x => !string.IsNullOrWhiteSpace(x.Id)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+		foreach (var gameEvent in m_events.OfType<GameEvent>())
+		{
+			gameEvent.StepLists = byId;
+			gameEvent.CastIds = castIds;
+		}
+
 	}
 
 	/// <summary>
@@ -205,6 +241,9 @@ public sealed class ScheduleSettings
 
 	private IReadOnlyList<Need> m_needs = [];
 	private IReadOnlyList<StepList> m_stepLists = [];
+	private IReadOnlyList<GameEvent> m_events = [];
+	private IReadOnlyList<CastPart> m_cast = [];
+
 	private IReadOnlyDictionary<string, IReadOnlyList<Step>> m_professionSteps = new Dictionary<string, IReadOnlyList<Step>>(StringComparer.Ordinal);
 	private IReadOnlyDictionary<string, string> m_professionActivities = new Dictionary<string, string>(StringComparer.Ordinal);
 
@@ -313,7 +352,45 @@ public sealed class ScheduleSettings
 			errors.AddRange(factor.Needs.Where(x => x is not null && !needIds.Contains(x)).Select(x => OurResources.DataIdUnknown.FormatCurrentCulture($"{factorPath}.needs", x, "needs")));
 		}
 
-		// A step list no need or profession calls is checked on its own, without what depends on the need calling it.
+		// Events' steps can wait for needs' steps and other events.
+		errors.AddRange(DataValidation.ValidateIdentifiedItems(GameEvent.SectionName, Events, x => x.Id, null, allowEmpty: true));
+		var events = Events.OfType<GameEvent>().Where(x => !string.IsNullOrWhiteSpace(x.Id)).ToList();
+		var eventIds = events.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+		var stepListsForEvents = GetStepListsById();
+		foreach (var gameEvent in events)
+		{
+			errors.AddRange(gameEvent.Validate(needIds, eventIds));
+			errors.AddRange(Need.ValidateEventSteps(gameEvent, stepListsForEvents));
+		}
+
+		foreach (var (stepPath, step) in GetAllSteps().Where(x => x.Step.On is not null))
+			errors.AddRange(step.On!.ValidateIds($"{stepPath}.on", needIds, eventIds));
+
+		// Hints, reveals, and waiting for the player to use a part of the interface name parts the interface has.
+		var uiIds = UiParts.GetAll(needs);
+		foreach (var gameEvent in events.Where(x => x.Trigger?.On?.UsedUi is { } id && !string.IsNullOrWhiteSpace(id) && !uiIds.Contains(id)))
+			errors.Add(OurResources.UiIdUnknown.FormatCurrentCulture($"{GameEvent.SectionName}[{gameEvent.Id}].trigger.on.usedUi", gameEvent.Trigger!.On!.UsedUi));
+		foreach (var (stepPath, step) in GetAllSteps())
+		{
+			if (step.On?.UsedUi is { } used && !string.IsNullOrWhiteSpace(used) && !uiIds.Contains(used))
+				errors.Add(OurResources.UiIdUnknown.FormatCurrentCulture($"{stepPath}.on.usedUi", used));
+			foreach (var id in (step.Ui ?? []).Where(x => !string.IsNullOrWhiteSpace(x) && !uiIds.Contains(x)))
+				errors.Add(OurResources.UiIdUnknown.FormatCurrentCulture($"{stepPath}.ui", id));
+		}
+
+		// Conditions on whether a need is open name a need with a quota.
+		foreach (var (conditionPath, condition, _) in GetConditions())
+		{
+			foreach (var (checkPath, check) in Need.GetConditionsWithin(conditionPath, condition).Where(x => !string.IsNullOrWhiteSpace(x.Condition.Open)))
+			{
+				if (needs.FirstOrDefault(x => x.Id == check.Open) is not { } open)
+					errors.Add(OurResources.DataIdUnknown.FormatCurrentCulture($"{checkPath}.open", check.Open, "needs"));
+				else if (open.Kind != NeedKind.Quota)
+					errors.Add(OurResources.StepConditionOpenNotQuota.FormatCurrentCulture($"{checkPath}.open", check.Open));
+			}
+		}
+
+		// A step list no need, profession, or event calls is checked on its own, without what depends on what calls it.
 		var stepListsById = GetStepListsById();
 		var called = GetCalledStepLists(stepListsById);
 		foreach (var list in stepListsById.Values.Where(x => !called.Contains(x.Id)))
@@ -328,8 +405,8 @@ public sealed class ScheduleSettings
 	}
 
 	/// <summary>
-	/// Gets warnings about the schedules that don't stop the game loading: step lists that no need or profession calls,
-	/// which are never carried out.
+	/// Gets warnings about the schedules that don't stop the game loading: step lists that no need, profession, or event
+	/// calls, which are never carried out.
 	/// </summary>
 	public IReadOnlyList<string> GetWarnings()
 	{
@@ -342,12 +419,14 @@ public sealed class ScheduleSettings
 		StepLists.OfType<StepList>().Where(x => !string.IsNullOrWhiteSpace(x.Id)).GroupBy(x => x.Id, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
 
 	/// <summary>
-	/// Gets the ids of the step lists the needs' and professions' steps call, directly or through other step lists.
+	/// Gets the ids of the step lists the needs', professions', and events' steps call, directly or through other step
+	/// lists.
 	/// </summary>
 	private HashSet<string> GetCalledStepLists(IReadOnlyDictionary<string, StepList> stepListsById)
 	{
 		var called = new HashSet<string>(StringComparer.Ordinal);
-		var pending = new Queue<IReadOnlyList<Step?>>(Needs.OfType<Need>().SelectMany(x => new[] { (IReadOnlyList<Step?>) (x.StepSettings ?? []), x.Finally ?? [] }).Concat(ProfessionSteps.Values));
+		var pending = new Queue<IReadOnlyList<Step?>>(Needs.OfType<Need>().SelectMany(x => new[] { (IReadOnlyList<Step?>) (x.StepSettings ?? []), x.Finally ?? [] }).Concat(ProfessionSteps.Values)
+			.Concat(Events.OfType<GameEvent>().SelectMany(x => new[] { x.Steps ?? [], x.Finally ?? [], x.OnSkip ?? [] })));
 		while (pending.TryDequeue(out var steps))
 		{
 			foreach (var (_, step) in GetSteps("", steps))
@@ -364,12 +443,68 @@ public sealed class ScheduleSettings
 	}
 
 	/// <summary>
-	/// Gets every step of the needs, step lists, and professions, with where each one is, and the steps they carry out.
+	/// Gets every step of the needs, step lists, professions, and events, with where each one is, and the steps they carry
+	/// out.
 	/// </summary>
+	/// <summary>
+	/// Gets the ids of the places "reveal" steps reveal, with the path to each.
+	/// </summary>
+	internal IEnumerable<(string Path, string Place)> GetRevealedPlaces() => GetPlaces(StepKind.Reveal);
+
+	/// <summary>
+	/// Gets the ids of the places "hide" steps hide, with the path to each.
+	/// </summary>
+	internal IEnumerable<(string Path, string Place)> GetHiddenPlaces() => GetPlaces(StepKind.Hide);
+
+	private IEnumerable<(string Path, string Place)> GetPlaces(StepKind kind) =>
+		GetAllSteps().Where(x => x.Step.Kind == kind).SelectMany(x => (x.Step.Places ?? []).Where(id => !string.IsNullOrWhiteSpace(id)).Select(id => ($"{x.Path}.places", id)));
+
+
 	private IEnumerable<(string Path, Step Step)> GetAllSteps() =>
 		Needs.OfType<Need>().SelectMany(need => GetSteps($"needs[{need.Id}]", need.StepSettings ?? []).Concat(GetSteps($"needs[{need.Id}]", need.Finally ?? [], "finally")))
-			.Concat(StepLists.OfType<StepList>().SelectMany(x => GetSteps($"stepLists[{x.Id}]", x.Steps ?? []).Concat(GetSteps($"stepLists[{x.Id}]", x.Finally ?? [], "finally"))))
-			.Concat(ProfessionSteps.SelectMany(x => GetSteps($"professions[{x.Key}].business", x.Value)));
+			.Concat(GetStepListSteps())
+			.Concat(ProfessionSteps.SelectMany(x => GetSteps($"professions[{x.Key}].business", x.Value)))
+			.Concat(Events.OfType<GameEvent>().SelectMany(GetEventSteps));
+
+	/// <summary>
+	/// Gets every step of the step lists, with where each one is, and the steps they carry out.
+	/// </summary>
+	private IEnumerable<(string Path, Step Step)> GetStepListSteps() =>
+		StepLists.OfType<StepList>().SelectMany(x => GetSteps($"stepLists[{x.Id}]", x.Steps ?? []).Concat(GetSteps($"stepLists[{x.Id}]", x.Finally ?? [], "finally")));
+
+	/// <summary>
+	/// Gets every step of an event (its steps, "finally" steps, and "onSkip" steps), with where each one is, and the steps
+	/// they carry out.
+	/// </summary>
+	private static IEnumerable<(string Path, Step Step)> GetEventSteps(GameEvent gameEvent)
+	{
+		var path = $"{GameEvent.SectionName}[{gameEvent.Id}]";
+		return GetSteps(path, gameEvent.Steps ?? []).Concat(GetSteps(path, gameEvent.Finally ?? [], "finally")).Concat(GetSteps(path, gameEvent.OnSkip ?? [], "onSkip"));
+	}
+
+	/// <summary>
+	/// Gets the text steps tell the player ("narrate" and "hint" steps' text), with where each one is, the names of the
+	/// roles it can name (none, outside an event's own steps), the names of the group roles it can't, and whether
+	/// it's a hint.
+	/// </summary>
+	internal IEnumerable<(string Path, string Text, IReadOnlySet<string> Roles, IReadOnlySet<string> Groups, bool IsHint)> GetEventTexts()
+	{
+		var none = new HashSet<string>(StringComparer.Ordinal);
+		var steps = Events.OfType<GameEvent>().SelectMany(x => GetEventSteps(x).Select(y => (y.Path, y.Step, x.PersonRoleNames, x.GroupNames)))
+			.Concat(GetStepListSteps().Select(x => (x.Path, x.Step, (IReadOnlySet<string>) none, (IReadOnlySet<string>) none)));
+		foreach (var (path, step, roles, groups) in steps)
+		{
+			if (step.Text?.Text is { } text)
+				yield return ($"{path}.text.text", text, roles, groups, step.Kind == StepKind.Hint);
+		}
+	}
+
+	/// <summary>
+	/// Gets the changes "set" steps make, with where each one is and whose properties it changes, for checking against the
+	/// properties.
+	/// </summary>
+	internal IEnumerable<(string Path, PropertyChanges Changes, PropertyOwner Owner)> GetPropertyChanges() =>
+		GetAllSteps().Where(x => x.Step.Set is not null).SelectMany(x => x.Step.Set!.GetChanges($"{x.Path}.set"));
 
 	/// <summary>
 	/// Gets the steps of a list (by default, "steps"), with where each one is, and the steps they carry out (but not the
@@ -410,26 +545,41 @@ public sealed class ScheduleSettings
 	}
 
 	/// <summary>
-	/// Gets the conditions in the schedules, with where each one is, for checking against the character properties.
+	/// Gets the conditions in the schedules, with where each one is and what it can check, for checking against the
+	/// properties.
 	/// </summary>
-	internal IEnumerable<(string Path, CharacterCondition Condition)> GetConditions() =>
-		Needs.OfType<Need>().Where(x => x.When is not null).Select(x => ($"needs[{x.Id}].when", x.When!))
-			.Concat(TravelTimeFactors.OfType<TravelTimeFactor>().Select(x => ($"travelTimeFactors[{x.Id}].when", x.When)))
-			.Concat(UrgencyFactors.OfType<UrgencyFactor>().Select(x => ($"urgencyFactors[{x.Id}].when", x.When)))
-			.Concat(GetAllSteps().SelectMany(x => GetCharacterConditions(x.Path, x.Step)));
+	internal IEnumerable<(string Path, Condition Condition, ConditionScope Scope)> GetConditions() =>
+		Needs.OfType<Need>().Where(x => x.When is not null).Select(x => ($"needs[{x.Id}].when", x.When!, ConditionScope.Character))
+			.Concat(TravelTimeFactors.OfType<TravelTimeFactor>().Select(x => ($"travelTimeFactors[{x.Id}].when", x.When, ConditionScope.Character)))
+			.Concat(UrgencyFactors.OfType<UrgencyFactor>().Select(x => ($"urgencyFactors[{x.Id}].when", x.When, ConditionScope.Character)))
+			.Concat(Needs.OfType<Need>().Where(x => x.Quota?.Time?.HeldBack is not null).Select(x => ($"needs[{x.Id}].quota.time.heldBack.when", x.Quota!.Time!.HeldBack!.When, ConditionScope.Character)))
+			.Concat(GetAllSteps().SelectMany(x => GetStepConditionsWithScopes(x.Path, x.Step)))
+			.Concat(Events.OfType<GameEvent>().SelectMany(x => x.GetConditions($"{GameEvent.SectionName}[{x.Id}]")));
 
 	/// <summary>
-	/// Gets the character conditions of a step (who it talks with, and its chance's factors), with where each one is.
+	/// Gets the conditions of a step (when it's carried out, when its options can be chosen, who it talks with, and its
+	/// chance's factors), with where each one is and what it can check.
 	/// </summary>
-	private static IEnumerable<(string Path, CharacterCondition Condition)> GetCharacterConditions(string stepPath, Step step)
+	private static IEnumerable<(string Path, Condition Condition, ConditionScope Scope)> GetStepConditionsWithScopes(string stepPath, Step step)
 	{
+		if (step.When is { } stepWhen)
+			yield return ($"{stepPath}.when", stepWhen, ConditionScope.Step);
+		var options = step.Options ?? [];
+		for (var optionIndex = 0; optionIndex < options.Count; optionIndex++)
+		{
+			if (options[optionIndex]?.When is { } optionWhen)
+				yield return ($"{stepPath}.options[{optionIndex}].when", optionWhen, ConditionScope.Step);
+		}
+
 		if (step.Who is { } who)
-			yield return ($"{stepPath}.who", who);
+			yield return ($"{stepPath}.who", who, ConditionScope.Who);
+		if (step.Until is { } until)
+			yield return ($"{stepPath}.until", until, ConditionScope.Step);
 		var factors = step.Chance?.Factors ?? [];
 		for (var factorIndex = 0; factorIndex < factors.Count; factorIndex++)
 		{
 			if (factors[factorIndex]?.When is { } when)
-				yield return ($"{stepPath}.chance.factors[{factorIndex}].when", when);
+				yield return ($"{stepPath}.chance.factors[{factorIndex}].when", when, ConditionScope.Self | ConditionScope.Other);
 		}
 	}
 
@@ -471,9 +621,9 @@ public sealed class ScheduleSettings
 	/// <summary>
 	/// Gets the conditions of a step and its options, with where each one is.
 	/// </summary>
-	private static IEnumerable<(string Path, StepCondition Condition)> GetStepConditions(string stepPath, Step step)
+	private static IEnumerable<(string Path, StepsCheck Condition)> GetStepConditions(string stepPath, Step step)
 	{
-		foreach (var condition in Need.GetConditionsWithin($"{stepPath}.when", step.When))
+		foreach (var condition in Need.GetConditionsWithin($"{stepPath}.when", step.When).Concat(Need.GetConditionsWithin($"{stepPath}.until", step.Until)))
 			yield return condition;
 		var options = step.Options ?? [];
 		for (var optionIndex = 0; optionIndex < options.Count; optionIndex++)
@@ -491,7 +641,7 @@ public sealed class ScheduleSettings
 	{
 		if (step.Place is { } place)
 			yield return ($"{stepPath}.place", place);
-		foreach (var (conditionPath, condition) in Need.GetConditionsWithin($"{stepPath}.when", step.When).Where(x => x.Condition.At is not null))
+		foreach (var (conditionPath, condition) in Need.GetConditionsWithin($"{stepPath}.when", step.When).Concat(Need.GetConditionsWithin($"{stepPath}.until", step.Until)).Where(x => x.Condition.At is not null))
 			yield return ($"{conditionPath}.at", condition.At!);
 		if (step.Appointment?.Place is { } appointmentPlace)
 			yield return ($"{stepPath}.appointment.place", appointmentPlace);
@@ -606,7 +756,7 @@ public sealed class FamilyDuration : FamilyAmount
 /// quota need, depending on which of <see cref="Level"/> and <see cref="Quota"/> it has. What people do to meet it is
 /// either a list of steps, or going to its place and spending time there.
 /// </summary>
-public sealed class Need : IIdentified
+public sealed class Need : StepSource, IIdentified
 {
 	/// <summary>
 	/// The highest a level need can be. Level needs run from 0 to this.
@@ -614,6 +764,10 @@ public sealed class Need : IIdentified
 	public const double MaximumLevel = 100;
 
 	public required string Id { get; init; }
+
+	public override Need AsNeed => this;
+
+	public override string Name => Title;
 
 	public required string Title { get; init; }
 
@@ -636,7 +790,7 @@ public sealed class Need : IIdentified
 	/// <summary>
 	/// Who has the need. Without it, everyone does.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// Where the need is met, for a need without steps: people go there and spend time there.
@@ -699,71 +853,6 @@ public sealed class Need : IIdentified
 	public NeedKind Kind => Level is null ? NeedKind.Quota : NeedKind.Level;
 
 	/// <summary>
-	/// The steps people take to meet the need, in the order they're carried out: its own, or for a need with a place, going
-	/// there and spending time there (which counts toward a quota measured in time). A "repeat" step comes after the steps
-	/// it repeats, where it decides whether to go back to the first of them.
-	/// </summary>
-	[JsonIgnore]
-	public IReadOnlyList<Step> Steps => Layout.Steps;
-
-	/// <summary>
-	/// Gets the index in <see cref="Steps"/> of the first step a "repeat" step repeats.
-	/// </summary>
-	public int GetLoopStart(int repeatStep) => Layout.LoopStarts[repeatStep];
-
-	/// <summary>
-	/// Gets the index in <see cref="Steps"/> of the step carried out after one: the next one, or after the last step of a
-	/// "choose" step's option (or the "choose" step, when it chooses none), the step after all its options.
-	/// </summary>
-	public int GetNextStep(int step) => Layout.Next.TryGetValue(step, out var next) ? next : step + 1;
-
-	/// <summary>
-	/// Gets the first of the steps of the appointment an "ask" step makes, the index of its "meet" step, and the index after
-	/// the last of them, or null if it doesn't make one.
-	/// </summary>
-	public (int Start, int Meet, int End)? GetAppointmentSteps(int askStep) => Layout.Appointments.TryGetValue(askStep, out var steps) ? steps : null;
-
-	/// <summary>
-	/// Gets a "choose" step's options, with the index in <see cref="Steps"/> of the first of their steps and the index
-	/// after the last of them.
-	/// </summary>
-	public IReadOnlyList<(StepOption Option, int Start, int End)> GetOptions(int chooseStep) => Layout.Options.GetValueOrDefault(chooseStep) ?? [];
-
-	/// <summary>
-	/// Whether a step is among some "finally" steps, which are carried out whenever the steps before them are left, and go
-	/// on to the next step whatever happens.
-	/// </summary>
-	public bool IsInFinally(int step) => Layout.IsInFinally(step);
-
-	/// <summary>
-	/// Gets the lists of steps with "finally" steps that going from one step to another leaves, innermost first (see
-	/// <see cref="StepLayout.GetBlocksLeft"/>).
-	/// </summary>
-	internal IReadOnlyList<FinallyBlock> GetBlocksLeft(int from, int to) => Layout.GetBlocksLeft(from, to);
-
-	/// <summary>
-	/// Gets the list of steps whose "finally" steps start at a step, or null if there's none.
-	/// </summary>
-	internal FinallyBlock? GetBlockFinallyAt(int finallyStart) => Layout.GetBlockFinallyAt(finallyStart);
-
-	/// <summary>
-	/// Whether a step is part of a "choose" step's option, so only some runs carry it out.
-	/// </summary>
-	public bool IsOptional(int step) => Layout.Optional.Contains(step);
-
-	/// <summary>
-	/// Gets what happens when a step fails for a cause, with the index of the step to carry on from for skipping to a step
-	/// (see <see cref="StepLayout.GetFailure"/>).
-	/// </summary>
-	public (StepFailureKind Kind, int? Target) GetFailure(int step, FailCause cause) => Layout.GetFailure(step, cause);
-
-	/// <summary>
-	/// Gets the "choose" step and the start of the option a step is in, the innermost if there are several, or null if it
-	/// isn't in one.
-	/// </summary>
-	public (int Choose, int Start)? GetOptionOf(int step) => Layout.GetOption(step);
-
-	/// <summary>
 	/// The step lists "call" steps can carry out, by id, set along with the needs.
 	/// </summary>
 	internal IReadOnlyDictionary<string, StepList>? StepLists
@@ -795,12 +884,12 @@ public sealed class Need : IIdentified
 	/// The need's steps laid out: for a need that's work, when professions have steps of their own, a "choose" step that
 	/// takes the steps of the person's business's profession, or failing that, the need's own steps.
 	/// </summary>
-	private StepLayout Layout => m_layout ??= StepLayout.Create(IsWork && m_professionSteps is { Count: > 0 } professionSteps
+	internal override StepLayout Layout => m_layout ??= StepLayout.Create(IsWork && m_professionSteps is { Count: > 0 } professionSteps
 		? [new Step
 		{
 			Kind = StepKind.Choose,
 			First = true,
-			Options = [.. professionSteps.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => new StepOption { When = new StepCondition { BusinessProfession = x.Key }, Steps = x.Value, HasOwnIds = true }),
+			Options = [.. professionSteps.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => new StepOption { When = new Condition { Steps = new StepsCheck { BusinessProfession = x.Key } }, Steps = x.Value, HasOwnIds = true }),
 				new StepOption { Steps = OwnSteps.OfType<Step>().ToList() }],
 		}]
 		: OwnSteps, m_stepLists, OnFail, Finally);
@@ -851,7 +940,7 @@ public sealed class Need : IIdentified
 	/// Whether the need has a "seek" step that looks for a friend, so only people with friends to look for choose it.
 	/// </summary>
 	[JsonIgnore]
-	public bool Seeks => Steps.Any(x => x is { Kind: StepKind.Seek, Who.Friends: true });
+	public bool Seeks => Steps.Any(x => x is { Kind: StepKind.Seek, Who.RequiresFriend: true });
 
 	/// <summary>
 	/// Whether the need is work: some of its own steps are at a workplace. Only people with a business have it.
@@ -882,6 +971,9 @@ public sealed class Need : IIdentified
 
 	[JsonIgnore]
 	public IntegerRange? StartLevel => Level?.StartLevel;
+
+	[JsonIgnore]
+	public IntegerRange? ArriveLevel => Level?.ArriveLevel;
 
 	[JsonIgnore]
 	public double? UrgentFrom => Level?.UrgentFrom;
@@ -917,15 +1009,10 @@ public sealed class Need : IIdentified
 	public bool IsRuns => Quota?.Runs is not null;
 
 	/// <summary>
-	/// Gets where a step is done: the place of the last "goTo" step before it, or null if there's none.
-	/// </summary>
-	public SchedulePlace? GetPlaceOf(int step) => Layout.GetPlaceOf(step);
-
-	/// <summary>
 	/// Gets what someone doing a step of the need is shown to be doing: the step's activity, or for a need that's work, the
 	/// activity of the profession of the business they're in, if it has one, or otherwise the need's.
 	/// </summary>
-	public string GetActivity(int? step, string? businessProfession = null) =>
+	public override string GetActivity(int? step, string? businessProfession = null) =>
 		(step is { } index && index >= 0 && index < Steps.Count ? Steps[index].Activity : null) ??
 		(IsWork && businessProfession is not null ? m_professionActivities?.GetValueOrDefault(businessProfession) : null) ??
 		Activity ?? Title;
@@ -959,7 +1046,7 @@ public sealed class Need : IIdentified
 	private (int Start, int End) GetProfessionRange(string? businessProfession)
 	{
 		var options = IsWork && m_professionSteps is { Count: > 0 } ? GetOptions(0) : [];
-		var option = options.Count == 0 ? default : options.FirstOrDefault(x => x.Option.When?.BusinessProfession == businessProfession, options[^1]);
+		var option = options.Count == 0 ? default : options.FirstOrDefault(x => x.Option.When?.Steps?.BusinessProfession == businessProfession, options[^1]);
 		return options.Count == 0 ? (0, Steps.Count) : (option.Start, option.End);
 	}
 
@@ -1127,13 +1214,122 @@ public sealed class Need : IIdentified
 			list.OnFail is null ? [] : [($"stepLists[{list.Id}].onFail", list.OnFail)], loops: null);
 
 	/// <summary>
+	/// Validates an event's steps, "finally" steps, and "onSkip" steps, with its "onFail", as the steps of a need would be,
+	/// along with what events' steps can have.
+	/// </summary>
+	internal static IEnumerable<string> ValidateEventSteps(GameEvent gameEvent, IReadOnlyDictionary<string, StepList> stepLists)
+	{
+		var path = $"{GameEvent.SectionName}[{gameEvent.Id}]";
+		var rules = gameEvent.StepRules;
+		var failures = gameEvent.OnFail is null ? Array.Empty<(string, StepFailure)>() : [($"{path}.onFail", gameEvent.OnFail)];
+		var errors = ValidateScope(null, stepLists, path, gameEvent.Steps ?? [], gameEvent.Finally, new StepNames(), [], failures, loops: [], eventRules: rules);
+
+		// What's carried out when the event is skipped only sets values and reveals the interface, all at once.
+		if (gameEvent.OnSkip is { } onSkip)
+			errors = errors.Concat(ValidateStepList(new StepListContext(null, stepLists, new StepNames(), [], new StepScope(), rules with { IsSkip = true }), path, "onSkip", onSkip, [], isFinally: true));
+		return errors;
+	}
+
+	/// <summary>
+	/// Validates what an event's step can have where it is: its kind, the settings that depend on a need, the subjects its
+	/// conditions check, and the roles it names.
+	/// </summary>
+	private static IEnumerable<string> ValidateEventStep(string path, Step step, EventStepRules rules)
+	{
+		var kind = JsonNamingPolicy.CamelCase.ConvertName(step.Kind.ToString());
+		if (rules.IsSkip && !GameEvent.SkipKinds.Contains(step.Kind))
+			yield return OurResources.StepKindNotInSkip.FormatCurrentCulture(path, kind);
+		else if (GameEvent.NeedOnlyKinds.Contains(step.Kind))
+			yield return OurResources.StepKindNotInEvents.FormatCurrentCulture(path, kind);
+		else if (!rules.HasPerson && GameEvent.PersonKinds.Contains(step.Kind))
+			yield return OurResources.StepKindNeedsPerson.FormatCurrentCulture(path, kind);
+		else if (!rules.IsPlayer && GameEvent.PlayerKinds.Contains(step.Kind))
+			yield return OurResources.StepKindNeedsPlayer.FormatCurrentCulture(path, kind);
+
+		// Events aren't for a need, so they have no quota, shift, or job, and spend set times.
+		if (step is { Kind: StepKind.Do, Minutes: null })
+			yield return OurResources.StepSettingMissing.FormatCurrentCulture($"{path}.minutes", kind);
+		if (step.MeetsQuota)
+			yield return OurResources.StepMeetsQuotaNotAllowed.FormatCurrentCulture($"{path}.meetsQuota");
+		if (step.Job is not null)
+			yield return OurResources.StepJobNotInEvents.FormatCurrentCulture($"{path}.job");
+
+		var conditions = new List<(string Path, Condition Condition)>();
+		if (step.When is { } when)
+			conditions.Add(($"{path}.when", when));
+		if (step.Until is { } until)
+			conditions.Add(($"{path}.until", until));
+		var options = step.Options ?? [];
+		for (var index = 0; index < options.Count; index++)
+		{
+			if (options[index]?.When is { } optionWhen)
+				conditions.Add(($"{path}.options[{index}].when", optionWhen));
+		}
+
+		var places = new List<(string Path, SchedulePlace? Place)> { ($"{path}.place", step.Place) };
+		foreach (var (conditionPath, condition) in conditions)
+		{
+			foreach (var (checkPath, check) in GetConditionsWithin(conditionPath, condition))
+			{
+				foreach (var name in check.GetNeedSettings())
+					yield return OurResources.EventStepsCheckInvalid.FormatCurrentCulture($"{checkPath}.{name}");
+				places.Add(($"{checkPath}.at", check.At));
+			}
+
+			// Without a person, conditions can only check the world.
+			if (!rules.HasPerson)
+			{
+				foreach (var error in condition.Validate(conditionPath, ConditionScope.World, null))
+					yield return error;
+			}
+		}
+
+		foreach (var (placePath, place) in places)
+		{
+			if (place?.Kind == NeedPlace.JobSite)
+				yield return OurResources.EventPlaceInvalid.FormatCurrentCulture(placePath);
+		}
+
+		if (step is { Kind: StepKind.Direct or StepKind.Hint, Role: { } role } && !string.IsNullOrWhiteSpace(role) && !rules.Roles.Contains(role))
+			yield return OurResources.EventRoleUnknown.FormatCurrentCulture($"{path}.role", role);
+		else if (step is { Kind: StepKind.Hint, Role: { } hintRole } && rules.Groups.Contains(hintRole))
+			yield return OurResources.EventHintRoleGroup.FormatCurrentCulture($"{path}.role", hintRole);
+		if (step.On?.Role is { } usedRole && !string.IsNullOrWhiteSpace(usedRole) && !rules.Roles.Contains(usedRole))
+			yield return OurResources.EventRoleUnknown.FormatCurrentCulture($"{path}.on.role", usedRole);
+		else if (step.On?.Role is { } usedGroup && rules.Groups.Contains(usedGroup))
+			yield return OurResources.EventHintRoleGroup.FormatCurrentCulture($"{path}.on.role", usedGroup);
+		if (step.Set is { } set)
+		{
+			foreach (var name in (set.People ?? new Dictionary<string, PropertyChanges?>()).Keys.Where(x => !string.IsNullOrWhiteSpace(x) && !rules.Roles.Contains(x)))
+				yield return OurResources.EventRoleUnknown.FormatCurrentCulture($"{path}.set.people", name);
+			if (!rules.HasPerson && set.Self is not null)
+				yield return OurResources.EventSetWithoutPerson.FormatCurrentCulture($"{path}.set.self");
+			if (!rules.HasPerson && set.Location is not null)
+				yield return OurResources.EventSetWithoutPerson.FormatCurrentCulture($"{path}.set.location");
+			if (!rules.HasPerson && set.Household is not null)
+				yield return OurResources.EventSetWithoutPerson.FormatCurrentCulture($"{path}.set.household");
+			foreach (var (id, name) in set.Cast ?? new Dictionary<string, string>())
+			{
+				if (!string.IsNullOrWhiteSpace(id) && !rules.CastIds.Contains(id))
+					yield return OurResources.DataIdUnknown.FormatCurrentCulture($"{path}.set.cast", id, CastPart.SectionName);
+				if (name == StepSet.SelfName && !rules.HasPerson)
+					yield return OurResources.EventSetWithoutPerson.FormatCurrentCulture($"{path}.set.cast.{id}");
+				else if (!string.IsNullOrWhiteSpace(name) && name != StepSet.SelfName && !rules.Roles.Contains(name))
+					yield return OurResources.EventRoleUnknown.FormatCurrentCulture($"{path}.set.cast.{id}", name);
+				else if (rules.Groups.Contains(name))
+					yield return OurResources.EventGroupRoleCast.FormatCurrentCulture($"{path}.set.cast.{id}", name);
+			}
+		}
+	}
+
+	/// <summary>
 	/// Validates the steps of a need, step list, or appointment, and its "finally" steps, as <see cref="ValidateStepList"/>
 	/// does, along with the "onFail" settings of the need or step list, and checks that every step they skip to has a
 	/// unique id among them. The loops are the ids of the "repeat" steps it's in, innermost first, or null if they aren't
 	/// known, as for a step list no need calls.
 	/// </summary>
 	private static IEnumerable<string> ValidateScope(Need? need, IReadOnlyDictionary<string, StepList>? stepLists, string path, IReadOnlyList<Step?> steps, IReadOnlyList<Step?>? finallySteps, StepNames names,
-		IReadOnlyList<string> calling, IReadOnlyList<(string Path, StepFailure Failure)> failures, IReadOnlyList<string?>? loops, bool isAppointment = false, bool isFinally = false)
+		IReadOnlyList<string> calling, IReadOnlyList<(string Path, StepFailure Failure)> failures, IReadOnlyList<string?>? loops, bool isAppointment = false, bool isFinally = false, EventStepRules? eventRules = null)
 	{
 		var scope = new StepScope();
 		foreach (var (failurePath, failure) in failures)
@@ -1142,7 +1338,7 @@ public sealed class Need : IIdentified
 				yield return error;
 		}
 
-		var context = new StepListContext(need, stepLists, names, calling, scope);
+		var context = new StepListContext(need, stepLists, names, calling, scope, eventRules);
 		foreach (var error in ValidateStepList(context, path, "steps", steps, loops, isFinally, isAppointment))
 			yield return error;
 		foreach (var error in ValidateStepList(context, path, "finally", finallySteps ?? [], loops, isFinally: true))
@@ -1186,7 +1382,7 @@ public sealed class Need : IIdentified
 	/// </summary>
 	private static IEnumerable<string> ValidateStepList(StepListContext context, string path, string list, IReadOnlyList<Step?> steps, IReadOnlyList<string?>? loops, bool isFinally, bool isAppointment = false)
 	{
-		var (need, stepLists, names, calling, scope) = context;
+		var (need, stepLists, names, calling, scope, eventRules) = context;
 		for (var index = 0; index < steps.Count; index++)
 		{
 			var stepPath = $"{path}.{list}[{index}]";
@@ -1198,6 +1394,30 @@ public sealed class Need : IIdentified
 
 			foreach (var error in step.Validate(stepPath, need))
 				yield return error;
+
+			// Only events have some kinds of step, and events can't have others.
+			if (eventRules is not null)
+			{
+				foreach (var error in ValidateEventStep(stepPath, step, eventRules))
+					yield return error;
+			}
+			else if (GameEvent.EventOnlyKinds.Contains(step.Kind))
+			{
+				yield return OurResources.StepKindEventOnly.FormatCurrentCulture(stepPath, JsonNamingPolicy.CamelCase.ConvertName(step.Kind.ToString()));
+			}
+			else if (step.Forced)
+			{
+				yield return OurResources.StepSettingEventOnly.FormatCurrentCulture($"{stepPath}.forced");
+			}
+
+			// A "direct" step's steps are the role's own, carried out by them with nothing taken, remembered, or asked.
+			if (step is { Kind: StepKind.Direct, Steps: { } directed } && eventRules is not null)
+			{
+				if (directed.Count == 0)
+					yield return OurResources.DataListEmpty.FormatCurrentCulture($"{stepPath}.steps");
+				foreach (var error in ValidateScope(null, stepLists, stepPath, directed, step.Finally, new StepNames(), calling, [], loops: [], eventRules: eventRules with { IsPlayer = false, HasPerson = true }))
+					yield return error;
+			}
 			if (step.Kind == StepKind.Meet && !isAppointment)
 				yield return OurResources.StepMeetNotAllowed.FormatCurrentCulture(stepPath);
 			if (step.Id is { } stepId && !string.IsNullOrWhiteSpace(stepId) && !scope.Ids.Add(stepId))
@@ -1267,8 +1487,12 @@ public sealed class Need : IIdentified
 					yield return error;
 			}
 
-			foreach (var error in ValidateStepList(context, stepPath, "finally", step.Finally ?? [], loops, isFinally: true))
-				yield return error;
+			if (step.Kind != StepKind.Direct)
+			{
+				foreach (var error in ValidateStepList(context, stepPath, "finally", step.Finally ?? [], loops, isFinally: true))
+					yield return error;
+			}
+
 			if (step is { Kind: StepKind.Choose, Options: { } options })
 			{
 				if (options.Count == 0)
@@ -1294,8 +1518,13 @@ public sealed class Need : IIdentified
 					}
 					if (option.When is { } when)
 					{
-						foreach (var error in when.Validate($"{optionPath}.when", need))
+						foreach (var error in when.Validate($"{optionPath}.when", ConditionScope.Step, null))
 							yield return error;
+						foreach (var (checkPath, check) in GetConditionsWithin($"{optionPath}.when", when))
+						{
+							foreach (var error in check.Validate(checkPath, need))
+								yield return error;
+						}
 						foreach (var error in ValidateNames($"{optionPath}.when", when, names, isFinally))
 							yield return error;
 					}
@@ -1335,8 +1564,11 @@ public sealed class Need : IIdentified
 					yield return OurResources.StepAppointmentBeforeMeet.FormatCurrentCulture(appointmentPath);
 				}
 
-				foreach (var error in ValidateScope(need, stepLists, appointmentPath, appointmentSteps, step.Appointment.Finally, new StepNames(), calling, [], loops: loops is null ? null : [], isAppointment: true))
+				foreach (var error in ValidateScope(need, stepLists, appointmentPath, appointmentSteps, step.Appointment.Finally, new StepNames(), calling, [], loops: loops is null ? null : [], isAppointment: true,
+					eventRules: eventRules is null ? null : eventRules with { HasPerson = true }))
+				{
 					yield return error;
+				}
 			}
 
 			if (step is { Kind: StepKind.Call, List: { } id } && !string.IsNullOrWhiteSpace(id))
@@ -1352,7 +1584,7 @@ public sealed class Need : IIdentified
 				else
 				{
 					foreach (var error in ValidateScope(need, stepLists, $"stepLists[{id}]", calledList.Steps ?? [], calledList.Finally, names, [.. calling, id],
-						calledList.OnFail is null ? [] : [($"stepLists[{id}].onFail", calledList.OnFail)], loops, isFinally: isFinally))
+						calledList.OnFail is null ? [] : [($"stepLists[{id}].onFail", calledList.OnFail)], loops, isFinally: isFinally, eventRules: eventRules))
 						yield return error;
 				}
 			}
@@ -1363,7 +1595,7 @@ public sealed class Need : IIdentified
 	/// Checks that the answers a condition names were asked for by steps before it, and the bundles it names were taken or
 	/// made by them.
 	/// </summary>
-	private static IEnumerable<string> ValidateNames(string path, StepCondition? when, StepNames names, bool isFinally)
+	private static IEnumerable<string> ValidateNames(string path, Condition? when, StepNames names, bool isFinally)
 	{
 		foreach (var (conditionPath, condition) in GetConditionsWithin(path, when))
 		{
@@ -1380,8 +1612,8 @@ public sealed class Need : IIdentified
 	/// <summary>
 	/// Gets a condition and the conditions it's made of, each with its path, or nothing if there's no condition.
 	/// </summary>
-	internal static IEnumerable<(string Path, StepCondition Condition)> GetConditionsWithin(string path, StepCondition? when) =>
-		when is null ? [] : when.GetNested(path).Prepend((path, when));
+	internal static IEnumerable<(string Path, StepsCheck Condition)> GetConditionsWithin(string path, Condition? when) =>
+		when is null ? [] : when.GetAllWithPaths(path).Where(x => x.Condition.Steps is not null).Select(x => ($"{x.Path}.steps", x.Condition.Steps!));
 
 	/// <summary>
 	/// The names of the bundles, places, and answers taken into, remembered, and asked for by the steps validated so far.
@@ -1420,7 +1652,7 @@ public sealed class Need : IIdentified
 	/// What validating a list of steps keeps track of: the need they're for, if known, the step lists, the names taken so
 	/// far, the step lists being called, and the ids of the steps of the need, step list, or appointment they're in.
 	/// </summary>
-	private sealed record StepListContext(Need? Need, IReadOnlyDictionary<string, StepList>? StepLists, StepNames Names, IReadOnlyList<string> Calling, StepScope Scope);
+	private sealed record StepListContext(Need? Need, IReadOnlyDictionary<string, StepList>? StepLists, StepNames Names, IReadOnlyList<string> Calling, StepScope Scope, EventStepRules? Event = null);
 
 	/// <summary>
 	/// The ids of the steps of a need, step list, or appointment, and the steps "onFail" settings among them skip to.
@@ -1463,11 +1695,20 @@ public sealed class Need : IIdentified
 				yield return OurResources.NeedLevelOutOfRange.FormatCurrentCulture($"{path}.level.startLevel", MaximumLevel);
 		}
 
+		if (level.ArriveLevel is { } arriveLevel)
+		{
+			foreach (var error in CharacterData.ValidateRange($"{path}.level.arriveLevel", arriveLevel))
+				yield return error;
+			if (arriveLevel.Minimum < 0 || arriveLevel.Maximum > MaximumLevel)
+				yield return OurResources.NeedLevelOutOfRange.FormatCurrentCulture($"{path}.level.arriveLevel", MaximumLevel);
+		}
+
 		if (level.Levels is { } levels)
 		{
 			if (levels.Count == 0)
 				yield return OurResources.DataListEmpty.FormatCurrentCulture($"{path}.level.levels");
 			var previous = double.NegativeInfinity;
+			var ids = new HashSet<string>(StringComparer.Ordinal);
 			foreach (var item in levels)
 			{
 				if (item is null || string.IsNullOrWhiteSpace(item.Title))
@@ -1476,6 +1717,10 @@ public sealed class Need : IIdentified
 				}
 				else
 				{
+					if (string.IsNullOrWhiteSpace(item.Id))
+						yield return OurResources.DataListItemIdMissing.FormatCurrentCulture($"{path}.level.levels");
+					else if (!ids.Add(item.Id))
+						yield return OurResources.DataListItemIdDuplicate.FormatCurrentCulture(item.Id, $"{path}.level.levels");
 					if (item.Minimum <= previous || item.Minimum < 0 || item.Minimum > MaximumLevel)
 						yield return OurResources.NeedLevelsOutOfOrder.FormatCurrentCulture($"{path}.level.levels", MaximumLevel);
 					previous = item.Minimum;
@@ -1497,6 +1742,13 @@ public sealed class Need : IIdentified
 			amounts.Add(($"{path}.quota.time.minutes", time.Minutes, true));
 			if (time.Shift < 1)
 				yield return OurResources.DataNumberNotPositive.FormatCurrentCulture($"{path}.quota.time.shift", time.Shift);
+			if (time.HeldBack is { } heldBack)
+			{
+				if (quota.Period != NeedPeriod.Day)
+					yield return OurResources.QuotaHeldBackNotDaily.FormatCurrentCulture($"{path}.quota.time.heldBack");
+				if (heldBack.Minutes.Minutes < 1)
+					yield return OurResources.DataNumberNotPositive.FormatCurrentCulture($"{path}.quota.time.heldBack.minutes", heldBack.Minutes.Minutes);
+			}
 		}
 
 		if (quota.Runs is { } runs)
@@ -1611,6 +1863,11 @@ public sealed class LevelNeedSettings
 	public IntegerRange? StartLevel { get; init; }
 
 	/// <summary>
+	/// Its level when someone comes into the village from beyond it, or null to use <see cref="StartLevel"/>.
+	/// </summary>
+	public IntegerRange? ArriveLevel { get; init; }
+
+	/// <summary>
 	/// The words for how high it is, shown to the player. Without them, the need isn't shown.
 	/// </summary>
 	public IReadOnlyList<NeedLevel>? Levels { get; init; }
@@ -1675,6 +1932,28 @@ public sealed class QuotaTime
 	/// The most minutes spent on it at once, before deciding again what to do.
 	/// </summary>
 	public required int Shift { get; init; }
+
+	/// <summary>
+	/// Part of each day's quota that people meeting a condition leave for others, such as cooking left for the player.
+	/// </summary>
+	public QuotaHeldBack? HeldBack { get; init; }
+}
+
+/// <summary>
+/// Part of a quota by the day that people meeting a condition leave for others: for them, the quota counts as met once
+/// all but these minutes are done.
+/// </summary>
+public sealed class QuotaHeldBack
+{
+	/// <summary>
+	/// How many minutes they leave for others.
+	/// </summary>
+	public required Duration Minutes { get; init; }
+
+	/// <summary>
+	/// Who leaves them.
+	/// </summary>
+	public required Condition When { get; init; }
 }
 
 
@@ -1782,6 +2061,11 @@ public sealed class QuarterChoice : IHasFrequency
 /// </summary>
 public sealed class NeedLevel
 {
+	/// <summary>
+	/// The level's id, unique among the need's levels, for conditions and steps to name it by.
+	/// </summary>
+	public required string Id { get; init; }
+
 	public required double Minimum { get; init; }
 
 	public required string Title { get; init; }
@@ -2076,7 +2360,7 @@ public sealed class UrgencyFactor : IIdentified
 {
 	public required string Id { get; init; }
 
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	/// <summary>
 	/// The ids of the needs it applies to.
@@ -2093,7 +2377,7 @@ public sealed class TravelTimeFactor : IIdentified
 {
 	public required string Id { get; init; }
 
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	public required double Factor { get; init; }
 }

@@ -1,6 +1,7 @@
 ﻿<ResourceDictionary
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:controls="clr-namespace:OperaEtDies.Controls"
 	xmlns:local="clr-namespace:OperaEtDies.Controls.Conversation"
 	xmlns:log="clr-namespace:OperaEtDies.Controls.Log"
 	xmlns:operaEtDies="clr-namespace:OperaEtDies"
@@ -47,6 +48,7 @@
 						Height="32"
 						Margin="0,0,8,4"
 						Padding="12,0"
+						controls:UiPart.Id="askDoing"
 						operaEtDies:Hotkeys.Badge="1"
 						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=AskWhatDoing}"
 						Content="{Binding AskWhatDoingText}" />
@@ -55,6 +57,7 @@
 						Height="32"
 						Margin="0,0,8,4"
 						Padding="12,0"
+						controls:UiPart.Id="chat"
 						operaEtDies:Hotkeys.Badge="2"
 						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Socialize}"
 						Content="{Binding SocializeText}" />
@@ -90,28 +93,32 @@
 						Visibility="{Binding AskToStartText, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}" />
 				</WrapPanel>
 				<WrapPanel Margin="0,4,0,0">
-					<TextBlock VerticalAlignment="Center" Text="{x:Static operaEtDies:OurResources.ConversationAskAboutLabel}" />
-					<ComboBox
-						Width="220"
-						Margin="8,0,0,0"
-						VerticalAlignment="Center"
-						DisplayMemberPath="FullName"
-						ItemsSource="{Binding Subjects}"
-						SelectedItem="{Binding SelectedSubject}" />
-					<Button
-						MinWidth="100"
-						Height="32"
-						Margin="8,0,0,0"
-						Padding="12,0"
-						operaEtDies:Hotkeys.Badge="6"
-						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=AskAbout}"
-						Content="{Binding AskAboutText}" />
+					<!--  Asking whether they've seen someone: the person to ask about and the button, together as one part.  -->
+					<StackPanel controls:UiPart.Id="askAbout" Orientation="Horizontal">
+						<TextBlock VerticalAlignment="Center" Text="{x:Static operaEtDies:OurResources.ConversationAskAboutLabel}" />
+						<ComboBox
+							Width="220"
+							Margin="8,0,0,0"
+							VerticalAlignment="Center"
+							DisplayMemberPath="FullName"
+							ItemsSource="{Binding Subjects}"
+							SelectedItem="{Binding SelectedSubject}" />
+						<Button
+							MinWidth="100"
+							Height="32"
+							Margin="8,0,0,0"
+							Padding="12,0"
+							operaEtDies:Hotkeys.Badge="6"
+							Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=AskAbout}"
+							Content="{Binding AskAboutText}" />
+					</StackPanel>
 					<!--  Ending the conversation is always there, so it's last, where it never moves.  -->
 					<Button
 						MinWidth="120"
 						Height="32"
 						Margin="8,0,0,0"
 						Padding="12,0"
+						controls:UiPart.Id="endConversation"
 						operaEtDies:Hotkeys.Badge="7"
 						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Close}"
 						Content="{x:Static operaEtDies:OurResources.ConversationEnd}" />

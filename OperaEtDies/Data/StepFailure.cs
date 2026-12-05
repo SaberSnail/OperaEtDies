@@ -123,6 +123,10 @@ public enum FailCause
 	/// them, or for an "ask" step that makes an appointment, either of them.
 	/// </summary>
 	Shy,
+	/// <summary>
+	/// A "gate" step's timeout passed before what it waits for.
+	/// </summary>
+	Timeout,
 }
 
 /// <summary>

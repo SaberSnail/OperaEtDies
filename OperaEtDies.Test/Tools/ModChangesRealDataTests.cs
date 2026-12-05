@@ -14,6 +14,6 @@ public sealed class ModChangesRealDataTests
 
 		var changes = ModChanges.Compute(gameData, [("Ops.json", """[ { "op": "set", "path": "families.head.femaleChance", "value": 35 } ]""")]);
 
-		Assert.That(changes.GetChanges("families", "head").Select(x => $"{x.Kind} {x.Path} {x.Before} {x.After}"), Is.EqualTo(new[] { "Changed families.head.femaleChance 8 35" }));
+		Assert.That(changes.GetChanges("families", "head").Select(x => $"{x.Kind} {x.Path} {x.Before} {x.After}"), Is.EqualTo(new[] { "Changed families.head.femaleChance 15 35" }));
 	}
 }

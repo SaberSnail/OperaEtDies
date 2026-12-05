@@ -21,7 +21,9 @@ internal sealed class TownLayout
 		var layout = new TownLayout(gameData, random, features);
 		layout.AddRequiredQuarters();
 		foreach (var wealth in WealthLevelUtility.HouseholdLevels)
-			layout.PlaceHouses(households.Where(x => x.WealthLevel == wealth).ToList(), wealth);
+			layout.PlaceHouses(households.Where(x => x.Template is null && x.WealthLevel == wealth).ToList(), wealth);
+		foreach (var household in households.Where(x => x.Template is not null))
+			layout.PlaceDataHousehold(household);
 		foreach (var business in businesses.Where(x => !x.Profession.WorksFromHome))
 			layout.PlaceBusiness(business);
 		layout.AddOptionalQuarters();
@@ -39,6 +41,7 @@ internal sealed class TownLayout
 		m_quarters = [];
 		m_locations = [];
 		m_templateUses = new Dictionary<string, int>(StringComparer.Ordinal);
+		m_householdHomes = gameData.Households.Select(x => x.Home).ToHashSet(StringComparer.Ordinal);
 	}
 
 	/// <summary>
@@ -88,29 +91,38 @@ internal sealed class TownLayout
 		m_gameData.QuarterKinds.Get(template.Kind) is var kind && !IsOptional(kind) && (kind.MaxCount is not { } max || CountQuarters(kind) < max);
 
 	/// <summary>
-	/// Gives each household a house, in quarters of the same wealth. Quarters are added, each planning a number of houses
-	/// from its range (leaning toward fewer), until they can hold every household. Each quarter then gets at least one
-	/// house, then its fewest, and the rest are spread among the quarters below their planned number.
+	/// Gives each household a house, in quarters of the same wealth. The quarters the village already has, such as those
+	/// of the kinds it must have, plan a number of houses from their range first. Then quarters are added, each planning
+	/// a number of houses from its range (leaning toward fewer, and at least one), until they can hold every household.
+	/// Each added quarter then gets at least one house, then each quarter its fewest, and the rest are spread among the
+	/// quarters below their planned number. Hidden houses and the homes of households from the data aren't used.
 	/// </summary>
 	private void PlaceHouses(IReadOnlyList<Household> households, WealthLevel wealth)
 	{
-		var templates = m_gameData.QuarterTemplates.Where(x => x.Wealth == wealth && x.MaxHouses > 0 && IsAvailable(x)).ToList();
+		int Plan(MapQuarter quarter, int fewest) => quarter.Template.Houses?.Shape is { } shape
+			? m_random.NextShaped(shape, fewest, quarter.Template.MaxHouses, _ => true) ?? fewest
+			: Math.Min(m_random.Next(fewest, quarter.Template.MaxHouses + 1), m_random.Next(fewest, quarter.Template.MaxHouses + 1));
+
 		var planned = new Dictionary<MapQuarter, int>();
-		while (planned.Values.Sum() < households.Count)
+		foreach (var quarter in m_quarters.Where(x => x.Template.Wealth == wealth && x.Template.MaxHouses > x.HouseCount).ToList())
+			planned[quarter] = Math.Max(Plan(quarter, quarter.Template.MinHouses), quarter.HouseCount);
+		var existing = planned.Keys.ToList();
+		var room = planned.Sum(x => x.Value - x.Key.HouseCount);
+
+		var templates = m_gameData.QuarterTemplates.Where(x => x.Wealth == wealth && x.MaxHouses > 0 && IsAvailable(x)).ToList();
+		while (room < households.Count)
 		{
 			var quarter = AddQuarter(ChooseTemplate(templates.Where(CanAddQuarter).ToList(), $"{wealth.GetDataName()} wealth quarters"));
-			var fewest = Math.Max(quarter.Template.MinHouses, 1);
-			planned[quarter] = quarter.Template.Houses?.Shape is { } shape
-				? m_random.NextShaped(shape, fewest, quarter.Template.MaxHouses, _ => true) ?? fewest
-				: Math.Min(m_random.Next(fewest, quarter.Template.MaxHouses + 1), m_random.Next(fewest, quarter.Template.MaxHouses + 1));
+			planned[quarter] = Plan(quarter, Math.Max(quarter.Template.MinHouses, 1));
+			room += planned[quarter];
 		}
 
-		var houses = m_gameData.HouseTemplates.Where(x => x.Wealth == wealth).ToList();
+		var houses = m_gameData.HouseTemplates.Where(x => x.Wealth == wealth && !x.Hidden && !m_householdHomes.Contains(x.Id)).ToList();
 		var remaining = households.ToList();
 		m_random.Shuffle(remaining);
 
 		var quarters = planned.Keys.ToList();
-		foreach (var minimum in new Func<MapQuarter, int>[] { _ => 1, x => x.Template.MinHouses })
+		foreach (var minimum in new Func<MapQuarter, int>[] { x => existing.Contains(x) ? 0 : 1, x => x.Template.MinHouses })
 		{
 			foreach (var quarter in quarters)
 			{
@@ -121,6 +133,24 @@ internal sealed class TownLayout
 
 		while (remaining.Count != 0)
 			AddHouse(m_random.NextItem(quarters.Where(x => x.HouseCount < planned[x]).ToList()), remaining, houses);
+	}
+
+	/// <summary>
+	/// Gives a household from the data its home, in a quarter of its kind, adding one if the village has none. Its home
+	/// doesn't take up any of the quarter's houses.
+	/// </summary>
+	private void PlaceDataHousehold(Household household)
+	{
+		var template = household.Template!;
+		var quarter = m_quarters.FirstOrDefault(x => x.Template.Kind == template.QuarterKind);
+		if (quarter is null)
+		{
+			var kinds = m_gameData.QuarterTemplates.Where(x => x.Kind == template.QuarterKind).ToList();
+			var available = kinds.Where(IsAvailable).ToList();
+			quarter = AddQuarter(ChooseTemplate(available.Count != 0 ? available : kinds, $"the {template.QuarterKind} kind"));
+		}
+
+		household.House = AddLocation(m_gameData.HouseTemplates.Get(template.Home), quarter);
 	}
 
 	private void AddHouse(MapQuarter quarter, IList<Household> remaining, IReadOnlyList<HouseTemplate> houses)
@@ -178,12 +208,12 @@ internal sealed class TownLayout
 	private void AddLandmarks()
 	{
 		var count = m_random.NextInRange(m_gameData.LandmarkCount);
-		var templates = m_gameData.QuarterTemplates.Where(x => x.IsLandmark && IsAvailable(x)).ToList();
+		var templates = m_gameData.QuarterTemplates.Where(x => x.IsLandmark && IsAvailable(x) && m_gameData.QuarterKinds.Get(x.Kind).Area != MapArea.Beyond).ToList();
 		var byArea = templates.Where(CanAddQuarter).GroupBy(x => m_gameData.QuarterKinds.Get(x.Kind).Area).ToDictionary(x => x.Key, x => x.ToList());
 		var areas = byArea.Keys.OrderBy(x => x).ToList();
 		var turn = areas.Count == 0 ? 0 : m_random.Next(areas.Count);
 
-		while (areas.Count != 0 && m_quarters.Count(x => x.Template.IsLandmark) < count)
+		while (areas.Count != 0 && m_quarters.Count(x => x.Template.IsLandmark && x.Kind.Area != MapArea.Beyond) < count)
 		{
 			var area = areas[turn++ % areas.Count];
 			var choices = byArea[area].Where(CanAddQuarter).ToList();
@@ -204,8 +234,10 @@ internal sealed class TownLayout
 		var center = m_quarters.First(x => x.Template.Kind == layout.Center);
 		var map = new TownMap(m_random);
 		var river = m_features.FirstOrDefault(x => x.Type == MapFeatureType.River);
-		TownShape.Create(layout.Shape, map, m_random).Build(center, m_quarters.Where(x => x != center).ToList(), river?.Id);
+		TownShape.Create(layout.Shape, map, m_random).Build(center, m_quarters.Where(x => x != center && x.Kind.Area != MapArea.Beyond).ToList(), river?.Id);
 		map.Finish(GetPath);
+		foreach (var quarter in m_quarters.Where(x => x.Kind.Area == MapArea.Beyond))
+			ConnectBeyond(map, quarter);
 
 		var features = new List<TownFeature>();
 		if (river is not null && map.River is { } mapRiver)
@@ -216,12 +248,35 @@ internal sealed class TownLayout
 				features.Add(new TownFeature(area, bounds));
 		}
 
-		foreach (var quarter in m_quarters)
+		foreach (var quarter in m_quarters.Where(x => x.Kind.Area != MapArea.Beyond))
 			quarter.Location.Surroundings = GetSurroundings(map, quarter, features);
 		foreach (var quarter in m_quarters.Where(x => x.Borders.Any(id => !x.Location.Surroundings.Any(surrounding => surrounding.Feature.Id == id))))
 			Log.Warn($"The quarter {quarter.Location.Id} should border {string.Join(", ", quarter.Borders)}, but there wasn't room for it to.");
 
 		return (layout.Shape, features);
+	}
+
+	/// <summary>
+	/// Joins a quarter beyond the village, which isn't on the map, to the edge of the map: to the outskirts quarter
+	/// farthest from the center that has a way out facing away from the center (or to either side of it) that no other
+	/// path takes, or failing that, to any quarter that does.
+	/// </summary>
+	private void ConnectBeyond(TownMap map, MapQuarter beyond)
+	{
+		var candidates = map.Quarters.OrderBy(x => x.Kind.Area == MapArea.Outskirts ? 0 : 1).ThenByDescending(x => map.GetDistanceFromCenter(x.Rect) + m_random.NextDouble()).ToList();
+		foreach (var quarter in candidates)
+		{
+			var used = quarter.Location.Exits.Select(x => x.Direction).OfType<CompassDirection>().ToHashSet();
+			var outward = map.GetOutwardSides(quarter)[0];
+			var free = new[] { outward, outward.Turn(1), outward.Turn(-1) }.Where(x => !used.Contains(x)).ToList();
+			if (free.Count != 0)
+			{
+				quarter.Location.Connect(beyond.Location, free[0], beyond.Kind.Path);
+				return;
+			}
+		}
+
+		Log.Warn($"There was no way out of the village for {beyond.Location.Id}.");
 	}
 
 	/// <summary>
@@ -355,4 +410,5 @@ internal sealed class TownLayout
 	private readonly Collection<MapQuarter> m_quarters;
 	private readonly Collection<TownLocation> m_locations;
 	private readonly Dictionary<string, int> m_templateUses;
+	private readonly HashSet<string> m_householdHomes;
 }

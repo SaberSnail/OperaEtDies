@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
@@ -59,6 +59,12 @@ public sealed class VillageReport : ILogDestination
 	/// </summary>
 	public const string ThroughSaveArgument = "--through-save";
 
+	/// <summary>
+	/// The optional command line argument to play the tutorial with a stand-in player who follows every hint at once,
+	/// instead of skipping it.
+	/// </summary>
+	public const string PlayTutorialArgument = "--play-tutorial";
+
 	public static bool IsRequested(IReadOnlyList<string> args) => args.Contains(Argument, StringComparer.OrdinalIgnoreCase);
 
 	/// <summary>
@@ -70,9 +76,16 @@ public sealed class VillageReport : ILogDestination
 	public static int Run(IReadOnlyList<string> args, bool areModsEnabled, IReadOnlyList<string>? modDirectories, TextWriter output, TextWriter error)
 	{
 		int exitCode;
-		if (TryParseArguments(args, out var count, out var firstSeed, out var portraitFolder, out var portraitSky, out var simulateDays, out var argumentError))
+		var startOptions = GameStartOptions.Parse(args, out var startOptionsError);
+		if (startOptions is null)
 		{
-			var report = new VillageReport(output, portraitFolder, args.Contains(PortraitsAtWorkArgument, StringComparer.OrdinalIgnoreCase), portraitSky, args.Contains(ThroughSaveArgument, StringComparer.OrdinalIgnoreCase), simulateDays);
+			error.WriteLine(startOptionsError);
+			exitCode = 2;
+		}
+		else if (TryParseArguments(args, out var count, out var firstSeed, out var portraitFolder, out var portraitSky, out var simulateDays, out var argumentError))
+		{
+			var report = new VillageReport(output, portraitFolder, args.Contains(PortraitsAtWorkArgument, StringComparer.OrdinalIgnoreCase), portraitSky, args.Contains(ThroughSaveArgument, StringComparer.OrdinalIgnoreCase), simulateDays,
+				startOptions, args.Contains(PlayTutorialArgument, StringComparer.OrdinalIgnoreCase));
 			LogManager.Initialize(report);
 			exitCode = report.Generate(count, firstSeed, areModsEnabled, modDirectories, error);
 		}
@@ -93,8 +106,10 @@ public sealed class VillageReport : ILogDestination
 			WriteRecord("log", m_village, severity, source, message);
 	}
 
-	private VillageReport(TextWriter output, string? portraitFolder, bool arePortraitsAtWork, string? portraitSky, bool isThroughSave, int simulateDays)
+	private VillageReport(TextWriter output, string? portraitFolder, bool arePortraitsAtWork, string? portraitSky, bool isThroughSave, int simulateDays, GameStartOptions startOptions, bool isTutorialPlayed)
 	{
+		m_startOptions = startOptions;
+		m_isTutorialPlayed = isTutorialPlayed;
 		m_portraitSky = portraitSky;
 		m_simulateDays = simulateDays;
 		m_isThroughSave = isThroughSave;
@@ -183,8 +198,8 @@ public sealed class VillageReport : ILogDestination
 	/// <summary>
 	/// Generates villages with the game data and writes them to the output, without capturing logging, for tests.
 	/// </summary>
-	internal static void Write(GameData gameData, int count, int firstSeed, bool isThroughSave, TextWriter output, int simulateDays = 0) =>
-		new VillageReport(output, portraitFolder: null, arePortraitsAtWork: false, portraitSky: null, isThroughSave, simulateDays).WriteVillages(gameData, count, firstSeed);
+	internal static void Write(GameData gameData, int count, int firstSeed, bool isThroughSave, TextWriter output, int simulateDays = 0, GameStartOptions? startOptions = null, bool isTutorialPlayed = false) =>
+		new VillageReport(output, portraitFolder: null, arePortraitsAtWork: false, portraitSky: null, isThroughSave, simulateDays, startOptions ?? new GameStartOptions(), isTutorialPlayed).WriteVillages(gameData, count, firstSeed);
 
 	private void WriteVillages(GameData gameData, int count, int firstSeed)
 	{
@@ -198,9 +213,16 @@ public sealed class VillageReport : ILogDestination
 			var random = new Random(seed);
 			var player = CharacterRandomizer.CreateRandomPlayer(gameData, random);
 			var town = TownGenerator.Generate(gameData, player, random);
-			// No one plays, so the player lives their life like everyone else.
-			var world = GameWorld.CreateFromTown(gameData, town, random);
+			// No one plays, so the player lives their life like everyone else, without the tutorial (its events wait for
+			// the player to use the interface), unless a stand-in player plays it, following every hint at once. The start
+			// options are applied as for a new game.
+			var world = GameWorld.CreateFromTown(gameData, town, random, isTutorialSkipped: !m_isTutorialPlayed, eventStepped: (sender, e) => WriteEventStep(village, (GameWorld) sender!, e));
 			world.IsHeadless = true;
+			world.AnswersHints = m_isTutorialPlayed;
+			if (m_isTutorialPlayed)
+				world.AnswerHints();
+			foreach (var startError in m_startOptions.Apply(world))
+				WriteRecord("log", village, LogSeverity.Error, nameof(GameStartOptions), startError);
 			if (m_simulateDays > 0)
 				Simulate(village, world);
 
@@ -236,7 +258,7 @@ public sealed class VillageReport : ILogDestination
 		void OnStepFailed(object? sender, StepFailedEventArgs e)
 		{
 			var (person, household, member) = members[e.Person];
-			WriteRecord("failure", village, calendar.FormatTime(e.Time, TimeFormat.Long), household, member, e.Sequence.Need.Id, e.Step, JsonNamingPolicy.CamelCase.ConvertName(e.Sequence.Need.Steps[e.Step].Kind.ToString()),
+			WriteRecord("failure", village, calendar.FormatTime(e.Time, TimeFormat.Long), household, member, e.Sequence.SourceId, e.Step, JsonNamingPolicy.CamelCase.ConvertName(e.Sequence.Source.Steps[e.Step].Kind.ToString()),
 				JsonNamingPolicy.CamelCase.ConvertName(e.Cause.ToString()), names[person.Location]);
 		}
 
@@ -245,6 +267,16 @@ public sealed class VillageReport : ILogDestination
 		world.AdvanceTime(calendar.CreateTimeOffset(m_simulateDays, 0, 0));
 		world.TaskStarted -= OnTaskStarted;
 		world.StepFailed -= OnStepFailed;
+	}
+
+	/// <summary>
+	/// Writes an event step record each time an event fires, reaches a step, ends, or is passed.
+	/// </summary>
+	private void WriteEventStep(int village, GameWorld world, EventStepEventArgs e)
+	{
+		string? Name(Person? person) => person is null ? null : $"{world.Families.ToList().IndexOf(person.Family)}-{person.Family.Members.ToList().IndexOf(person)}";
+		WriteRecord("eventStep", village, world.GameData.Calendar.FormatTime(e.Time, TimeFormat.Long), JsonNamingPolicy.CamelCase.ConvertName(e.Kind.ToString()), e.Event.Id, Name(e.Subject),
+			Name(e.Person), e.Directed, e.Step, e.StepKind is { } kind ? JsonNamingPolicy.CamelCase.ConvertName(kind.ToString()) : null);
 	}
 
 	/// <summary>
@@ -262,19 +294,24 @@ public sealed class VillageReport : ILogDestination
 	private void WriteHeaders(GameData gameData)
 	{
 		WriteRecord("#village", "village", "seed", "households", "people", "businesses", "quarters", "houses", "businessLocations", "reusedTemplates", "shape", "landmarks", "paths", "deadEnds", "landmarkDeadEnds", "maxExits", "features", "crossings", "time", "season");
-		WriteRecord("#household", "village", "household", "lastName", "members", "wealth", "fortune", "wealthLevel", "house", "quarter", "quarterKind");
-		WriteRecord(["#person", "village", "household", "member", "role", "isPlayer", "work", "businessProfession", "fullName", "description", "location", "place", "portraitLayers", "goal", "task", "taskEnd", "step", "unwinding", "onHold", "bundles", "remembered", "replacedClothes", "friends", "comfort", "uncovered", "destination",
+		WriteRecord("#household", "village", "household", "lastName", "members", "wealth", "fortune", "wealthLevel", "house", "quarter", "quarterKind", "template");
+		WriteRecord(["#person", "village", "household", "member", "role", "isPlayer", "work", "businessProfession", "fullName", "description", "location", "place", "portraitLayers", "goal", "task", "taskEnd", "step", "unwinding", "onHold", "bundles", "remembered", "replacedClothes", "friends", "comfort", "uncovered", "destination", "away", "cast",
 			.. gameData.Schedules.Needs.Select(x => x.Id), .. gameData.CharacterProperties.Select(x => x.Id)]);
 		WriteRecord("#activity", "village", "time", "day", "household", "member", "goal", "step", "task", "minutes", "location", "destination");
+		WriteRecord("#eventStep", "village", "time", "kind", "event", "subject", "person", "directed", "step", "stepKind");
 		WriteRecord("#failure", "village", "time", "household", "member", "need", "step", "kind", "cause", "location");
 		WriteRecord("#relationship", "village", "household", "member", "otherHousehold", "otherMember", "score", "isFriend", "familyTie", "isNeighbor", "lastTalked");
 		WriteRecord("#appointment", "village", "household", "member", "clientHousehold", "clientMember", "need", "step", "place", "time", "workerOnTheWay", "clientOnTheWay", "started", "declinedBy", "declinedAt");
 		WriteRecord("#job", "village", "household", "member", "clientHousehold", "clientMember", "need", "place", "minutes", "minutesDone");
-		WriteRecord("#event", "village", "time", "kind", "household", "member", "otherHousehold", "otherMember", "location", "place", "need", "step", "cause", "text");
+		WriteRecord("#eventRun", "village", "event", "subject", "roles", "groups", "started", "step", "onSubject", "until", "hints", "directed", "previous");
+		WriteRecord("#eventStatus", "village", "event", "fired", "finished", "firedFor", "cooldowns");
+		WriteRecord("#interface", "village", "tutorialSkipped", "allRevealed", "revealed");
+		WriteRecord("#property", "village", "owner", "location", "property", "value");
+		WriteRecord("#event", "village", "time", "kind", "household", "member", "otherHousehold", "otherMember", "location", "place", "need", "step", "cause", "text", "eventStep", "roles");
 		WriteRecord("#sighting", "village", "household", "member", "otherHousehold", "otherMember", "location", "time", "activity", "need", "doing", "destination", "source", "toldGoal", "toldDestination", "toldDoing", "with");
 		WriteRecord("#business", "village", "household", "profession", "ownerRole", "helpers", "location", "quarter", "quarterKind");
 		WriteRecord("#clothing", "village", "household", "member", "clothing", "colors", "outfit", "kind", "place", "description", "readyAt", "delayActivity");
-		WriteRecord("#location", "village", "id", "template", "type", "quarterKind", "wealth", "connections", "landmark", "x", "y", "width", "height", "borders");
+		WriteRecord("#location", "village", "id", "template", "type", "quarterKind", "wealth", "connections", "landmark", "x", "y", "width", "height", "borders", "hidden", "beyond");
 		WriteRecord("#exit", "village", "from", "to", "direction", "path", "crossing");
 		WriteRecord("#feature", "village", "id", "type", "x", "y", "width", "height", "bordering");
 		WriteRecord("#log", "village", "severity", "source", "message");
@@ -308,7 +345,8 @@ public sealed class VillageReport : ILogDestination
 			var household = town.Households[index];
 			var quarter = family.Home.Quarter;
 			WriteRecord("household", village, index, family.LastName, family.Members.Count, household.Wealth, household.Fortune, family.WealthLevel.GetDataName(),
-				family.Home.Template.Id, quarter?.Template.Id, quarter?.QuarterKind);
+				family.Home.Template.Id, quarter?.Template.Id, quarter?.QuarterKind, family.Template?.Id);
+
 
 			for (var member = 0; member < family.Members.Count; member++)
 			{
@@ -343,9 +381,9 @@ public sealed class VillageReport : ILogDestination
 				var portraitLayers = gameData.PortraitRenderer?.GetLayerIds(person.Traits, portraitPlace, person.Clothing.GetPortraitClothing()) ?? [];
 				WriteRecord(["person", village, index, member, person.Role, person.IsPlayer, work, person.Business?.Profession.Id,
 					startTraits.GetFullName(gameData.CharacterTemplates), description, names[startLocation], startPlace, string.Join(" ", portraitLayers), goal, task, taskEnd, person.Current?.Step,
-					person.Current is { UnwindRunning: { } running } unwinding ? $"{string.Join(",", unwinding.UnwindQueue.Prepend(running))}>{unwinding.UnwindTo}" : null, person.Sequences.Count < 2 ? null : string.Join(" ", person.Sequences.Where(x => x != person.Current).Select(x => $"{x.Need.Id}@{x.Step}{(x.HasSetOff ? null : $"~{x.SetOff}")}")),
+					person.Current is { UnwindRunning: { } running } unwinding ? $"{string.Join(",", unwinding.UnwindQueue.Prepend(running))}>{unwinding.UnwindTo}" : null, person.Sequences.Count < 2 ? null : string.Join(" ", person.Sequences.Where(x => x != person.Current).Select(x => $"{x.SourceId}@{x.Step}{(x.HasSetOff ? null : $"~{x.SetOff}")}")),
 					person.Sequences.SelectMany(x => x.Bundles).ToList() is { Count: > 0 } bundles ? string.Join(" ", bundles.Select(x => $"{x.Key}={x.Value.Items.Count}")) : null, person.Sequences.SelectMany(x => x.RememberedPlaces).ToList() is { Count: > 0 } remembered ? string.Join(" ", remembered.Select(x => $"{x.Key}={names[x.Value]}")) : null, person.ReplacedClothes.Count == 0 ? null : string.Join(" ", person.ReplacedClothes.Select(x => $"{JsonNamingPolicy.CamelCase.ConvertName(x.Key.Kind.ToString())}={x.Value.Count}")), person.Relationships.Values.Count(x => relationships.IsFriend(x.Score)),
-					comfort.ToString("0.#", CultureInfo.InvariantCulture), uncovered.Count == 0 ? null : string.Join(" ", uncovered.Select(x => x.Id)), person.Destination is { } destination ? names[destination] : null, .. needs,
+					comfort.ToString("0.#", CultureInfo.InvariantCulture), uncovered.Count == 0 ? null : string.Join(" ", uncovered.Select(x => x.Id)), person.Destination is { } destination ? names[destination] : null, person.IsAway, person.Cast.Count == 0 ? null : string.Join(" ", person.Cast), .. needs,
 					.. gameData.CharacterProperties.Select(x => FormatValue(startTraits.Values.GetValueOrDefault(x.Id)))]);
 
 				if (m_portraitFolder is not null && gameData.PortraitRenderer is { } portraitRenderer)
@@ -367,7 +405,7 @@ public sealed class VillageReport : ILogDestination
 		{
 			var (worker, client) = (appointment.Worker, appointment.Client);
 			WriteRecord("appointment", village, families[worker.Family], worker.Family.Members.ToList().IndexOf(worker), families[client.Family], client.Family.Members.ToList().IndexOf(client),
-				appointment.Need.Id, appointment.Step, names[appointment.Place], gameData.Calendar.FormatTime(appointment.Time, TimeFormat.Long), appointment.IsOnTheWay(worker), appointment.IsOnTheWay(client), appointment.IsStarted,
+				appointment.Need?.Id ?? appointment.Source.AsEvent!.Id, appointment.Step, names[appointment.Place], gameData.Calendar.FormatTime(appointment.Time, TimeFormat.Long), appointment.IsOnTheWay(worker), appointment.IsOnTheWay(client), appointment.IsStarted,
 				appointment.DeclinedBy is null ? "" : appointment.DeclinedBy == worker ? "worker" : "client",
 				appointment.DeclinedAt is { } declinedAt ? gameData.Calendar.FormatTime(declinedAt, TimeFormat.Long) : "");
 		}
@@ -379,8 +417,37 @@ public sealed class VillageReport : ILogDestination
 				job.Need.Id, names[job.Place], job.Minutes, job.MinutesDone);
 		}
 
-		// What each person last saw of everyone else, with whoever told them, if anyone, as "household-member".
+		// The events running, what's known about each event, what they've revealed, and the values of the location and world
+		// properties that have one. People are named as "household-member".
 		var members = world.Families.SelectMany((family, index) => family.Members.Select((person, member) => (person, index, member))).ToDictionary(x => x.person, x => (x.index, x.member));
+		string Name(Person person) => $"{members[person].index}-{members[person].member}";
+		static string FormatEventStep(EventStepRef step) => $"{step.Event.Id}{(step.Directed is { } directed ? $"/{directed}" : null)}@{step.Step}{(step.Option is { } option ? $":{option}" : null)}";
+		foreach (var run in world.EventRuns)
+		{
+			WriteRecord("eventRun", village, run.Event.Id, run.Subject is { } subject ? Name(subject) : null, string.Join(" ", run.Roles.Select(x => $"{x.Key}={Name(x.Value)}")),
+				string.Join(" ", run.Groups.Select(x => $"{x.Key}={string.Join(",", x.Value.Select(Name))}")),
+				gameData.Calendar.FormatTime(run.Started, TimeFormat.Long), run.Sequence.Step, run.IsOnSubject, run.Sequence.Until is { } until ? gameData.Calendar.FormatTime(until, TimeFormat.Long) : null,
+				run.Hints.Count == 0 ? null : string.Join(" ", run.Hints),
+				string.Join(" ", world.People.SelectMany(person => person.Sequences.Where(x => x.Run == run && x != run.Sequence).Select(x => $"{Name(person)}:{x.SourceId}@{x.Step}"))),
+				run.Previous is { } previous ? FormatEventStep(previous) : null);
+		}
+
+		foreach (var (id, status) in world.State.Events)
+		{
+			WriteRecord("eventStatus", village, id, status.HasFired, status.HasFinished, status.FiredFor.Count == 0 ? null : string.Join(" ", status.FiredFor.Select(Name).Order(StringComparer.Ordinal)),
+				status.Cooldowns.Count == 0 ? null : string.Join(" ", status.Cooldowns.Select(x => $"{(x.Subject is { } subject ? Name(subject) : "world")}@{gameData.Calendar.FormatTime(x.LastFired, TimeFormat.Long)}{(x.HasBeenUnmet ? "!" : null)}")));
+		}
+
+		WriteRecord("interface", village, world.State.IsTutorialSkipped, world.State.IsAllRevealed, string.Join(" ", world.State.Revealed.Order(StringComparer.Ordinal)));
+		foreach (var (id, value) in world.State.Properties.Values.OrderBy(x => x.Key, StringComparer.Ordinal))
+			WriteRecord("property", village, "world", null, id, FormatValue(value));
+		foreach (var location in world.Locations)
+		{
+			foreach (var (id, value) in location.Properties.Values.OrderBy(x => x.Key, StringComparer.Ordinal))
+				WriteRecord("property", village, "location", names[location], id, FormatValue(value));
+		}
+
+		// What each person last saw of everyone else, with whoever told them, if anyone, as "household-member".
 		foreach (var person in world.People)
 		{
 			foreach (var (other, sighting) in person.Sightings.OrderBy(x => members[x.Key]))
@@ -400,7 +467,8 @@ public sealed class VillageReport : ILogDestination
 			WriteRecord("event", village, gameData.Calendar.FormatTime(entry.Time, TimeFormat.Long), JsonNamingPolicy.CamelCase.ConvertName(entry.Kind.ToString()),
 				members[entry.Person].index, members[entry.Person].member, entry.Other is { } other ? members[other].index : null, entry.Other is { } otherMember ? members[otherMember].member : null,
 				names[entry.Location], entry.Place is { } place ? names[place] : null, entry.Need?.Id, entry.Step, entry.Cause is { } cause ? JsonNamingPolicy.CamelCase.ConvertName(cause.ToString()) : null,
-				LogEntryText.ToPlainText(LogEntryText.Format(entry)));
+				LogEntryText.ToPlainText(LogEntryText.Format(entry)), entry.EventStep is { } eventStep ? FormatEventStep(eventStep) : null,
+				entry.Roles is { } roles ? string.Join(" ", roles.Select(x => $"{x.Key}={Name(x.Value)}")) : null);
 		}
 
 		// Each piece of clothing, with its owner, the first outfit it's part of (accessories can be part of several), and where it is: worn, carried, or in a location.
@@ -433,7 +501,7 @@ public sealed class VillageReport : ILogDestination
 			var bounds = location.Bounds;
 			WriteRecord("location", village, names[location], location.Template.Id, type, location.QuarterKind, wealth?.GetDataName(), location.Connections.Count,
 				(location.Template as QuarterTemplate)?.IsLandmark, bounds?.X, bounds?.Y, bounds?.Width, bounds?.Height,
-				string.Join(" ", location.Surroundings.Select(x => $"{x.Feature.Template.Id}:{x.Direction}")));
+				string.Join(" ", location.Surroundings.Select(x => $"{x.Feature.Template.Id}:{x.Direction}")), location.IsHidden, location.IsBeyond);
 			foreach (var exit in location.Exits.Where(x => x.Direction is not null))
 				WriteRecord("exit", village, names[location], names[exit.Location], exit.Direction, exit.Path, exit.IsCrossing);
 		}
@@ -521,5 +589,7 @@ public sealed class VillageReport : ILogDestination
 	private readonly string? m_portraitSky;
 	private readonly bool m_isThroughSave;
 	private readonly int m_simulateDays;
+	private readonly GameStartOptions m_startOptions;
+	private readonly bool m_isTutorialPlayed;
 	private int? m_village;
 }

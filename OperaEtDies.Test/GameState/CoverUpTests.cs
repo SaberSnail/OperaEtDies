@@ -1,4 +1,4 @@
-using OperaEtDies.Characters;
+﻿using OperaEtDies.Characters;
 using OperaEtDies.Data;
 using OperaEtDies.GameState;
 
@@ -14,8 +14,15 @@ public sealed class CoverUpTests
 		// they've gone.
 		var (world, person) = CreateWorld(new Step { Kind = StepKind.Dress, Outfit = OutfitKind.Nothing }, new Step { Kind = StepKind.Do, Minutes = TestData.Amount(30) });
 		var home = person.Home;
-		foreach (var someone in world.People.Where(x => x.Location == home && x != person))
+		// No one else comes home in the meantime, dressed for the day so they don't come home to cover up.
+		foreach (var someone in world.People.Where(x => (x.Location == home || x.Home == home) && x != person))
+		{
+			someone.Location = someone.Home;
+			ClothingRules.Change(someone, someone.GetOutfits(OutfitKind.Everyday).First(), isTakingOff: false, world.Time);
 			someone.Location = home.Quarter!;
+			someone.SetPlan(null, [new BusyTask(600)]);
+			someone.StartTask(world.GameData.Calendar.AddMinutes(world.Time, 600));
+		}
 		person.Location = home;
 		var guest = world.Npcs.First(x => x.Family != person.Family);
 		guest.Location = home;
@@ -145,11 +152,14 @@ public sealed class CoverUpTests
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		gameData.Schedules.Needs = [.. gameData.Schedules.Needs, need];
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		world.IsHeadless = true;
 		var genderId = gameData.Families.Roles.Properties.Gender;
 		var person = world.Npcs.First(x => x.Traits.GetValueId(genderId) == gameData.Families.Roles.Male);
 		world.SetBoldness(person, 50);
+		// Their other needs are met, so none of them comes first.
+		foreach (var other in gameData.Schedules.Needs.Where(x => x.Kind == NeedKind.Level))
+			person.SetLevel(other, 0);
 		person.SetPlan(null, []);
 		return (world, person);
 	}

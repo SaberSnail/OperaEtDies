@@ -30,10 +30,24 @@
 					MinWidth="{Binding FontSize, RelativeSource={RelativeSource Self}, Converter={x:Static operaEtDies:EmConverter.Instance}, ConverterParameter=3}"
 					Foreground="{DynamicResource TextMutedBrush}"
 					Text="{Binding Clock}" />
+				<!--  The player character's thoughts are in italics, and their choices muted.  -->
 				<TextBlock
 					Grid.Column="1"
 					local:LogViewBehaviors.Parts="{Binding Parts}"
-					TextWrapping="Wrap" />
+					TextWrapping="Wrap">
+					<TextBlock.Style>
+						<Style TargetType="TextBlock">
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding IsThought}" Value="True">
+									<Setter Property="FontStyle" Value="Italic" />
+								</DataTrigger>
+								<DataTrigger Binding="{Binding IsChoice}" Value="True">
+									<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</TextBlock.Style>
+				</TextBlock>
 			</Grid>
 		</StackPanel>
 	</DataTemplate>

@@ -125,7 +125,7 @@ public sealed class ClothingDataTests
 	public void OutfitClothingIsAnIdOrOptions()
 	{
 		var outfit = System.Text.Json.JsonSerializer.Deserialize<Outfit>(
-			"""{ "id": "o", "kind": "everyday", "clothing": [ "tunic", { "comments": "A hat or not.", "options": [ { }, { "clothing": "hat", "frequency": "rare", "when": { "values": { "gender": "gender_male" } } } ] } ] }""",
+			"""{ "id": "o", "kind": "everyday", "clothing": [ "tunic", { "comments": "A hat or not.", "options": [ { }, { "clothing": "hat", "frequency": "rare", "when": { "self": { "values": { "gender": "gender_male" } } } } ] } ] }""",
 			JsonDataLoader.Options)!;
 		Assert.That(outfit.Clothing[0].Clothing, Is.EqualTo("tunic"));
 		Assert.That(outfit.Clothing[1].Options!.Select(x => x.Clothing), Is.EqualTo(new[] { null, "hat" }));
@@ -137,7 +137,7 @@ public sealed class ClothingDataTests
 		Assert.That(() => System.Text.Json.JsonSerializer.Deserialize<Outfit>("""{ "id": "o", "kind": "work", "clothing": [ 3 ] }""", JsonDataLoader.Options), Throws.InstanceOf<System.Text.Json.JsonException>());
 
 		// Options are chosen only for those who meet their conditions, and an entry with none they meet holds nothing.
-		var options = outfit.GetOptions(_ => "gender_female");
+		var options = outfit.GetOptions(new ConditionSubject(_ => "gender_female"));
 		Assert.That(options[1].Select(x => x.Clothing), Is.EqualTo(new string?[] { null }));
 	}
 
@@ -146,7 +146,7 @@ public sealed class ClothingDataTests
 	{
 		var clothing = CreateClothing();
 		var item = new ClothingItem { Id = "mask", Title = "Mask", Slots = ["head"], Layer = "clothes", Description = "a mask", Text = Text() };
-		var outfit = new Outfit { Id = "odd", Kind = OutfitKind.Night, When = new CharacterCondition { Values = new Dictionary<string, IReadOnlyList<string>> { ["mood"] = ["happy"] } }, Clothing = ["mask"] };
+		var outfit = new Outfit { Id = "odd", Kind = OutfitKind.Night, When = new Condition { Self = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { ["mood"] = ["happy"] } } }, Clothing = ["mask"] };
 		var data = new ClothingData { Slots = clothing.Slots, Layers = clothing.Layers, Colors = clothing.Colors, Items = [item], Outfits = [outfit] };
 
 		var characters = TestData.CreateCharacterData();

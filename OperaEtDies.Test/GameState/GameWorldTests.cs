@@ -91,8 +91,9 @@ public sealed class GameWorldTests
 			var household = town.Households.FirstOrDefault(x => x.House == townLocation);
 			Assert.That(location.Title, Is.EqualTo(household is not null ? $"The {household.Head.Traits.GetString("lastName")} Home" : townLocation.Template.Title));
 			Assert.That(location.ShortDescription, Is.EqualTo(townLocation.Template.ShortDescription));
-			Assert.That(location.MediumDescription, Is.EqualTo(townLocation.Template.MediumDescription));
-			Assert.That(location.LongDescription, Is.EqualTo(townLocation.Template.LongDescription));
+			var context = world.GetDescriptionContext(location);
+			Assert.That(location.GetMediumDescription(context), Does.StartWith(townLocation.Template.GetMediumDescription(context)));
+			Assert.That(location.GetLongDescription(context), Is.EqualTo(townLocation.Template.GetLongDescription(context)));
 			Assert.That(location.Bounds, Is.EqualTo(townLocation.Bounds));
 			Assert.That(location.Connections.Select(x => townLocations[x]), Is.EqualTo(townLocation.Connections));
 			Assert.That(location.QuarterKind, Is.EqualTo((townLocation.Quarter?.Template as QuarterTemplate)?.Kind));
@@ -256,7 +257,7 @@ public sealed class GameWorldTests
 
 		for (var seed = 0; seed < 10; seed++)
 		{
-			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterRole.Player).GetTraits();
+			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterKind.Player).GetTraits();
 			var world = GameWorld.CreateNewGame(gameData, player, new Random(seed));
 
 			Assert.That(world.Npcs, Is.Not.Empty);
@@ -265,9 +266,10 @@ public sealed class GameWorldTests
 				Assert.That(npc.FullName, Is.Not.Empty);
 				Assert.That(npc.Description, Is.Not.Empty.And.Not.Contain("  ").And.Not.Contain(" .").And.Not.Contain(" ,"));
 
-				// A character has a value for exactly the properties whose conditions its other values meet.
-				foreach (var property in gameData.CharacterProperties)
-					Assert.That(npc.Traits.HasValue(property.Id), Is.EqualTo(property.HasValue(CharacterRole.Npc, npc.Traits.GetValueId)), $"{property.Id}: {npc.Description}");
+				// A character has a value for exactly the properties whose conditions its other values meet. Flags start unset,
+				// unless a household from the data sets them.
+				foreach (var property in gameData.CharacterProperties.Where(x => x.Type != CharacterPropertyType.Flag))
+					Assert.That(npc.Traits.HasValue(property.Id), Is.EqualTo(property.HasValue(CharacterKind.Npc, npc)), $"{property.Id}: {npc.Description}");
 			}
 		}
 	}

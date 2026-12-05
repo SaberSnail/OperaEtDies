@@ -11,12 +11,12 @@ namespace OperaEtDies.GameState;
 /// </summary>
 public sealed class Appointment : NotifyPropertyChangedBase, IWorldObject
 {
-	internal Appointment(WorldId id, Person worker, Person client, Need need, int step, Location place, TimePoint time)
+	internal Appointment(WorldId id, Person worker, Person client, StepSource source, int step, Location place, TimePoint time)
 	{
 		Id = id;
 		Worker = worker;
 		Client = client;
-		Need = need;
+		Source = source;
 		Step = step;
 		Place = place;
 		Time = time;
@@ -35,12 +35,18 @@ public sealed class Appointment : NotifyPropertyChangedBase, IWorldObject
 	public Person Client { get; }
 
 	/// <summary>
-	/// The need whose "ask" step made the appointment, which the worker's goal is while they keep it.
+	/// The steps whose "ask" step made the appointment: a need's, which the worker's goal is while they keep it, or those an
+	/// event's "direct" step gives one of its roles.
 	/// </summary>
-	public Need Need { get; }
+	public StepSource Source { get; }
 
 	/// <summary>
-	/// The index of the "ask" step in the need's steps.
+	/// The need whose "ask" step made the appointment, or null if an event's did.
+	/// </summary>
+	public Need? Need => Source.AsNeed;
+
+	/// <summary>
+	/// The index of the "ask" step in its steps.
 	/// </summary>
 	public int Step { get; }
 
@@ -92,24 +98,27 @@ public sealed class Appointment : NotifyPropertyChangedBase, IWorldObject
 	/// </summary>
 	public bool IsOnTheWay(Person person) => GetSequence(person) is { HasSetOff: true };
 
-	public WorldObjectRecord CreateRecord() => new AppointmentRecord(Id, Worker.Id, Client.Id, Need.Id, Step, Place.Id, Time.SaveToString(), IsStarted, DeclinedBy?.Id, DeclinedAt?.SaveToString());
+	public WorldObjectRecord CreateRecord() => new AppointmentRecord(Id, Worker.Id, Client.Id, Need?.Id, Step, Place.Id, Time.SaveToString(), IsStarted, DeclinedBy?.Id, DeclinedAt?.SaveToString(),
+		Source.AsEvent?.Id, (Source as DirectedSteps)?.DirectStep);
 }
 
 /// <summary>
-/// The saved form of an appointment: who keeps it, the need and "ask" step that made it, where and when, whether it's
-/// started, and who last said no to starting it, and when. Whether each has set off is in their sequence for it.
+/// The saved form of an appointment: who keeps it, the steps (a need's, or those of an event's "direct" step) and "ask"
+/// step that made it, where and when, whether it's started, and who last said no to starting it, and when. Whether each
+/// has set off is in their sequence for it.
 /// </summary>
-public sealed record AppointmentRecord(WorldId Id, WorldId Worker, WorldId Client, string Need, int Step, WorldId Place, string Time, bool IsStarted = false,
-	WorldId? DeclinedBy = null, string? DeclinedAt = null) : WorldObjectRecord(Id)
+public sealed record AppointmentRecord(WorldId Id, WorldId Worker, WorldId Client, string? Need, int Step, WorldId Place, string Time, bool IsStarted = false,
+	WorldId? DeclinedBy = null, string? DeclinedAt = null, string? Event = null, int? Directed = null) : WorldObjectRecord(Id)
 {
 	internal override IWorldObject Create(WorldLoader loader)
 	{
-		var need = loader.GameData.Schedules.Needs.FirstOrDefault(x => x.Id == Need) ?? throw new SaveLoadException(OurResources.SaveDataNotFound.FormatCurrentCulture("need", Need));
+		var source = StepSequenceRecord.LoadSource(loader.GameData, Need, Event, Directed);
 		var worker = loader.Get<Person>(Worker);
 		var client = loader.Get<Person>(Client);
-		if (worker == client || need.GetAppointmentSteps(Step) is null)
+		if (worker == client || source.GetAppointmentSteps(Step) is null)
 			throw new SaveLoadException(OurResources.SaveAppointmentInvalid.FormatCurrentCulture(Id, Step));
-		var appointment = new Appointment(Id, worker, client, need, Step, loader.Get<Location>(Place), loader.LoadTime(Time))
+		var appointment = new Appointment(Id, worker, client, source, Step, loader.Get<Location>(Place), loader.LoadTime(Time))
+
 		{
 			IsStarted = IsStarted,
 		};

@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using GoldenAnvil.Utility;
 using OperaEtDies.Data;
 using OperaEtDies.GameState;
@@ -17,14 +17,16 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 	/// Creates the steps of a sequence, shown expanded or not, with the step's button, the options to choose from, and the
 	/// other sequences in progress. Having the step or all of it done for the player, stopping, and switching call the
 	/// given actions. The split button and the options are numbered from the given number, as far as the number keys go.
+	/// Steps an event forces on the player can't be stopped or shown, and their action goes on with them. Until "Do it for
+	/// me" is shown, it's left out, and a step without a button of its own is only named.
 	/// </summary>
 	public PlayerStepsViewModel(StepSequence sequence, IReadOnlyList<PlayerStep> steps, Person player, bool isExpanded, PlayerStepActionViewModel? action,
 		IReadOnlyList<PlayerStepActionViewModel> choices, IReadOnlyList<PlayerStepActionViewModel> others, Action doStep, Action doAll, Action stop, bool canDoStep, string? carryWarning = null,
-		int firstNumber = 1)
+		int firstNumber = 1, bool isForced = false, bool isDoForMeShown = true)
 	{
 		// An appointment's steps are named for who it's with, since they're part of the need's steps, which may be in progress too.
-		Title = sequence.IsFinishingUp ? OurResources.PlayerStepsHeaderFinishing.FormatCurrentCulture(sequence.Need.Title) :
-			sequence is { Role: SequenceRole.Steps, Appointment: null } ? OurResources.PlayerStepsHeader.FormatCurrentCulture(sequence.Need.Title) :
+		Title = sequence.IsFinishingUp ? OurResources.PlayerStepsHeaderFinishing.FormatCurrentCulture(sequence.Source.Name) :
+			sequence is { Role: SequenceRole.Steps, Appointment: null } ? OurResources.PlayerStepsHeader.FormatCurrentCulture(sequence.Source.Name) :
 			OurResources.PlayerStepsHeaderWith.FormatCurrentCulture(GetOther(sequence, player)?.FullName ?? "");
 		var current = steps.FirstOrDefault(x => x.IsCurrent);
 		Steps = steps.Select(x => new PlayerStepItemViewModel(Describe(x, player), x.IsCurrent, IsReached: false)).ToList();
@@ -40,11 +42,14 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 		CarryWarning = carryWarning;
 
 		m_firstNumber = firstNumber;
+		IsForced = isForced;
 		var doStepItem = new MenuActionViewModel(OurResources.PlayerStepsAutomatic, DoStep, CanDoStep, OurResources.PlayerStepsAutomaticToolTip);
 		var doAllItem = new MenuActionViewModel(OurResources.PlayerStepsDoAll, DoAll, toolTip: OurResources.PlayerStepsDoAllToolTip);
-		Primary = action is null
-			? new SplitActionViewModel(OurResources.PlayerStepsAutomatic, DoStep, CanDoStep, [doAllItem], OurResources.PlayerStepsAutomaticToolTip, isTextStable: false)
-			: new SplitActionViewModel(action.Text, action.Do, action.CanDo, [doStepItem, doAllItem], isTextStable: false);
+		IReadOnlyList<MenuActionViewModel> doForMe = !isDoForMeShown ? [] : action is { IsDoneForPlayer: true } ? [doAllItem] : [doStepItem, doAllItem];
+		Primary = isForced && action is not null ? new SplitActionViewModel(action.Text, action.Do, action.CanDo, toolTip: OurResources.PlayerStepsGoOnToolTip, isTextStable: false) :
+			action is not null ? new SplitActionViewModel(action.Text, action.Do, action.CanDo, doForMe, isTextStable: false) :
+			isDoForMeShown ? new SplitActionViewModel(OurResources.PlayerStepsAutomatic, DoStep, CanDoStep, [doAllItem], OurResources.PlayerStepsAutomaticToolTip, isTextStable: false) :
+			new SplitActionViewModel(current is null ? sequence.Source.Name : Describe(current, player), () => { }, () => false, toolTip: OurResources.PlayerStepsYourselfToolTip, isTextStable: false);
 		Primary.Badge = Hotkeys.GetChoiceKeyText(firstNumber);
 		for (var index = 0; index < choices.Count; index++)
 			choices[index].Badge = Hotkeys.GetChoiceKeyText(firstNumber + 1 + index);
@@ -55,6 +60,11 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 	/// with having it (or all of it) done for them in its menu.
 	/// </summary>
 	public SplitActionViewModel Primary { get; }
+
+	/// <summary>
+	/// Whether an event is forcing the steps on the player, so they can't stop them or see the steps after the one they're on.
+	/// </summary>
+	public bool IsForced { get; }
 
 	/// <summary>
 	/// Presses the numbered button: the split button's default, then the options.
@@ -140,12 +150,17 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 		get => VerifyAccess(m_isExpanded);
 		set
 		{
-			if (SetPropertyField([nameof(IsExpanded), nameof(ExpandText)], value, ref m_isExpanded))
+			if (SetPropertyField([nameof(IsExpanded), nameof(ExpandText), nameof(IsListShown)], value, ref m_isExpanded))
 				ExpandedChanged.Raise(this);
 		}
 	}
 
 	public string ExpandText => IsExpanded ? OurResources.PlayerStepsHide : OurResources.PlayerStepsShow;
+
+	/// <summary>
+	/// Whether the steps from the one the player is on are listed: while they're expanded, unless an event is forcing them.
+	/// </summary>
+	public bool IsListShown => IsExpanded && !IsForced;
 
 	public void ToggleExpanded() => IsExpanded = !IsExpanded;
 
@@ -190,14 +205,14 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 		PlayerStepKind.OptionSteps => OurResources.PlayerStepOptionSteps,
 		PlayerStepKind.GoToAppointment or PlayerStepKind.Meet when step.Sequence.Appointment is { } appointment => DescribeMeeting(step.Kind, appointment, player),
 		PlayerStepKind.Follow => OurResources.PlayerStepFollow.FormatCurrentCulture(GetOther(step.Sequence, player)?.FullName ?? ""),
-		_ => Describe(step.Sequence.Need, step.StepIndex, step.Place, player, step.Sequence.Partner),
+		_ => Describe(step.Sequence.Source, step.StepIndex, step.Place, player, step.Sequence.Partner),
 	};
 
 	/// <summary>
 	/// Describes a step of a need, with where it would take the player, for going somewhere, and the partner its activity
 	/// names, if any.
 	/// </summary>
-	internal static string Describe(Need need, int index, Location? place, Person player, Person? partner = null) => need.Steps[index] switch
+	internal static string Describe(StepSource need, int index, Location? place, Person player, Person? partner = null) => need.Steps[index] switch
 	{
 		{ IsPlayerAction: true } and var step => step.Player!.Title!,
 		{ Kind: StepKind.GoTo, Player.Text: { } text } => ActivityText.FillOther(text.Text, partner),
@@ -215,7 +230,7 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 		{ Kind: StepKind.Wait, UntilHour: { } hour } => OurResources.PlayerStepWaitUntil.FormatCurrentCulture(OurResources.GameClock.FormatCurrentCulture(hour, 0)),
 		{ Kind: StepKind.Wait } => OurResources.PlayerStepWait,
 		{ Kind: StepKind.Wander } => OurResources.PlayerStepWander,
-		{ Kind: StepKind.Seek, Who.Friends: true } => OurResources.PlayerStepSeekFriend,
+		{ Kind: StepKind.Seek, Who.RequiresFriend: true } => OurResources.PlayerStepSeekFriend,
 		{ Kind: StepKind.Seek } => OurResources.PlayerStepSeek,
 		{ Kind: StepKind.Talk, With: StepTarget.Anyone } => OurResources.PlayerStepTalkAnyone,
 		{ Kind: StepKind.Talk } => OurResources.PlayerStepTalk,
@@ -235,7 +250,7 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 	/// <summary>
 	/// Finds the title of a bundle a need's steps take or make, by its id.
 	/// </summary>
-	private static string? FindBundleTitle(Need need, string id) => need.Steps.FirstOrDefault(x => x.Kind is StepKind.Take or StepKind.Make && x.Bundle?.Id == id)?.Bundle?.Title;
+	private static string? FindBundleTitle(StepSource need, string id) => need.Steps.FirstOrDefault(x => x.Kind is StepKind.Take or StepKind.Make && x.Bundle?.Id == id)?.Bundle?.Title;
 
 	/// <summary>
 	/// Describes a step toward an appointment the player set off for: going there, such as "Go to Mary Smith's home", or
@@ -274,15 +289,22 @@ public sealed class PlayerStepsViewModel : ViewModelBase, INumberedChoices
 /// </summary>
 public sealed class PlayerStepActionViewModel : ViewModelBase
 {
-	public PlayerStepActionViewModel(string text, bool isEnabled, string? note, Action doAction)
+	public PlayerStepActionViewModel(string text, bool isEnabled, string? note, Action doAction, bool isDoneForPlayer = false)
 	{
 		Text = text;
 		IsEnabled = isEnabled;
 		Note = note;
+		IsDoneForPlayer = isDoneForPlayer;
 		m_doAction = doAction;
 	}
 
 	public string Text { get; }
+
+	/// <summary>
+	/// Whether pressing it has the game carry out the step for the player, as for a step that only passes time where they
+	/// are, so having it done for them isn't another way to do it.
+	/// </summary>
+	public bool IsDoneForPlayer { get; }
 
 	public bool IsEnabled { get; }
 

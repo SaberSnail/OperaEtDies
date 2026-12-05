@@ -16,7 +16,7 @@ public sealed class Outfit : IIdentified, IHasFrequency
 	/// <summary>
 	/// A condition on character properties that must be met for a character to be given the outfit.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// How common the outfit is when chosen at random among the outfits of its kind.
@@ -34,9 +34,9 @@ public sealed class Outfit : IIdentified, IHasFrequency
 	/// Gets the options of each entry of the outfit that a character whose values have the given ids in conditions can be
 	/// given, in the order of the entries. An entry none of whose options they can be given is an option of nothing.
 	/// </summary>
-	public IReadOnlyList<IReadOnlyList<OutfitClothingOption>> GetOptions(Func<string, string?> getValueId) =>
+	public IReadOnlyList<IReadOnlyList<OutfitClothingOption>> GetOptions(IConditionSubject character) =>
 		Clothing.OfType<OutfitClothing>()
-			.Select(entry => entry.GetOptions().Where(x => CharacterCondition.IsMet(x.When, getValueId)).ToList() is { Count: > 0 } options ? options : (IReadOnlyList<OutfitClothingOption>) [OutfitClothingOption.None])
+			.Select(entry => entry.GetOptions().Where(x => Condition.IsMet(x.When, character)).ToList() is { Count: > 0 } options ? options : (IReadOnlyList<OutfitClothingOption>) [OutfitClothingOption.None])
 			.ToList();
 
 	/// <summary>
@@ -51,6 +51,12 @@ public sealed class Outfit : IIdentified, IHasFrequency
 	/// </summary>
 	[AllowedFor(nameof(Kind), OutfitKind.Work)]
 	public bool Complete { get; init; }
+
+	/// <summary>
+	/// The colors the outfit gives its clothing, in place of colors chosen at random: by clothing id, the id of the
+	/// clothing color for each of the clothing's color names. A color name not given is chosen at random.
+	/// </summary>
+	public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>>? Colors { get; init; }
 }
 
 /// <summary>
@@ -139,7 +145,7 @@ public sealed class OutfitClothingOption : IHasFrequency
 	/// <summary>
 	/// A condition on character properties that must be met for a character to be given the option.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// How common the option is when chosen at random among the entry's options.

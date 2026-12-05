@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility.Calendar;
+﻿using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
 using OperaEtDies.Town;
 using OperaEtDies.Utility.Random;
@@ -34,7 +34,7 @@ internal sealed partial class Scheduler
 	/// Whether a step of a sequence is done now, as its handler checks it, before it's carried out.
 	/// </summary>
 	internal bool IsStepDone(Person person, StepSequence sequence, int index) =>
-		GetHandler(sequence.Need.Steps[index]).Check(this, new StepContext(person, sequence, sequence.Need.Steps[index], index, m_world.Time)).State == StepState.Done;
+		GetHandler(sequence.Source.Steps[index]).Check(this, new StepContext(person, sequence, sequence.Source.Steps[index], index, m_world.Time)).State == StepState.Done;
 
 	/// <summary>
 	/// Whether a location is a place for a person's steps: their home or workplace, a quarter of one of the place's kinds,
@@ -46,7 +46,7 @@ internal sealed partial class Scheduler
 		NeedPlace.Workplace => person.Business is not null && location == person.Workplace,
 		NeedPlace.Remembered => sequence?.RememberedPlaces.GetValueOrDefault(place.Remembered ?? "") == location,
 		NeedPlace.PartnerHome => sequence?.Partner?.Home == location,
-		NeedPlace.JobSite => sequence is not null && person.GetJob(sequence.Need) is { IsDone: false } job && job.Place == location,
+		NeedPlace.JobSite => sequence?.Need is { } jobNeed && person.GetJob(jobNeed) is { IsDone: false } job && job.Place == location,
 		NeedPlace.OtherHome => location.IsHouse && location != person.Home,
 		_ => location.Template is QuarterTemplate && (place.QuarterKinds ?? []).Any(x => x.QuarterKind == location.QuarterKind),
 	};
@@ -60,8 +60,8 @@ internal sealed partial class Scheduler
 	{
 		var (person, sequence, step) = (context.Person, context.Sequence, context.Step);
 		var goal = sequence.Need;
-		var minutes = amount is not null ? Math.Max((int) amount.GetAmount(goal.SharedByFamily ? person.Family.Members.Count : 0), 1) : sequence.MinutesLeft;
-		if (goal.TakesChosenTime(step) && sequence.MinutesLeft is { } left)
+		var minutes = amount is not null ? Math.Max((int) amount.GetAmount(goal?.SharedByFamily == true ? person.Family.Members.Count : 0), 1) : sequence.MinutesLeft;
+		if (goal is not null && goal.TakesChosenTime(step) && sequence.MinutesLeft is { } left)
 		{
 			minutes = Math.Min(minutes ?? left, left);
 			sequence.UseMinutes(minutes.Value);
@@ -114,6 +114,14 @@ internal sealed partial class Scheduler
 		[StepKind.Lead] = new LeadHandler(),
 		[StepKind.Release] = new ReleaseHandler(),
 		[StepKind.Meet] = new MeetHandler(),
+		[StepKind.Gate] = new GateHandler(),
+		[StepKind.Narrate] = s_narrateHandler,
+		[StepKind.Hint] = new InstantEventHandler(),
+		[StepKind.Set] = new InstantEventHandler(),
+		[StepKind.Reveal] = new InstantEventHandler(),
+		[StepKind.Hide] = new InstantEventHandler(),
+		[StepKind.SkipTutorial] = new InstantEventHandler(),
+		[StepKind.Direct] = new DirectHandler(),
 	};
 
 	/// <summary>
@@ -246,13 +254,16 @@ internal sealed partial class Scheduler
 		public override StepCheck Check(Scheduler scheduler, StepContext context)
 		{
 			var (sequence, step, time) = (context.Sequence, context.Step, context.Time);
+			if (step.Until is { } until)
+				return scheduler.IsConditionMet(context.Person, sequence.Source, sequence, until, time) ? StepCheck.Done : StepCheck.NotDone;
+
 			sequence.Until ??= scheduler.m_calendar.AddMinutes(time, step.Minutes is { } amount ?
-				(int) amount.GetAmount(sequence.Need.SharedByFamily ? context.Person.Family.Members.Count : 0) : scheduler.GetMinutesUntilHour(time, step.UntilHour!.Value));
+				(int) amount.GetAmount(sequence.Need?.SharedByFamily == true ? context.Person.Family.Members.Count : 0) : scheduler.GetMinutesUntilHour(time, step.UntilHour!.Value));
 			return time >= sequence.Until ? StepCheck.Done : StepCheck.NotDone;
 		}
 
 		public override StepWork CarryOut(Scheduler scheduler, StepContext context) =>
-			StepWork.Give([new BusyTask((int) Math.Max(scheduler.m_calendar.GetTotalMinutes(context.Sequence.Until! - context.Time), 1), context.Index)]);
+			StepWork.Give([new BusyTask(context.Step.Until is not null ? scheduler.GetWaitingMinutes(context.Time) : (int) Math.Max(scheduler.m_calendar.GetTotalMinutes(context.Sequence.Until! - context.Time), 1), context.Index)]);
 
 		public override StepCheck AfterTasks(Scheduler scheduler, StepContext context) => Check(scheduler, context);
 	}
@@ -271,8 +282,8 @@ internal sealed partial class Scheduler
 			var (sequence, step, time) = (context.Sequence, context.Step, context.Time);
 			if (sequence.Until is null)
 			{
-				var total = (int) step.Minutes!.GetAmount(sequence.Need.SharedByFamily ? context.Person.Family.Members.Count : 0);
-				if (sequence.Need.TakesChosenTime(step) && sequence.MinutesLeft is { } left)
+				var total = (int) step.Minutes!.GetAmount(sequence.Need?.SharedByFamily == true ? context.Person.Family.Members.Count : 0);
+				if (sequence.Need is { } need && need.TakesChosenTime(step) && sequence.MinutesLeft is { } left)
 				{
 					total = Math.Min(total, left);
 					sequence.UseMinutes(total);
@@ -459,7 +470,7 @@ internal sealed partial class Scheduler
 	{
 		public override StepWork CarryOut(Scheduler scheduler, StepContext context)
 		{
-			var (person, goal) = (context.Person, context.Sequence.Need);
+			var (person, goal) = (context.Person, context.Sequence.Need!);
 			person.SetProgress(goal, person.GetProgress(goal) + 1);
 			return StepWork.Done;
 		}
@@ -486,7 +497,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	private sealed class StopHandler : StepHandler
 	{
-		public override StepWork CarryOut(Scheduler scheduler, StepContext context) => StepWork.GoToStep(context.Sequence.Need.Steps.Count);
+		public override StepWork CarryOut(Scheduler scheduler, StepContext context) => StepWork.GoToStep(context.Sequence.Source.Steps.Count);
 
 		public override bool IsForPlayer(Scheduler scheduler, StepContext context) => true;
 	}
@@ -506,8 +517,8 @@ internal sealed partial class Scheduler
 		{
 			var (person, sequence, time) = (context.Person, context.Sequence, context.Time);
 			var isGoingOn = scheduler.ShouldRepeat(person, sequence, time) &&
-				!(context.Step.Reconsider && scheduler.m_world.IsAutomatic(person) && scheduler.GetMoreUrgentNeed(person, sequence.Need, time) is not null);
-			return isGoingOn ? StepWork.GoToStep(sequence.Need.GetLoopStart(context.Index)) : StepWork.Done;
+				!(context.Step.Reconsider && scheduler.m_world.IsAutomatic(person) && scheduler.GetMoreUrgentNeed(person, sequence.Need!, time) is not null);
+			return isGoingOn ? StepWork.GoToStep(sequence.Source.GetLoopStart(context.Index)) : StepWork.Done;
 		}
 
 		public override bool IsForPlayer(Scheduler scheduler, StepContext context) => !IsAskingPlayer(scheduler, context);
@@ -526,9 +537,11 @@ internal sealed partial class Scheduler
 		public override StepWork CarryOut(Scheduler scheduler, StepContext context)
 		{
 			var (person, sequence, step, index) = (context.Person, context.Sequence, context.Step, context.Index);
-			return scheduler.ChooseOption(person, sequence, sequence.Need, index, context.Time) is { } option ? StepWork.GoToStep(GetOptionStart(sequence.Need, index, option)) :
-				step.First ? StepWork.Done :
-				StepWork.Fail(FailCause.NoOption);
+			if (scheduler.ChooseOption(person, sequence, sequence.Source, index, context.Time) is not { } option)
+				return step.First ? StepWork.Done : StepWork.Fail(FailCause.NoOption);
+			if (!step.First)
+				scheduler.m_world.OnEventStoryTold(person, sequence, index, sequence.Source.GetOptions(index).ToList().FindIndex(x => x.Option == option.Option), context.Time);
+			return StepWork.GoToStep(GetOptionStart(sequence.Source, index, option));
 		}
 
 		public override bool IsForPlayer(Scheduler scheduler, StepContext context) => context.Step.First;
@@ -549,7 +562,7 @@ internal sealed partial class Scheduler
 			var (person, sequence, step) = (context.Person, context.Sequence, context.Step);
 			var found = scheduler.m_world.IsAutomatic(person) ? null : person.Location.People.FirstOrDefault(x => scheduler.IsSought(person, x, step.Who));
 			if (found is not null)
-				sequence.Seeking = new SeekChoice(step.Who is { Friends: true } ? found : null, person.Location, SeekClue.People);
+				sequence.Seeking = new SeekChoice(step.Who is { RequiresFriend: true } ? found : null, person.Location, SeekClue.People);
 			return found is not null ? StepCheck.Done : StepCheck.NotDone;
 		}
 
@@ -557,7 +570,7 @@ internal sealed partial class Scheduler
 		{
 			var (person, sequence, step, time) = (context.Person, context.Sequence, context.Step, context.Time);
 			var distances = scheduler.GetDistances(person.Location);
-			if ((step.Who is { Friends: true } ? scheduler.ChooseWhereToSeek(person, distances, time, who: step.Who) : scheduler.ChooseWhereToSeekPeople(person, step, distances, time)) is not { } seeking)
+			if ((step.Who is { RequiresFriend: true } ? scheduler.ChooseWhereToSeek(person, distances, time, who: step.Who) : scheduler.ChooseWhereToSeekPeople(person, step, distances, time)) is not { } seeking)
 				return StepWork.Fail(FailCause.Nobody);
 
 			// Looking for clients and the like can count as work, taking from the time chosen for the goal.
@@ -582,6 +595,10 @@ internal sealed partial class Scheduler
 			var (person, sequence, step, time) = (context.Person, context.Sequence, context.Step, context.Time);
 			if (scheduler.ChooseWhoToTalkWith(person, sequence, step, time) is not { } other)
 				return StepWork.Fail(FailCause.Nobody);
+
+			// Events see the player being asked, even when the game answers for them.
+			if (other.IsPlayer)
+				scheduler.RaisePlayerAsked(other, step.Kind == StepKind.Ask ? PlayerAskKind.Question : PlayerAskKind.Chat);
 
 			// The player decides for themselves whether to talk, or what to answer.
 			if (!scheduler.m_world.IsAutomatic(other))
@@ -611,10 +628,10 @@ internal sealed partial class Scheduler
 
 			// The player follows them as part of their steps, until they're let go, the step's minutes are up, or they stop
 			// following.
-			var followMinutes = Math.Max((int) step.Minutes!.GetAmount(sequence.Need.SharedByFamily ? person.Family.Members.Count : 0), 1);
+			var followMinutes = Math.Max((int) step.Minutes!.GetAmount(sequence.Need?.SharedByFamily == true ? person.Family.Members.Count : 0), 1);
 			if (!scheduler.m_world.IsAutomatic(partner))
 			{
-				scheduler.m_world.StartFollowing(partner, person, sequence.Need, scheduler.m_calendar.AddMinutes(time, followMinutes));
+				scheduler.m_world.StartFollowing(partner, person, sequence.Source, scheduler.m_calendar.AddMinutes(time, followMinutes));
 				return StepWork.Done;
 			}
 

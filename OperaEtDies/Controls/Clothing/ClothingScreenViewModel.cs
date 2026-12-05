@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Controls.Locations;
@@ -16,9 +16,10 @@ namespace OperaEtDies.Controls.Clothing;
 /// </summary>
 public sealed class ClothingScreenViewModel : ViewModelBase, ISheet
 {
-	public ClothingScreenViewModel(GameWorld world, bool isWardrobe, bool isDeveloper = false)
+	public ClothingScreenViewModel(GameWorld world, bool isWardrobe, bool isDeveloper = false, Action<string>? reportUsed = null)
 	{
 		m_world = world;
+		m_reportUsed = reportUsed ?? (_ => { });
 		IsWardrobe = isWardrobe;
 		IsDeveloper = isDeveloper;
 		m_wornBefore = world.Player.Clothing.Pieces.ToList();
@@ -140,12 +141,16 @@ public sealed class ClothingScreenViewModel : ViewModelBase, ISheet
 
 	/// <summary>
 	/// Has the player change, pick up, or put away clothes, which takes no time until they're done, then shows their clothes
-	/// as they are now.
+	/// as they are now. Events are told the player changed clothes, as using the outfits, and for changing into an outfit,
+	/// as using its button too.
 	/// </summary>
-	internal void Change(Action change)
+	internal void Change(Action change, OutfitKind? outfit = null)
 	{
 		change();
 		Refresh();
+		m_reportUsed(Data.UiParts.Outfits);
+		if (outfit is { } kind)
+			m_reportUsed(Data.UiParts.ForOutfit(kind));
 	}
 
 	/// <summary>
@@ -169,6 +174,7 @@ public sealed class ClothingScreenViewModel : ViewModelBase, ISheet
 	}
 
 	private readonly GameWorld m_world;
+	private readonly Action<string> m_reportUsed;
 	private IReadOnlyList<ClothingPieceViewModel> m_wearing;
 	private IReadOnlyList<ClothingPieceViewModel> m_carrying;
 	private IReadOnlyList<BundleViewModel> m_bundles;
@@ -317,6 +323,11 @@ public sealed class OutfitViewModel : ViewModelBase
 	public OwnedOutfit Outfit { get; }
 
 	/// <summary>
+	/// The id of the button that changes into the outfit, by its kind, which hints can point at.
+	/// </summary>
+	public string UiId => Data.UiParts.ForOutfit(Outfit.Kind);
+
+	/// <summary>
 	/// What kind of clothes the outfit is, such as "Work clothes".
 	/// </summary>
 	public string Title { get; }
@@ -338,7 +349,7 @@ public sealed class OutfitViewModel : ViewModelBase
 	{
 		VerifyAccess();
 		var outfit = Outfit;
-		m_screen.Change(() => m_world.PlayerChangeInto(outfit, isCarried: !m_screen.IsWardrobe));
+		m_screen.Change(() => m_world.PlayerChangeInto(outfit, isCarried: !m_screen.IsWardrobe), outfit.Kind);
 	}
 
 	private readonly GameWorld m_world;
@@ -354,7 +365,7 @@ public sealed class BundleViewModel
 	internal BundleViewModel(Bundle bundle, Person player)
 	{
 		Description = ClothingPieceViewModel.FirstUpper(bundle.Description);
-		Note = player.Sequences.FirstOrDefault(x => x.Bundles.Values.Contains(bundle)) is { } sequence ? OurResources.BundleFor.FormatCurrentCulture(sequence.Need.Title.ToLower(CultureInfo.CurrentCulture)) : null;
+		Note = player.Sequences.FirstOrDefault(x => x.Bundles.Values.Contains(bundle)) is { } sequence ? OurResources.BundleFor.FormatCurrentCulture(sequence.Source.Name.ToLower(CultureInfo.CurrentCulture)) : null;
 	}
 
 	/// <summary>

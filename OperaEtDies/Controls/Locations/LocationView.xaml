@@ -4,6 +4,7 @@
 	xmlns:controls="clr-namespace:OperaEtDies.Controls"
 	xmlns:conversation="clr-namespace:OperaEtDies.Controls.Conversation"
 	xmlns:local="clr-namespace:OperaEtDies.Controls.Locations"
+	xmlns:log="clr-namespace:OperaEtDies.Controls.Log"
 	xmlns:operaEtDies="clr-namespace:OperaEtDies"
 	xmlns:utility="clr-namespace:GoldenAnvil.Utility.Windows;assembly=GoldenAnvil.Utility.Windows">
 
@@ -99,6 +100,8 @@
 					Width="120"
 					Margin="0,0,12,4"
 					VerticalAlignment="Center"
+					controls:UiPart.Id="personSheet"
+					controls:UiPart.Person="{Binding Person}"
 					TextTrimming="CharacterEllipsis">
 					<Hyperlink Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Examine}" Style="{StaticResource PersonLinkStyle}">
 						<Hyperlink.ToolTip>
@@ -110,6 +113,8 @@
 				<Button
 					Margin="0,0,0,4"
 					VerticalAlignment="Center"
+					controls:UiPart.Id="talk"
+					controls:UiPart.Person="{Binding Person}"
 					operaEtDies:TemplateHelper.IsActive="{Binding IsTalking}"
 					Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Talk}"
 					Content="{StaticResource TalkIcon}"
@@ -119,6 +124,8 @@
 				<Button
 					Margin="4,0,0,4"
 					VerticalAlignment="Center"
+					controls:UiPart.Id="follow"
+					controls:UiPart.Person="{Binding Person}"
 					operaEtDies:TemplateHelper.IsActive="{Binding IsFollowed}"
 					Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleFollow}"
 					Content="{StaticResource FollowIcon}"
@@ -243,6 +250,7 @@
 				MinHeight="32"
 				VerticalAlignment="Top"
 				HorizontalContentAlignment="Stretch"
+				controls:UiPart.Id="{Binding UiPartId}"
 				Action="{Binding Action}">
 				<controls:SplitButton.Leading>
 					<ItemsControl Focusable="False" ItemsSource="{Binding Markers}">
@@ -328,6 +336,7 @@
 					Text="{Binding Description}">
 					<!--  Examining the location, shown once, right after the description, until it's been examined.  -->
 					<TextBlock
+						controls:UiPart.Id="examine"
 						FontFamily="{DynamicResource InterfaceFontFamily}"
 						FontSize="{DynamicResource DefaultFontSize}"
 						Visibility="{Binding IsExamined, Converter={x:Static utility:CommonConverters.BooleanNotToVisibility}}">
@@ -378,156 +387,231 @@
 					</Canvas>
 				</Viewbox>
 
-				<!--  While a conversation, or someone asking to chat, is shown in a person's line, the rest of the location can't be used.  -->
+				<!--  While a conversation, or someone asking to chat, is shown in a person's line, or an event's story is told, the rest
+					of the location can't be used.  -->
 
-				<!--  Waiting here (with other times to wait until in its menu), and choosing something to start, such as work or a
-					chore. (Walking all the way to the destination is in the menu of the exit that's the way there.) How the last
-					wait or action went is on the line below the buttons, which is always there, so a message of a line doesn't
-					move anything.  -->
-				<WrapPanel Margin="0,12,0,0" IsEnabled="{Binding HasInteraction, Converter={x:Static utility:CommonConverters.BooleanNot}}">
-					<controls:SplitButton
-						Width="120"
-						MinHeight="32"
-						Action="{Binding WaitAction}" />
-					<Button
-						Width="120"
-						Height="32"
-						Margin="8,0,0,0"
-						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ChooseStart}"
-						Content="{x:Static operaEtDies:OurResources.ViewStart}"
-						ToolTip="{operaEtDies:HotkeyToolTip Start, Text={x:Static operaEtDies:OurResources.StartToolTip}}" />
-				</WrapPanel>
-				<TextBlock
-					MinHeight="{Binding Path=FontSize, RelativeSource={RelativeSource Self}, Converter={x:Static operaEtDies:EmConverter.Instance}, ConverterParameter=1.35}"
-					Margin="0,8,0,0"
-					Foreground="{DynamicResource TextMutedBrush}"
-					Text="{Binding WaitResult}"
-					TextWrapping="Wrap" />
-
-				<!--  What the player is in the middle of: the step they're on, with icon buttons to show the steps after it (listed
-					below the buttons, so the buttons don't move) and to stop, then a split button that presses the step's own
-					button, or has the step done for them, with having it or all of it done for them in its menu, and at the end
-					of the row, so they don't move the others, the options to choose from. Anything else they're in the middle of
-					is listed last, to switch to.  -->
+				<!--  The story an event is telling the player, in place of what they can do here: the paragraph before (if any) and
+					the narration they're being told, in the story font (their character's thoughts in italics, and what they chose
+					muted), then going on from it, or the options to choose from. Developers also see which event's step it is.  -->
 				<StackPanel
-					DataContext="{Binding Steps}"
-					IsEnabled="{Binding DataContext.HasInteraction, ElementName=LocationContent, Converter={x:Static utility:CommonConverters.BooleanNot}}"
+					Margin="0,12,0,0"
+					DataContext="{Binding Story}"
 					Visibility="{Binding Converter={x:Static utility:CommonConverters.IsNullToVisibility}}">
-					<TextBlock
-						Margin="0,24,0,8"
-						Style="{StaticResource DisablableTextStyle}"
-						Text="{Binding Title}" />
-					<TextBlock
-						FontWeight="Bold"
-						Style="{StaticResource DisablableTextStyle}"
-						Text="{Binding Next}"
-						TextWrapping="Wrap"
-						Visibility="{Binding Next, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}" />
-					<WrapPanel Margin="0,8,0,0">
-						<ToggleButton
-							Margin="0,0,0,4"
-							VerticalAlignment="Center"
-							Content="{StaticResource StepsIcon}"
-							IsChecked="{Binding IsExpanded}"
-							Style="{StaticResource IconToggleButtonStyle}"
-							ToolTip="{Binding ExpandText}" />
-						<Button
-							Margin="4,0,0,4"
-							VerticalAlignment="Center"
-							Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Stop}"
-							Content="{StaticResource StopIcon}"
-							Focusable="True"
-							Style="{StaticResource IconButtonStyle}"
-							ToolTip="{x:Static operaEtDies:OurResources.PlayerStepsStopToolTip}" />
-						<controls:SplitButton
-							MinWidth="200"
-							MinHeight="32"
-							Margin="8,0,0,4"
-							Action="{Binding Primary}" />
-						<TextBlock
-							Margin="12,0,0,4"
-							VerticalAlignment="Center"
-							Style="{StaticResource MutedTextStyle}"
-							Text="{Binding Action.Note}" />
-						<ItemsControl ItemsSource="{Binding Choices}">
-							<ItemsControl.ItemsPanel>
-								<ItemsPanelTemplate>
-									<StackPanel Orientation="Horizontal" />
-								</ItemsPanelTemplate>
-							</ItemsControl.ItemsPanel>
-							<ItemsControl.ItemTemplate>
-								<DataTemplate DataType="{x:Type local:PlayerStepActionViewModel}">
-									<Button
-										MinWidth="120"
-										Height="32"
-										Margin="8,0,0,4"
-										Padding="8,0"
-										operaEtDies:Hotkeys.Badge="{Binding Badge}"
-										Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Do}"
-										Content="{Binding Text}" />
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</WrapPanel>
-					<ItemsControl
-						Margin="0,8,0,0"
-						ItemsSource="{Binding Steps}"
-						Visibility="{Binding IsExpanded, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+					<StackPanel.Resources>
+						<Style x:Key="StoryParagraphStyle" TargetType="TextBlock">
+							<Setter Property="Margin" Value="0,0,0,8" />
+							<Setter Property="FontFamily" Value="{DynamicResource NarrativeFontFamily}" />
+							<Setter Property="FontSize" Value="{DynamicResource LargeFontSize}" />
+							<Setter Property="log:LogViewBehaviors.Parts" Value="{Binding Parts}" />
+							<Setter Property="TextWrapping" Value="Wrap" />
+							<Style.Triggers>
+								<DataTrigger Binding="{Binding}" Value="{x:Null}">
+									<Setter Property="Visibility" Value="Collapsed" />
+								</DataTrigger>
+								<DataTrigger Binding="{Binding IsThought}" Value="True">
+									<Setter Property="FontStyle" Value="Italic" />
+								</DataTrigger>
+								<DataTrigger Binding="{Binding IsChoice}" Value="True">
+									<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+								</DataTrigger>
+							</Style.Triggers>
+						</Style>
+					</StackPanel.Resources>
+					<TextBlock DataContext="{Binding Previous}" Style="{StaticResource StoryParagraphStyle}" />
+					<TextBlock DataContext="{Binding Current}" Style="{StaticResource StoryParagraphStyle}" />
+					<ItemsControl Margin="0,4,0,0" ItemsSource="{Binding Choices}">
+						<ItemsControl.ItemsPanel>
+							<ItemsPanelTemplate>
+								<WrapPanel />
+							</ItemsPanelTemplate>
+						</ItemsControl.ItemsPanel>
 						<ItemsControl.ItemTemplate>
-							<DataTemplate DataType="{x:Type local:PlayerStepItemViewModel}">
-								<!--  The step the player is on stands out.  -->
-								<TextBlock Margin="0,0,0,4" Text="{Binding Text}" TextWrapping="Wrap">
-									<TextBlock.Style>
-										<Style TargetType="TextBlock">
-											<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
-											<Style.Triggers>
-												<DataTrigger Binding="{Binding IsNext}" Value="True">
-													<Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
-													<Setter Property="FontWeight" Value="Bold" />
-												</DataTrigger>
-												<DataTrigger Binding="{Binding IsReached}" Value="True">
-													<Setter Property="TextDecorations" Value="Strikethrough" />
-												</DataTrigger>
-												<!--  Last, so it wins over the step the player is on standing out.  -->
-												<Trigger Property="IsEnabled" Value="False">
-													<Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
-												</Trigger>
-											</Style.Triggers>
-										</Style>
-									</TextBlock.Style>
-								</TextBlock>
+							<DataTemplate DataType="{x:Type local:PlayerStepActionViewModel}">
+								<Button
+									MinWidth="120"
+									Height="32"
+									Margin="0,0,8,4"
+									Padding="8,0"
+									operaEtDies:Hotkeys.Badge="{Binding Badge}"
+									Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Do}"
+									Content="{Binding Text}" />
 							</DataTemplate>
 						</ItemsControl.ItemTemplate>
 					</ItemsControl>
-					<StackPanel Visibility="{Binding HasOthers, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
-						<TextBlock
-							Margin="0,16,0,8"
-							Style="{StaticResource DisablableTextStyle}"
-							Text="{x:Static operaEtDies:OurResources.PlayerStepsOthersHeader}" />
-						<ItemsControl ItemsSource="{Binding Others}">
-							<ItemsControl.ItemTemplate>
-								<DataTemplate DataType="{x:Type local:PlayerStepActionViewModel}">
-									<Button
-										MinWidth="160"
-										Height="32"
-										Margin="0,0,0,4"
-										Padding="8,0"
-										HorizontalAlignment="Left"
-										Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Do}"
-										Content="{Binding Text}"
-										ToolTip="{x:Static operaEtDies:OurResources.PlayerStepsSwitchToolTip}" />
-								</DataTemplate>
-							</ItemsControl.ItemTemplate>
-						</ItemsControl>
-					</StackPanel>
+					<Border
+						Margin="0,4,0,0"
+						HorizontalAlignment="Left"
+						Style="{DynamicResource DeveloperBorderStyle}"
+						Visibility="{Binding DeveloperText, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}">
+						<TextBlock FontSize="{DynamicResource SmallFontSize}" Text="{Binding DeveloperText}" />
+					</Border>
+				</StackPanel>
 
-					<!--  A reminder of bundles kept to finish these steps later, last, so it doesn't move the controls above.  -->
+				<!--  What the player can do here, while no story is told.  -->
+				<StackPanel Visibility="{Binding HasStory, Converter={x:Static utility:CommonConverters.BooleanNotToVisibility}}">
+
+					<!--  Waiting here (with other times to wait until in its menu), and choosing something to start, such as work or a
+						chore. (Walking all the way to the destination is in the menu of the exit that's the way there.) How the last
+						wait or action went is on the line below the buttons, which is always there, so a message of a line doesn't
+						move anything. Each keeps its space while the tutorial hasn't revealed it. While an event's steps are forced on
+						the player, they can't be used.  -->
+					<WrapPanel Margin="0,12,0,0" IsEnabled="{Binding CanWait}">
+						<controls:SplitButton
+							Width="120"
+							MinHeight="32"
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="wait"
+							Action="{Binding WaitAction}" />
+						<Button
+							Width="120"
+							Height="32"
+							Margin="8,0,0,0"
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="start"
+							Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ChooseStart}"
+							Content="{x:Static operaEtDies:OurResources.ViewStart}"
+							ToolTip="{operaEtDies:HotkeyToolTip Start, Text={x:Static operaEtDies:OurResources.StartToolTip}}" />
+					</WrapPanel>
 					<TextBlock
+						MinHeight="{Binding Path=FontSize, RelativeSource={RelativeSource Self}, Converter={x:Static operaEtDies:EmConverter.Instance}, ConverterParameter=1.35}"
 						Margin="0,8,0,0"
-						Style="{StaticResource MutedTextStyle}"
-						Text="{Binding CarryWarning}"
-						TextWrapping="Wrap"
-						Visibility="{Binding CarryWarning, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}" />
+						Foreground="{DynamicResource TextMutedBrush}"
+						Text="{Binding WaitResult}"
+						TextWrapping="Wrap" />
+
+					<!--  What the player is in the middle of: the step they're on, with icon buttons to show the steps after it (listed
+						below the buttons, so the buttons don't move) and to stop, then a split button that presses the step's own
+						button, or has the step done for them, with having it or all of it done for them in its menu, and at the end
+						of the row, so they don't move the others, the options to choose from. Anything else they're in the middle of
+						is listed last, to switch to.  -->
+					<!--  The tutorial reveals the player's steps once it first asks them to do something, so they don't show what's left of
+						waking before then.  -->
+					<Border controls:UiPart.Hiding="Collapse" controls:UiPart.Id="steps">
+						<StackPanel
+							DataContext="{Binding Steps}"
+							IsEnabled="{Binding DataContext.IsBlocked, ElementName=LocationContent, Converter={x:Static utility:CommonConverters.BooleanNot}}"
+							Visibility="{Binding Converter={x:Static utility:CommonConverters.IsNullToVisibility}}">
+							<TextBlock
+								Margin="0,24,0,8"
+								Style="{StaticResource DisablableTextStyle}"
+								Text="{Binding Title}" />
+							<TextBlock
+								FontWeight="Bold"
+								Style="{StaticResource DisablableTextStyle}"
+								Text="{Binding Next}"
+								TextWrapping="Wrap"
+								Visibility="{Binding Next, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}" />
+							<WrapPanel Margin="0,8,0,0">
+								<ToggleButton
+									Margin="0,0,0,4"
+									VerticalAlignment="Center"
+									Content="{StaticResource StepsIcon}"
+									IsChecked="{Binding IsExpanded}"
+									Style="{StaticResource IconToggleButtonStyle}"
+									ToolTip="{Binding ExpandText}"
+									Visibility="{Binding IsForced, Converter={x:Static utility:CommonConverters.BooleanNotToVisibilityWithHidden}}" />
+								<Button
+									Margin="4,0,0,4"
+									VerticalAlignment="Center"
+									Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Stop}"
+									Content="{StaticResource StopIcon}"
+									Focusable="True"
+									Style="{StaticResource IconButtonStyle}"
+									ToolTip="{x:Static operaEtDies:OurResources.PlayerStepsStopToolTip}"
+									Visibility="{Binding IsForced, Converter={x:Static utility:CommonConverters.BooleanNotToVisibilityWithHidden}}" />
+								<!--  Hints about "Do it for me", in the split button's menu, point at the split button.  -->
+								<Border Margin="8,0,0,4" controls:UiPart.Id="doForMe">
+									<controls:SplitButton
+										MinWidth="200"
+										MinHeight="32"
+										Action="{Binding Primary}" />
+								</Border>
+								<TextBlock
+									Margin="12,0,0,4"
+									VerticalAlignment="Center"
+									Style="{StaticResource MutedTextStyle}"
+									Text="{Binding Action.Note}" />
+								<ItemsControl ItemsSource="{Binding Choices}">
+									<ItemsControl.ItemsPanel>
+										<ItemsPanelTemplate>
+											<StackPanel Orientation="Horizontal" />
+										</ItemsPanelTemplate>
+									</ItemsControl.ItemsPanel>
+									<ItemsControl.ItemTemplate>
+										<DataTemplate DataType="{x:Type local:PlayerStepActionViewModel}">
+											<Button
+												MinWidth="120"
+												Height="32"
+												Margin="8,0,0,4"
+												Padding="8,0"
+												operaEtDies:Hotkeys.Badge="{Binding Badge}"
+												Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Do}"
+												Content="{Binding Text}" />
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</WrapPanel>
+							<ItemsControl
+								Margin="0,8,0,0"
+								ItemsSource="{Binding Steps}"
+								Visibility="{Binding IsListShown, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+								<ItemsControl.ItemTemplate>
+									<DataTemplate DataType="{x:Type local:PlayerStepItemViewModel}">
+										<!--  The step the player is on stands out.  -->
+										<TextBlock Margin="0,0,0,4" Text="{Binding Text}" TextWrapping="Wrap">
+											<TextBlock.Style>
+												<Style TargetType="TextBlock">
+													<Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+													<Style.Triggers>
+														<DataTrigger Binding="{Binding IsNext}" Value="True">
+															<Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+															<Setter Property="FontWeight" Value="Bold" />
+														</DataTrigger>
+														<DataTrigger Binding="{Binding IsReached}" Value="True">
+															<Setter Property="TextDecorations" Value="Strikethrough" />
+														</DataTrigger>
+														<!--  Last, so it wins over the step the player is on standing out.  -->
+														<Trigger Property="IsEnabled" Value="False">
+															<Setter Property="Foreground" Value="{DynamicResource TextDisabledBrush}" />
+														</Trigger>
+													</Style.Triggers>
+												</Style>
+											</TextBlock.Style>
+										</TextBlock>
+									</DataTemplate>
+								</ItemsControl.ItemTemplate>
+							</ItemsControl>
+							<StackPanel Visibility="{Binding HasOthers, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+								<TextBlock
+									Margin="0,16,0,8"
+									Style="{StaticResource DisablableTextStyle}"
+									Text="{x:Static operaEtDies:OurResources.PlayerStepsOthersHeader}" />
+								<ItemsControl ItemsSource="{Binding Others}">
+									<ItemsControl.ItemTemplate>
+										<DataTemplate DataType="{x:Type local:PlayerStepActionViewModel}">
+											<Button
+												MinWidth="160"
+												Height="32"
+												Margin="0,0,0,4"
+												Padding="8,0"
+												HorizontalAlignment="Left"
+												Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Do}"
+												Content="{Binding Text}"
+												ToolTip="{x:Static operaEtDies:OurResources.PlayerStepsSwitchToolTip}" />
+										</DataTemplate>
+									</ItemsControl.ItemTemplate>
+								</ItemsControl>
+							</StackPanel>
+
+							<!--  A reminder of bundles kept to finish these steps later, last, so it doesn't move the controls above.  -->
+							<TextBlock
+								Margin="0,8,0,0"
+								Style="{StaticResource MutedTextStyle}"
+								Text="{Binding CarryWarning}"
+								TextWrapping="Wrap"
+								Visibility="{Binding CarryWarning, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}" />
+						</StackPanel>
+					</Border>
 				</StackPanel>
 
 				<StackPanel Visibility="{Binding HasPeople, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
@@ -536,7 +620,10 @@
 				</StackPanel>
 
 				<!--  Paths to other quarters, in compass order, each with its direction and what it's called.  -->
-				<StackPanel IsEnabled="{Binding HasInteraction, Converter={x:Static utility:CommonConverters.BooleanNot}}" Visibility="{Binding HasPaths, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+				<StackPanel
+					controls:UiPart.Id="paths"
+					IsEnabled="{Binding IsBlocked, Converter={x:Static utility:CommonConverters.BooleanNot}}"
+					Visibility="{Binding HasPaths, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
 					<TextBlock
 						Margin="0,24,0,8"
 						Style="{StaticResource DisablableTextStyle}"
@@ -545,7 +632,10 @@
 				</StackPanel>
 
 				<!--  The houses and businesses in a quarter, or the quarter a house or business is in.  -->
-				<StackPanel IsEnabled="{Binding HasInteraction, Converter={x:Static utility:CommonConverters.BooleanNot}}" Visibility="{Binding HasPlaces, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+				<StackPanel
+					controls:UiPart.Id="places"
+					IsEnabled="{Binding IsBlocked, Converter={x:Static utility:CommonConverters.BooleanNot}}"
+					Visibility="{Binding HasPlaces, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
 					<TextBlock
 						Margin="0,24,0,8"
 						Style="{StaticResource DisablableTextStyle}"
@@ -568,6 +658,7 @@
 					MinWidth="120"
 					Height="32"
 					Padding="12,0"
+					controls:UiPart.Id="keepGoing"
 					operaEtDies:Hotkeys.Badge="1"
 					Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=Continue}"
 					Content="{Binding ContinueText}" />

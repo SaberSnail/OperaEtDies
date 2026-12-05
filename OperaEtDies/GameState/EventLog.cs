@@ -77,10 +77,25 @@ public sealed class EventLog : NotifyPropertyChangedBase, IWorldObject
 /// <param name="Step">The index of the step in <paramref name="Need"/>'s steps: the "do" step they spent time on, or the
 /// step that failed.</param>
 /// <param name="Cause">For <see cref="LogEntryKind.Failed"/>, why the step failed.</param>
+/// <param name="EventStep">For <see cref="LogEntryKind.Narrated"/>, the "narrate" step, for <see cref="LogEntryKind.Chose"/>,
+/// the "choose" step and the option chosen, and for <see cref="LogEntryKind.Busy"/>, the event's step they spent time on, in
+/// place of <paramref name="Need"/> and <paramref name="Step"/>.</param>
+/// <param name="Roles">With <paramref name="EventStep"/>, the people in the event's roles, by name, which its text can name.</param>
 public sealed record LogEntry(TimePoint Time, LogEntryKind Kind, Person Person, Location Location, Person? Other = null, Location? Place = null, Need? Need = null, int? Step = null,
-	FailCause? Cause = null)
+	FailCause? Cause = null, EventStepRef? EventStep = null, IReadOnlyDictionary<string, Person>? Roles = null)
 {
-	internal LogEntryRecord CreateRecord() => new(Time.SaveToString(), Kind, Person.Id, Location.Id, Other?.Id, Place?.Id, Need?.Id, Step, Cause);
+	internal LogEntryRecord CreateRecord() => new(Time.SaveToString(), Kind, Person.Id, Location.Id, Other?.Id, Place?.Id, Need?.Id, Step, Cause, EventStep?.CreateRecord(),
+		Roles is null || Roles.Count == 0 ? null : Roles.ToDictionary(x => x.Key, x => x.Value.Id, StringComparer.Ordinal));
+
+	/// <summary>
+	/// Whether it's the same as another entry, other than when it happened.
+	/// </summary>
+	public bool IsSameAs(LogEntry other) =>
+		other is not null && Kind == other.Kind && Person == other.Person && Location == other.Location && Other == other.Other && Place == other.Place && Need == other.Need &&
+		Step == other.Step && Cause == other.Cause && EventStep == other.EventStep &&
+		(Roles ?? s_noRoles).Count == (other.Roles ?? s_noRoles).Count && (Roles ?? s_noRoles).All(x => other.Roles!.GetValueOrDefault(x.Key) == x.Value);
+
+	private static readonly Dictionary<string, Person> s_noRoles = [];
 }
 
 /// <summary>
@@ -173,6 +188,17 @@ public enum LogEntryKind
 	/// The player found themselves less covered than they were comfortable with.
 	/// </summary>
 	Exposed,
+
+	/// <summary>
+	/// The player was told the narration of an event's "narrate" step (<see cref="LogEntry.EventStep"/>), or their
+	/// character's thoughts.
+	/// </summary>
+	Narrated,
+
+	/// <summary>
+	/// The player chose an option of an event's "choose" step (<see cref="LogEntry.EventStep"/>).
+	/// </summary>
+	Chose,
 }
 
 /// <summary>
@@ -187,14 +213,28 @@ public sealed record EventLogRecord(WorldId Id, IReadOnlyList<LogEntryRecord> En
 /// The saved form of an entry in the event log.
 /// </summary>
 public sealed record LogEntryRecord(string Time, LogEntryKind Kind, WorldId Person, WorldId Location, WorldId? Other = null, WorldId? Place = null, string? Need = null, int? Step = null,
-	FailCause? Cause = null)
+	FailCause? Cause = null, EventStepRefRecord? EventStep = null, IReadOnlyDictionary<string, WorldId>? Roles = null)
 {
 	internal LogEntry Load(WorldLoader loader, WorldId log)
 	{
 		var need = Need is null ? null : loader.GameData.Schedules.Needs.FirstOrDefault(x => x.Id == Need) ?? throw new SaveLoadException(OurResources.SaveDataNotFound.FormatCurrentCulture("need", Need));
 		if (Step is { } step && (need is null || step < 0 || step >= need.Steps.Count))
 			throw new SaveLoadException(OurResources.SaveLogEntryInvalid.FormatCurrentCulture(log, Time));
+
+		// Narration and choices are of an event's step of their kind, and only they and time spent on an event's step have one.
+		var eventStep = EventStep?.Load(loader, () => new SaveLoadException(OurResources.SaveLogEntryInvalid.FormatCurrentCulture(log, Time)));
+		var isEventStepValid = Kind switch
+		{
+			LogEntryKind.Narrated => eventStep is { Data.Kind: StepKind.Narrate, Option: null },
+			LogEntryKind.Chose => eventStep is { Data.Kind: StepKind.Choose, Option: not null },
+			LogEntryKind.Busy => eventStep is null || (eventStep.Option is null && need is null),
+			_ => eventStep is null,
+		};
+		if (!isEventStepValid || (Roles is not null && eventStep is null))
+			throw new SaveLoadException(OurResources.SaveLogEntryInvalid.FormatCurrentCulture(log, Time));
+
+		var roles = Roles?.ToDictionary(x => x.Key, x => loader.Get<Person>(x.Value), StringComparer.Ordinal);
 		return new LogEntry(loader.LoadTime(Time), Kind, loader.Get<Person>(Person), loader.Get<Location>(Location), Other is { } other ? loader.Get<Person>(other) : null,
-			Place is { } place ? loader.Get<Location>(place) : null, need, Step, Cause);
+			Place is { } place ? loader.Get<Location>(place) : null, need, Step, Cause, eventStep, roles);
 	}
 }

@@ -19,15 +19,15 @@ public sealed class ClothingGeneratorTests
 				Assert.That(person.GetOutfits(OutfitKind.Night).Count(), Is.EqualTo(1), $"Seed {seed}, {person.FullName}");
 				Assert.That(person.GetOutfits(OutfitKind.Nothing).Count(), Is.EqualTo(1), $"Seed {seed}, {person.FullName}");
 
-				var canWork = world.GameData.Outfits.Any(x => x.Kind == OutfitKind.Work && CharacterCondition.IsMet(x.When, person.Traits.GetValueId));
+				var canWork = world.GameData.Outfits.Any(x => x.Kind == OutfitKind.Work && Condition.IsMet(x.When, person));
 				Assert.That(person.GetOutfits(OutfitKind.Work).Count(), Is.EqualTo(canWork ? 1 : 0), $"Seed {seed}, {person.FullName}");
 
 				foreach (var outfit in person.Outfits)
 				{
 					Assert.That(outfit.Template!.Kind, Is.EqualTo(outfit.Kind));
-					Assert.That(CharacterCondition.IsMet(outfit.Template.When, person.Traits.GetValueId), Is.True);
+					Assert.That(Condition.IsMet(outfit.Template.When, person), Is.True);
 					// One piece from each entry, unless the option chosen was nothing, in the order of the entries.
-					var entries = outfit.Template.GetOptions(person.GetConditionValueId);
+					var entries = outfit.Template.GetOptions(person);
 					var ids = outfit.Pieces.Select(x => x.Clothing.Id).ToList();
 					var entryIndexes = ids.Select(id => entries.ToList().FindIndex(x => x.Any(y => y.Clothing == id))).ToList();
 					Assert.That(entryIndexes, Has.All.GreaterThanOrEqualTo(0), $"{person.FullName}, {outfit.Template.Id}");
@@ -96,7 +96,9 @@ public sealed class ClothingGeneratorTests
 	{
 		var world = CreateWorld(0);
 		var templates = world.GameData.CharacterTemplates;
+		// A partlet is underclothing that shows over a low neckline, so outfits with one aren't used here.
 		bool HidesSomething(Person person, OwnedOutfit outfit) =>
+			outfit.Pieces.All(x => x.Clothing.Id != "partlet") &&
 			person.Traits.GetDescription(templates, world.GameData.GetObscuring(outfit.Pieces.Select(x => x.Clothing))) != person.Traits.GetDescription(templates);
 		string Describe(Person person) => person.Clothing.Describe(world.GameData.ClothingSlots, world.GameData.ClothingLayers, world.GameData.ClothingSettings.HidesClothingAt);
 		var person = world.People.First(x => x.GetOutfits(OutfitKind.Everyday).Any(o => HidesSomething(x, o)));

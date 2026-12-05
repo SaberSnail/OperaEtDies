@@ -1,4 +1,5 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
+using GoldenAnvil.Utility;
 using OperaEtDies.Controls.Locations;
 using OperaEtDies.Data;
 using OperaEtDies.GameState;
@@ -42,6 +43,8 @@ public static partial class LogEntryText
 			LogEntryKind.Embarrassed => Fill(OurResources.LogBusy, subject, new LogTextPart(PlayerStepsViewModel.LowerFirst(entry.Person.GameData.ModestySettings.CoverUp.EmbarrassedActivity))),
 			LogEntryKind.WaitingForPrivacy => Fill(OurResources.LogBusy, subject, new LogTextPart(PlayerStepsViewModel.LowerFirst(entry.Person.GameData.ModestySettings.CoverUp.WaitActivity))),
 			LogEntryKind.Exposed => [new LogTextPart(entry.Person.GameData.ModestySettings.CoverUp.Exposed?.Text ?? OurResources.LogExposed)],
+			LogEntryKind.Narrated when entry.EventStep is { } step => GameWorld.DescribeStory(step, entry.Roles, entry.Other).Parts?.Select(x => new LogTextPart(x.Text, Person: x.Person)).ToList() ?? [],
+			LogEntryKind.Chose when entry.EventStep is { } step => [new LogTextPart(OurResources.LogChose.FormatCurrentCulture(GameWorld.DescribeStory(step, entry.Roles, entry.Other).Text))],
 			_ => [new LogTextPart(entry.Kind.ToString())],
 		};
 	}
@@ -86,6 +89,7 @@ public static partial class LogEntryText
 		FailCause.Hours => OurResources.FailCauseHours,
 		FailCause.NoShow => OurResources.FailCauseNoShow,
 		FailCause.Shy => OurResources.FailCauseShy,
+		FailCause.Timeout => OurResources.FailCauseTimeout,
 		_ => OurResources.FailCauseNoOption,
 	};
 
@@ -95,7 +99,9 @@ public static partial class LogEntryText
 	/// </summary>
 	private static IReadOnlyList<LogTextPart> GetActivity(LogEntry entry)
 	{
-		var activity = entry.Need is { } need ? PlayerStepsViewModel.LowerFirst(need.GetActivity(entry.Step, entry.Person.Business?.Profession.Id)) : "";
+		var activity = entry.Need is { } need ? PlayerStepsViewModel.LowerFirst(need.GetActivity(entry.Step, entry.Person.Business?.Profession.Id)) :
+			entry.EventStep is { } step ? PlayerStepsViewModel.LowerFirst(EventRun.FillText(step.Source.GetActivity(step.Step), entry.Other, entry.Roles)) :
+			"";
 		var pieces = activity.Split(ActivityText.PartnerPlaceholder);
 		var parts = new List<LogTextPart>();
 		for (var index = 0; index < pieces.Length; index++)

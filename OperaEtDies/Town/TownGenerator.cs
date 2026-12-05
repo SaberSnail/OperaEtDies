@@ -24,6 +24,8 @@ public static class TownGenerator
 		var count = random.NextInRange(gameData.Village.FamilyCount);
 		for (var index = 0; index < count; index++)
 			families.AddHousehold();
+		foreach (var template in gameData.Households)
+			families.AddDataHousehold(template);
 
 		var (locations, shape, townFeatures) = TownLayout.Create(gameData, random, families.Households, families.Businesses, features);
 		return new GeneratedTown(families.Households, families.Businesses, locations, shape, townFeatures);

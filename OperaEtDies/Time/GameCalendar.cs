@@ -43,6 +43,27 @@ public sealed class GameCalendar : CalendarBase
 	public int StartYear => m_settings.StartYear;
 
 	/// <summary>
+	/// The season a new game starts in, counting from 1, or null for a random one.
+	/// </summary>
+	public int? StartSeason => m_settings.StartSeason is { } id ? IndexOf(m_settings.Seasons, id) : null;
+
+	/// <summary>
+	/// The week of the season a new game starts in, counting from 1, or null for a random one.
+	/// </summary>
+	public int? StartWeek => m_settings.StartWeek is { } id ? IndexOf(m_settings.Weeks, id) : null;
+
+	private static int? IndexOf<T>(IReadOnlyList<T> items, string id) where T : IIdentified
+	{
+		for (var index = 0; index < items.Count; index++)
+		{
+			if (items[index]?.Id == id)
+				return index + 1;
+		}
+
+		return null;
+	}
+
+	/// <summary>
 	/// The parts of the day, in order of the hour they start at.
 	/// </summary>
 	public IReadOnlyList<CalendarDayPart> DayParts => m_settings.DayParts;

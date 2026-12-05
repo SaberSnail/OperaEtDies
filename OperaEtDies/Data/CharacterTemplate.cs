@@ -38,7 +38,7 @@ public sealed class CharacterTemplateVariant
 	/// <summary>
 	/// A condition on what can be seen of the character that must be met to use this variant.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The template. Unlike a template without variants, it can be empty.

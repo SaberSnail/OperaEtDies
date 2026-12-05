@@ -43,7 +43,7 @@ public sealed class ClothingData
 	/// <summary>
 	/// Gets the conditions of the outfits, with where each one is.
 	/// </summary>
-	internal IEnumerable<(string Path, CharacterCondition Condition)> GetConditions() =>
+	internal IEnumerable<(string Path, Condition Condition)> GetConditions() =>
 		Outfits.OfType<Outfit>().Where(x => x.When is not null).Select(x => ($"outfits[{x.Id}].when", x.When!))
 			.Concat(Outfits.OfType<Outfit>().SelectMany(outfit => (outfit.Clothing ?? []).SelectMany((entry, index) => (entry?.Options ?? []).Select((option, optionIndex) => (option, Path: $"outfits[{outfit.Id}].clothing[{index}].options[{optionIndex}].when")))
 				.Where(x => x.option?.When is not null).Select(x => (x.Path, x.option.When!))))
@@ -75,9 +75,9 @@ public sealed class ClothingData
 				errors.Add(OurResources.DataValueMissing.FormatCurrentCulture($"clothingColors[{color.Id}].article"));
 		}
 
-		// Each piece of clothing with colors gets them from the clothing colors.
-		if (Colors.Count == 0 && Items.Any(x => x?.Colors is { Count: > 0 }))
-			errors.Add(OurResources.DataListEmpty.FormatCurrentCulture("clothingColors"));
+		// Each piece of clothing with colors gets them from the clothing colors that can be chosen at random.
+		if (!Colors.Any(x => x is { Random: true }) && Items.Any(x => x?.Colors is { Count: > 0 }))
+			errors.Add(OurResources.ClothingColorsNoneRandom);
 
 		var slotIds = Slots.Where(IsIdentified).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
 		var layerIds = Layers.Where(IsIdentified).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
@@ -88,8 +88,12 @@ public sealed class ClothingData
 		var items = new Dictionary<string, ClothingItem>(StringComparer.Ordinal);
 		foreach (var item in Items.Where(IsIdentified))
 			items.TryAdd(item.Id, item);
+		var colorIds = Colors.Where(IsIdentified).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
 		foreach (var outfit in Outfits.Where(IsIdentified))
+		{
 			errors.AddRange(ValidateOutfit(outfit, items));
+			errors.AddRange(ValidateOutfitColors(outfit, items, colorIds));
+		}
 
 		errors.AddRange((Modesty ?? ModestySettings.None).Validate());
 		foreach (var rule in ModestyRules.Where(IsIdentified))
@@ -184,6 +188,43 @@ public sealed class ClothingData
 
 		foreach (var error in ValidateSlotValues($"{path}.coverage", item.Coverage ?? new Dictionary<string, int>(), slotIds, 0))
 			yield return error;
+	}
+
+	/// <summary>
+	/// Checks the colors an outfit gives its clothing: each for clothing the outfit can hold, by its color names, with
+	/// clothing colors.
+	/// </summary>
+	private static IEnumerable<string> ValidateOutfitColors(Outfit outfit, IReadOnlyDictionary<string, ClothingItem> items, IReadOnlySet<string> colorIds)
+	{
+		var path = $"outfits[{outfit.Id}].colors";
+		if (outfit.Colors is not { } colors)
+			yield break;
+		if (colors.Count == 0)
+			yield return OurResources.DataListEmpty.FormatCurrentCulture(path);
+		var held = outfit.GetAllClothingIds().ToHashSet(StringComparer.Ordinal);
+		foreach (var (clothingId, names) in colors)
+		{
+			var clothingPath = $"{path}.{clothingId}";
+			if (!held.Contains(clothingId))
+			{
+				yield return OurResources.OutfitColorsClothingNotInOutfit.FormatCurrentCulture(path, clothingId);
+			}
+			else if (names is null || names.Count == 0)
+			{
+				yield return OurResources.DataListEmpty.FormatCurrentCulture(clothingPath);
+			}
+			else
+			{
+				var item = items.GetValueOrDefault(clothingId);
+				foreach (var (name, colorId) in names)
+				{
+					if (item is not null && !item.Colors.Contains(name, StringComparer.Ordinal))
+						yield return OurResources.OutfitColorsNameUnknown.FormatCurrentCulture(clothingPath, name, clothingId);
+					if (!colorIds.Contains(colorId ?? ""))
+						yield return OurResources.DataIdUnknown.FormatCurrentCulture($"{clothingPath}.{name}", colorId, "clothingColors");
+				}
+			}
+		}
 	}
 
 	private static IEnumerable<string> ValidateOutfit(Outfit outfit, IReadOnlyDictionary<string, ClothingItem> items)

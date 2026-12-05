@@ -7,6 +7,7 @@
 		<ResourceDictionary Source="Characters/CharacterView.xaml" />
 		<ResourceDictionary Source="Clothing/ClothingView.xaml" />
 		<ResourceDictionary Source="Conversation/ConversationView.xaml" />
+		<ResourceDictionary Source="Developer/DeveloperView.xaml" />
 		<ResourceDictionary Source="Game/GameScreenView.xaml" />
 		<ResourceDictionary Source="LoadGame/LoadGameView.xaml" />
 		<ResourceDictionary Source="Loading/LoadingScreenView.xaml" />

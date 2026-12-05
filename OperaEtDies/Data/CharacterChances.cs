@@ -14,13 +14,13 @@ public static class CharacterChances
 	/// lowest chance. An integer property's values are reported together. The range of an integer property for a role comes
 	/// from <paramref name="getRange"/> if given.
 	/// </summary>
-	public static IReadOnlyList<string> GetLowChanceWarnings(IReadOnlyList<CharacterProperty> properties, FrequencyChances frequencyChances, double threshold, Func<CharacterProperty, CharacterRole, IntegerRange>? getRange = null)
+	public static IReadOnlyList<string> GetLowChanceWarnings(IReadOnlyList<CharacterProperty> properties, FrequencyChances frequencyChances, double threshold, Func<CharacterProperty, CharacterKind, IntegerRange>? getRange = null)
 	{
 		var warnings = new List<string>();
 		var propertiesById = properties.ToDictionary(x => x.Id, StringComparer.Ordinal);
-		foreach (var role in CharacterData.Roles)
+		foreach (var role in CharacterData.Kinds)
 		{
-			var roleName = CharacterData.GetRoleName(role);
+			var roleName = CharacterData.GetKindName(role);
 
 			// The lowest chance of each value list value, and the condition values that give it. Validation makes sure
 			// there aren't too many combinations to check.
@@ -30,11 +30,11 @@ public static class CharacterChances
 				var conditionProperties = CharacterData.GetConditionClosure(properties, property.GetConditionPropertyIds());
 				foreach (var combination in CharacterData.GetConditionCombinations(conditionProperties, role) ?? [])
 				{
-					string? GetValueId(string id) => combination.GetValueOrDefault(id);
-					if (property.HasValue(role, GetValueId))
+					var subject = new ConditionSubject(id => combination.GetValueOrDefault(id));
+					if (property.HasValue(role, subject))
 					{
-						var options = property.GetOptions(role, GetValueId);
-						var chances = property.GetChances(options, frequencyChances, GetValueId);
+						var options = property.GetOptions(role, subject);
+						var chances = property.GetChances(options, frequencyChances, subject);
 						for (var index = 0; index < options.Count; index++)
 						{
 							var key = (property.Id, options[index].Id);
@@ -80,7 +80,7 @@ public static class CharacterChances
 	/// <summary>
 	/// Gets each list of defaults a string property can pick from for the role, with the condition that picks it.
 	/// </summary>
-	private static IEnumerable<(IReadOnlyList<WeightedString> Values, string Condition)> GetDefaultLists(CharacterProperty property, CharacterRole role, IReadOnlyDictionary<string, CharacterProperty> propertiesById)
+	private static IEnumerable<(IReadOnlyList<WeightedString> Values, string Condition)> GetDefaultLists(CharacterProperty property, CharacterKind role, IReadOnlyDictionary<string, CharacterProperty> propertiesById)
 	{
 		var defaults = property.GetDefaults(role);
 		if (defaults?.Values is { } values)

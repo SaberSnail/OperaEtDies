@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text;
 using OperaEtDies.Reports;
 
@@ -41,6 +41,8 @@ public sealed class CommandLineOptions
 		IsDeveloper = HasArgument(args, DeveloperArgument),
 		ResetSettings = HasArgument(args, ResetSettingsArgument),
 		IsVillageReport = VillageReport.IsRequested(args),
+		StartOptions = GameStartOptions.Parse(args, out var startOptionsError),
+		StartOptionsError = startOptionsError,
 	};
 
 	/// <summary>
@@ -72,6 +74,16 @@ public sealed class CommandLineOptions
 	public bool IsVillageReport { get; init; }
 
 	/// <summary>
+	/// The options that set up new games for testing, or null if one of them is invalid.
+	/// </summary>
+	public GameStartOptions? StartOptions { get; init; }
+
+	/// <summary>
+	/// What's wrong with the options that set up new games, or null if nothing is.
+	/// </summary>
+	public string? StartOptionsError { get; init; }
+
+	/// <summary>
 	/// Gets the list of options, each with a short explanation.
 	/// </summary>
 	public static string GetHelpText()
@@ -83,13 +95,20 @@ public sealed class CommandLineOptions
 			($"{ModArgument} <folder>", OurResources.CommandLineMod),
 			(DeveloperArgument, OurResources.CommandLineDeveloper),
 			(ResetSettingsArgument, OurResources.CommandLineResetSettings),
+			(GameStartOptions.NewGameArgument, OurResources.CommandLineNewGame),
+			($"{GameStartOptions.SeedArgument} <number>", OurResources.CommandLineSeed),
+			(GameStartOptions.SkipTutorialArgument, OurResources.CommandLineSkipTutorial),
+			($"{GameStartOptions.PassArgument} <event>", OurResources.CommandLinePass),
+			($"{GameStartOptions.SetArgument} <target.property[=value]>", OurResources.CommandLineSet),
+			($"{GameStartOptions.AdvanceArgument} <day@time>", OurResources.CommandLineAdvance),
+			($"{GameStartOptions.FireArgument} <event>", OurResources.CommandLineFire),
 			($"{VillageReport.Argument} <count>", OurResources.CommandLineGenerateVillages),
-			($"{VillageReport.SeedArgument} <number>", OurResources.CommandLineSeed),
 			($"{VillageReport.PortraitsArgument} <folder>", OurResources.CommandLinePortraits),
 			(VillageReport.PortraitsAtWorkArgument, OurResources.CommandLinePortraitsAtWork),
 			($"{VillageReport.PortraitsSkyArgument} <sky>", OurResources.CommandLinePortraitsSky),
 			(VillageReport.ThroughSaveArgument, OurResources.CommandLineThroughSave),
 			($"{VillageReport.SimulateDaysArgument} <days>", OurResources.CommandLineSimulateDays),
+			(VillageReport.PlayTutorialArgument, OurResources.CommandLinePlayTutorial),
 		];
 
 		var width = options.Max(x => x.Option.Length) + 2;

@@ -36,6 +36,23 @@ public sealed class ConversationViewModelTests
 	}
 
 	[Test]
+	public void AskingIsReportedOnceAnswered()
+	{
+		// Asking what they're doing names the one talked with, and asking whether they've seen someone names the one asked
+		// about, so the tutorial can wait for the player to ask after a particular person.
+		var (world, person) = TalkingTests.CreateWorldWithSomeoneHere();
+		using var timeRunner = new TimeRunner(world, settings: null);
+		var reported = new List<(string Id, Person? Other)>();
+		var viewModel = new ConversationViewModel(person, world, timeRunner, (id, other) => reported.Add((id, other)));
+
+		viewModel.AskWhatDoing();
+		var subject = viewModel.Subjects[^1];
+		viewModel.SelectedSubject = subject;
+		viewModel.AskAbout();
+		Assert.That(reported, Is.EqualTo(new[] { (UiParts.AskDoing, (Person?) person), (UiParts.AskAbout, subject) }));
+	}
+
+	[Test]
 	public void TheNextAskStepCanBeAsked()
 	{
 		var (world, person) = TalkingTests.CreateWorldWithSomeoneHere();

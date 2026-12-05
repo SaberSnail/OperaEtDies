@@ -105,7 +105,7 @@ public sealed class CharacterChancesTests
 				],
 			},
 			TestData.CreateLocationList(), TestData.CreateProfessionList(), TestData.CreateFamilySettings(), TestData.CreateRelationshipSettings(), TestData.CreateCalendarSettings());
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 
 		var mediumCount = 0;
 		for (var i = 0; i < 2000; i++)

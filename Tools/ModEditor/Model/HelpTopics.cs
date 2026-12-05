@@ -17,16 +17,15 @@ public static partial class HelpTopics
 	public static IReadOnlyDictionary<Type, string> Headings { get; } = new Dictionary<Type, string>
 	{
 		[typeof(GameInfo)] = "Game",
+		[typeof(GameEvent)] = "Event",
 		[typeof(CharacterPropertyOption)] = "Character Value",
-		[typeof(CharacterRoleSettings)] = "Role Settings",
 		[typeof(CharacterTemplateVariant)] = "Template Variant",
-		[typeof(CharacterCondition)] = "Condition",
 		[typeof(WeightShape)] = "Shape",
 		[typeof(WeightedString)] = "Weighted Value",
 		[typeof(ProfessionBusiness)] = "Business",
 		[typeof(FamilySettings)] = "Families",
 		[typeof(FamilyHeadSettings)] = "Head",
-		[typeof(FamilyWifeSettings)] = "Wife",
+		[typeof(FamilySpouseSettings)] = "Spouse",
 		[typeof(FamilyChildSettings)] = "Children",
 		[typeof(FamilyElderSettings)] = "Elder",
 		[typeof(ParentAgeSettings)] = "Parent Age",

@@ -1,4 +1,4 @@
-using OperaEtDies.Characters;
+﻿using OperaEtDies.Characters;
 using OperaEtDies.Data;
 using OperaEtDies.Utility.Random;
 
@@ -50,18 +50,18 @@ internal static class TestData
 		[
 			new Need { Id = "fatigue", Title = "Fatigue", Icon = "icon", Category = NeedCategory.Personal, Role = ScheduleSettings.SleepRole, Activity = "Sleeping", Hours = Hours(21, 4),
 				StepSettings = [GoTo(Home), new Step { Kind = StepKind.Dress, Outfit = OutfitKind.Night, OnFail = new StepFailure { Any = new StepFailureResult(StepFailureKind.Next) } }, new Step { Kind = StepKind.Do, Player = new StepPlayer { Title = "Sleep", Result = "You slept" } }, Undress(OutfitKind.Night)],
-				Level = new LevelNeedSettings { PerHour = 6, SatisfyPerHour = 12, UrgentFrom = 85, Levels = [new NeedLevel { Minimum = 0, Title = "Rested" }, new NeedLevel { Minimum = 50, Title = "Tired" }] } },
+				Level = new LevelNeedSettings { PerHour = 6, SatisfyPerHour = 12, UrgentFrom = 85, Levels = [new NeedLevel { Id = "rested", Minimum = 0, Title = "Rested" }, new NeedLevel { Id = "tired", Minimum = 50, Title = "Tired" }] } },
 			new Need { Id = "hunger", Title = "Hunger", Icon = "icon", Category = NeedCategory.Personal, PlaceSetting = Home, Hours = Hours(5, 22),
 				Level = new LevelNeedSettings { PerHour = 10, SatisfyPerHour = 200, WakeUrgency = 90, StartLevel = Range(10, 40) } },
 			new Need { Id = "restlessness", Title = "Restlessness", Icon = "icon", Category = NeedCategory.Personal, PlaceSetting = Quarters(false, "square", "landmark"), Hours = Hours(9, 22),
 				Level = new LevelNeedSettings { PerHour = 5, SatisfyPerHour = 60, PausedBy = ["fatigue"], StartLevel = Range(0, 50) } },
-			new Need { Id = "socializing", Title = "Socializing", Icon = "icon", Category = NeedCategory.Personal, Role = ScheduleSettings.SocializingRole, Activity = "Chatting", StepSettings = [new Step { Kind = StepKind.Seek, Who = new StepWho { Friends = true }, Minutes = Amount(15) }], Hours = Hours(7, 21),
+			new Need { Id = "socializing", Title = "Socializing", Icon = "icon", Category = NeedCategory.Personal, Role = ScheduleSettings.SocializingRole, Activity = "Chatting", StepSettings = [new Step { Kind = StepKind.Seek, Who = new Condition { Other = new CharacterCheck { Flags = new Dictionary<string, bool> { [Condition.FriendFlag] = true } } }, Minutes = Amount(15) }], Hours = Hours(7, 21),
 				Level = new LevelNeedSettings { PerHour = 2, SatisfyPerHour = 60, PausedBy = ["fatigue"] } },
 			new Need { Id = "work", Title = "Work", Icon = "icon", Category = NeedCategory.Work,
-				StepSettings = [GoTo(Home, new StepCondition { OutfitAtHome = OutfitKind.Work }), new Step { Kind = StepKind.Take, ItemKind = StepItemKind.Clothing, From = StepItemPlace.Wardrobe, Outfit = OutfitKind.Work, Bundle = Bundle("workClothes", "Work clothes"), When = new StepCondition { OutfitAtHome = OutfitKind.Work } },
+				StepSettings = [GoTo(Home, new Condition { Steps = new StepsCheck { OutfitAtHome = OutfitKind.Work } }), new Step { Kind = StepKind.Take, ItemKind = StepItemKind.Clothing, From = StepItemPlace.Wardrobe, Outfit = OutfitKind.Work, Bundle = Bundle("workClothes", "Work clothes"), When = new Condition { Steps = new StepsCheck { OutfitAtHome = OutfitKind.Work } } },
 					GoTo(new SchedulePlace { Kind = NeedPlace.Workplace }), new Step { Kind = StepKind.Dress, Outfit = OutfitKind.Work, OnFail = new StepFailure { Any = new StepFailureResult(StepFailureKind.Next) } },
 					new Step { Kind = StepKind.Repeat, Reconsider = true, Steps = [new Step { Kind = StepKind.Do, Minutes = Amount(60), MeetsQuota = true, AtWork = true, Player = new StepPlayer { Title = "Work", Result = "You worked" } }] },
-					Undress(OutfitKind.Work, new StepCondition { DoneForToday = true })],
+					Undress(OutfitKind.Work, new Condition { Steps = new StepsCheck { DoneForToday = true } })],
 				Hours = new Hours { Start = 6, End = 19, Days = ["day1", "day2", "day3", "day4", "day5", "day6"], OnSpecialDays = false },
 				Quota = new QuotaNeedSettings { Lead = 300, Time = new QuotaTime { Minutes = Amount(480), Shift = 480 } } },
 			new Need { Id = "upkeep", Title = "Upkeep", Icon = "icon", Category = NeedCategory.Household, Hours = Hours(6, 21),
@@ -90,8 +90,8 @@ internal static class TestData
 					GoTo(Home, player: new StepPlayer { Text = Text("Go home.") }), new Step { Kind = StepKind.Put, Bundle = Bundle("shopping"), Player = new StepPlayer { Title = "Put it away", Result = "You put it away" } }, new Step { Kind = StepKind.CountRun }],
 				Quota = new QuotaNeedSettings { Lead = 300, SharedByFamily = true, Runs = Amount(1) } },
 		];
-		settings.TravelTimeFactors = [new TravelTimeFactor { Id = "infirm", When = Condition("profession", "infirm"), Factor = 2 }];
-		settings.UrgencyFactors = [new UrgencyFactor { Id = "homemaker", When = Condition("profession", "homemaker"), Needs = ["upkeep", "water", "mending", "laundry", "market"], Factor = 3 }];
+		settings.TravelTimeFactors = [new TravelTimeFactor { Id = "infirm", When = HasValue("profession", "infirm"), Factor = 2 }];
+		settings.UrgencyFactors = [new UrgencyFactor { Id = "homemaker", When = HasValue("profession", "homemaker"), Needs = ["upkeep", "water", "mending", "laundry", "market"], Factor = 3 }];
 		return settings;
 	}
 
@@ -114,7 +114,7 @@ internal static class TestData
 	/// <summary>
 	/// Creates a step going to a place.
 	/// </summary>
-	public static Step GoTo(SchedulePlace place, StepCondition? when = null, StepPlayer? player = null) => new() { Kind = StepKind.GoTo, Place = place, When = when, Player = player };
+	public static Step GoTo(SchedulePlace place, Condition? when = null, StepPlayer? player = null) => new() { Kind = StepKind.GoTo, Place = place, When = when, Player = player };
 
 	/// <summary>
 	/// Creates a step spending a set time.
@@ -146,7 +146,7 @@ internal static class TestData
 	/// <summary>
 	/// Creates a step changing out of an outfit of a kind.
 	/// </summary>
-	public static Step Undress(OutfitKind outfit, StepCondition? when = null) => new() { Kind = StepKind.Undress, Outfit = outfit, When = when };
+	public static Step Undress(OutfitKind outfit, Condition? when = null) => new() { Kind = StepKind.Undress, Outfit = outfit, When = when };
 
 	/// <summary>
 	/// Creates an amount, with an amount for each family member if given.
@@ -173,9 +173,7 @@ internal static class TestData
 		try
 		{
 			IReadOnlyList<T> List<T>(string name) => root.TryGetPropertyValue(name, out var node) ? System.Text.Json.JsonSerializer.Deserialize<List<T>>(node, JsonDataLoader.Options)! : [];
-			// Only what the clothing obscures matters to the character data.
-			var obscurers = root.TryGetPropertyValue("clothing", out var clothing) ? clothing!.AsArray().Select(x => (IReadOnlyDictionary<string, int>) System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(x!["obscures"], JsonDataLoader.Options)!).ToList() : [];
-			data = new CharacterData { Properties = List<CharacterProperty>("properties"), Templates = List<CharacterTemplate>("templates"), Obscurers = obscurers };
+			data = new CharacterData { Properties = List<CharacterProperty>("properties"), Templates = List<CharacterTemplate>("templates") };
 		}
 		catch (System.Text.Json.JsonException e)
 		{
@@ -197,8 +195,19 @@ internal static class TestData
 		Templates = CreateTemplates(
 			"{firstName} {lastName}",
 			"{fullName} is a {gender.noun} of {age}. {gender.pronoun:first_upper} is {height.description} and {weight.description}, and works as {profession.description}."),
+		OtherProperties =
+		[
+			new CharacterProperty { Id = "knightArrived", Title = "Knight arrived", Type = CharacterPropertyType.Flag, On = PropertyOwner.World },
+			new CharacterProperty { Id = "tribute", Title = "Tribute", Type = CharacterPropertyType.Integer, On = PropertyOwner.World },
+			new CharacterProperty
+			{
+				Id = "mood", Title = "Mood", Type = CharacterPropertyType.ValueList, On = PropertyOwner.Location,
+				Values = [CreateOption("calm", Frequency.Common), CreateOption("tense", Frequency.Common)],
+			},
+		],
 		Properties =
 		[
+			new CharacterProperty { Id = "takenToKeep", Title = "Taken to the keep", Type = CharacterPropertyType.Flag, SetByGame = true },
 			new CharacterProperty
 			{
 				Id = "gender",
@@ -210,7 +219,7 @@ internal static class TestData
 					WithRole(CreateOption("male", Frequency.Common, ("noun", "man"), ("pronoun", "he"))),
 					WithRole(CreateOption("female", Frequency.Common, ("noun", "woman"), ("pronoun", "she"))),
 				],
-				Player = new CharacterRoleSettings { Values = ["male"] },
+				Player = new CharacterKindSettings { Values = ["male"] },
 			},
 			new CharacterProperty
 			{
@@ -219,7 +228,7 @@ internal static class TestData
 				Title = "Profession",
 				Type = CharacterPropertyType.ValueList,
 				Values = CreateProfessionList().Professions.Select(x => x.ToOption()).ToList(),
-				Player = new CharacterRoleSettings { Values = ["smith", "miller"] },
+				Player = new CharacterKindSettings { Values = ["smith", "miller"] },
 			},
 			new CharacterProperty
 			{
@@ -245,7 +254,7 @@ internal static class TestData
 				Role = "headRelation",
 				Title = "Head Relation",
 				Type = CharacterPropertyType.ValueList,
-				Values = new[] { "self", "husband", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw" }.Select(x => WithRole(CreateOption(x, Frequency.Common))).ToList(),
+				Values = new[] { "self", "spouse", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw" }.Select(x => WithRole(CreateOption(x, Frequency.Common))).ToList(),
 				SetByGame = true,
 			},
 			new CharacterProperty
@@ -378,7 +387,7 @@ internal static class TestData
 					Id = CharacterData.DescriptionTemplateId,
 					Variants =
 					[
-						new CharacterTemplateVariant { When = Condition("gender", "male"), Template = "{build.description} with {beard.description}" },
+						new CharacterTemplateVariant { When = HasValue("gender", "male"), Template = "{build.description} with {beard.description}" },
 						new CharacterTemplateVariant { Template = "{build.description}" },
 					],
 				},
@@ -399,8 +408,8 @@ internal static class TestData
 					Type = CharacterPropertyType.ValueList,
 					Values =
 					[
-						CreateOption("brawny", Frequency.Common, Condition("gender", "male"), ("description", "brawny")),
-						CreateOption("slender", Frequency.Common, Condition("gender", "female"), ("description", "slender")),
+						CreateOption("brawny", Frequency.Common, HasValue("gender", "male"), ("description", "brawny")),
+						CreateOption("slender", Frequency.Common, HasValue("gender", "female"), ("description", "slender")),
 						CreateOption("wiry", Frequency.Uncommon, null, ("description", "wiry")),
 					],
 				},
@@ -409,7 +418,7 @@ internal static class TestData
 					Id = "beard",
 					Title = "Beard",
 					Type = CharacterPropertyType.ValueList,
-					When = Condition("gender", "male"),
+					When = HasValue("gender", "male"),
 					Values = [CreateOption("full", Frequency.Common, ("description", "a full beard")), CreateOption("none", Frequency.Uncommon, ("description", "no beard"))],
 				},
 			],
@@ -421,25 +430,25 @@ internal static class TestData
 		CreateCalendarSettings());
 
 	/// <summary>
-	/// Creates a condition that one property has one of the given values.
+	/// Creates a condition that the character's property has one of the given values.
 	/// </summary>
-	public static CharacterCondition Condition(string propertyId, params string[] valueIds) =>
-		new() { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds } };
-
-	/// <summary>
-	/// Creates a portrait layer's condition: one of the given values of one property.
-	/// </summary>
-	public static PortraitCondition PortraitCondition(string propertyId, params string[] valueIds) =>
-		new() { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds } };
+	public static Condition HasValue(string propertyId, params string[] valueIds) =>
+		new() { Self = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds } } };
 
 	/// <summary>
 	/// Creates who a step talks with or looks for: people with one of the given values of one property.
 	/// </summary>
-	public static StepWho Who(string propertyId, params string[] valueIds) =>
-		new() { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds } };
+	public static Condition Who(string propertyId, params string[] valueIds) =>
+		new() { Other = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds } } };
 
-	private static CharacterCondition Both(string propertyId, string[] valueIds, string otherPropertyId, string otherValueId) =>
-		new() { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds, [otherPropertyId] = [otherValueId] } };
+	/// <summary>
+	/// Creates who a step talks with or looks for: people in the household of the person taking the step, or not.
+	/// </summary>
+	public static Condition InHousehold(bool isMember) =>
+		new() { Other = new CharacterCheck { Flags = new Dictionary<string, bool> { [OperaEtDies.Data.Condition.HouseholdFlag] = isMember } } };
+
+	private static Condition Both(string propertyId, string[] valueIds, string otherPropertyId, string otherValueId) =>
+		new() { Self = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [propertyId] = valueIds, [otherPropertyId] = [otherValueId] } } };
 
 	public static CharacterTraits CreatePlayerTraits(GameData gameData) => CreateTraits(gameData, "male", "John", "Smith", "smith", "tall", "slim", 40);
 
@@ -525,17 +534,17 @@ internal static class TestData
 			{
 				Id = "homemaker",
 				Role = "homemaker",
-				Player = false,
+				AvailableTo = [ProfessionAvailability.Resident],
 				Title = "Homemaker",
 				Frequency = new FrequencyLevel(Frequency.VeryRare),
-				When = Condition("gender", "female"),
+				When = HasValue("gender", "female"),
 				Text = new Dictionary<string, string> { ["description"] = "a homemaker" },
 			},
 			new Profession
 			{
 				Id = "infirm",
 				Role = "infirm",
-				Player = false,
+				AvailableTo = [ProfessionAvailability.Resident],
 				Title = "Infirm",
 				Frequency = new FrequencyLevel(Frequency.VeryRare),
 				Text = new Dictionary<string, string> { ["description"] = "infirm" },
@@ -589,9 +598,9 @@ internal static class TestData
 			FemaleMinWealth = WealthLevel.Low,
 			Age = new IntegerRange { Minimum = 25, Maximum = 60, Shape = new WeightShape { Peak = ShapePeak.Middle, MostWithin = 6 } },
 		},
-		Wife = new FamilyWifeSettings
+		Spouse = new FamilySpouseSettings
 		{
-			Chance = 80,
+			Chance = new GenderChances { Male = 80, Female = 50 },
 			AgeDifference = new IntegerRange { Minimum = -10, Maximum = 4, Shape = new WeightShape { Peak = ShapePeak.Middle, MostWithin = 3 } },
 		},
 		Children = new FamilyChildSettings
@@ -637,7 +646,8 @@ internal static class TestData
 		Levels = [new RelationshipLevel { Minimum = 0, Title = "Cold" }, new RelationshipLevel { Minimum = 40, Title = "Friendly" }, new RelationshipLevel { Minimum = 70, Title = "Friend" }],
 		PlayerRelations =
 		[
-			new PlayerRelation { When = Condition("headRelation", "husband"), Title = "wife" },
+			new PlayerRelation { When = Both("headRelation", ["spouse"], "gender", "male"), Title = "husband" },
+			new PlayerRelation { When = Both("headRelation", ["spouse"], "gender", "female"), Title = "wife" },
 			new PlayerRelation { When = Both("headRelation", ["father", "mother"], "gender", "male"), Title = "son" },
 			new PlayerRelation { When = Both("headRelation", ["father", "mother"], "gender", "female"), Title = "daughter" },
 			new PlayerRelation { When = Both("headRelation", ["son", "daughter", "sonInLaw", "daughterInLaw"], "gender", "male"), Title = "father" },
@@ -654,7 +664,12 @@ internal static class TestData
 	/// Creates the descriptions of a location.
 	/// </summary>
 	public static LocationDescription Describe(string short1, string medium, params string[] paragraphs) =>
-		new() { Short = Text(short1), Medium = Text(medium), Long = paragraphs.Select(Text).ToList() };
+		new() { Short = Text(short1), Medium = [DescriptionText(medium)], Long = paragraphs.Select(x => DescriptionText(x)).ToList() };
+
+	/// <summary>
+	/// Creates text in a location's description, written by AI, shown when the condition is met.
+	/// </summary>
+	public static DescriptionText DescriptionText(string text, Condition? when = null) => new() { Text = text, Ai = true, When = when };
 
 	/// <summary>
 	/// Creates a copy of a value whose role is its id, for the properties whose values the engine finds by role.
@@ -672,7 +687,7 @@ internal static class TestData
 	private static CharacterPropertyOption CreateOption(string id, Frequency frequency, params (string Name, string Text)[] text) =>
 		CreateOption(id, frequency, null, text);
 
-	private static CharacterPropertyOption CreateOption(string id, Frequency frequency, CharacterCondition? when, params (string Name, string Text)[] text) => new()
+	private static CharacterPropertyOption CreateOption(string id, Frequency frequency, Condition? when, params (string Name, string Text)[] text) => new()
 	{
 		Id = id,
 		Title = $"{id} title",

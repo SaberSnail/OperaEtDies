@@ -1,7 +1,8 @@
 namespace OperaEtDies.Data;
 
 /// <summary>
-/// One of the properties that describe a character, such as a name or an age.
+/// A value that describes a character, such as a name or an age, or that the game keeps on each location or on the world,
+/// such as whether something in the story has happened.
 /// </summary>
 public sealed class CharacterProperty : IIdentified
 {
@@ -12,6 +13,12 @@ public sealed class CharacterProperty : IIdentified
 	public required CharacterPropertyType Type { get; init; }
 
 	/// <summary>
+	/// What the property is a value of: each character, each location, or the world. Only character properties are
+	/// chosen for characters; the others start without a value (or at 0, for integers) until the game sets them.
+	/// </summary>
+	public PropertyOwner On { get; init; }
+
+	/// <summary>
 	/// What the engine uses the property for, such as the gender, or null for none. The property with the profession role
 	/// takes its values from the professions.
 	/// </summary>
@@ -20,7 +27,7 @@ public sealed class CharacterProperty : IIdentified
 	/// <summary>
 	/// A condition on other properties that must be met for a character to have this property.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The id of the property this one comes right after when properties are listed, such as a last name right after
@@ -79,12 +86,12 @@ public sealed class CharacterProperty : IIdentified
 	/// <summary>
 	/// Settings that replace the ones above for the player.
 	/// </summary>
-	public CharacterRoleSettings? Player { get; init; }
+	public CharacterKindSettings? Player { get; init; }
 
 	/// <summary>
 	/// Settings that replace the ones above for non-player characters.
 	/// </summary>
-	public CharacterRoleSettings? Npc { get; init; }
+	public CharacterKindSettings? Npc { get; init; }
 
 	/// <summary>
 	/// The ids of the clothing slots (regions of the body) the property shows on. Clothing hides a value when it covers
@@ -102,13 +109,6 @@ public sealed class CharacterProperty : IIdentified
 	/// Creates a copy of the property with the given values.
 	/// </summary>
 	internal CharacterProperty WithValues(IReadOnlyList<CharacterPropertyOption> values) => Copy(values, true, Defaults, Player, Npc);
-
-	/// <summary>
-	/// Creates a copy of the property that allows every value for the role.
-	/// </summary>
-	internal CharacterProperty WithAllValuesFor(CharacterRole role) => role == CharacterRole.Player
-		? Copy(Values, HasSourceValues, Defaults, Player?.WithoutValues(), Npc)
-		: Copy(Values, HasSourceValues, Defaults, Player, Npc?.WithoutValues());
 
 	/// <summary>
 	/// Creates a copy of a string property whose defaults are keyed by one of the given properties, with the values for
@@ -133,11 +133,12 @@ public sealed class CharacterProperty : IIdentified
 			: Copy(Values, HasSourceValues, defaults, Player?.WithDefaults(playerDefaults), Npc?.WithDefaults(npcDefaults));
 	}
 
-	private CharacterProperty Copy(IReadOnlyList<CharacterPropertyOption>? values, bool hasSourceValues, StringDefaults? defaults, CharacterRoleSettings? player, CharacterRoleSettings? npc) => new()
+	private CharacterProperty Copy(IReadOnlyList<CharacterPropertyOption>? values, bool hasSourceValues, StringDefaults? defaults, CharacterKindSettings? player, CharacterKindSettings? npc) => new()
 	{
 		Id = Id,
 		Title = Title,
 		Type = Type,
+		On = On,
 		When = When,
 		Follows = Follows,
 		SetByGame = SetByGame,
@@ -155,22 +156,24 @@ public sealed class CharacterProperty : IIdentified
 		Form = Form,
 	};
 
-	public CharacterRoleSettings? GetRoleSettings(CharacterRole role) => role switch
+	public CharacterKindSettings? GetKindSettings(CharacterKind role) => role switch
 	{
-		CharacterRole.Player => Player,
-		CharacterRole.Npc => Npc,
+		CharacterKind.Player => Player,
+		CharacterKind.Npc => Npc,
 		_ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
 	};
 
 	/// <summary>
 	/// Gets the values a value list property can have for the role, in the order they were defined.
 	/// </summary>
-	public IReadOnlyList<CharacterPropertyOption> GetOptions(CharacterRole role)
+	public IReadOnlyList<CharacterPropertyOption> GetOptions(CharacterKind role)
 	{
 		IReadOnlyList<CharacterPropertyOption> options = Values ?? [];
-		if (role == CharacterRole.Player && options.Any(x => x is { IsPlayerAllowed: false }))
+		if (role == CharacterKind.Player && options.Any(x => x is { IsPlayerAllowed: false }))
 			options = options.Where(x => x is null || x.IsPlayerAllowed).ToList();
-		if (GetRoleSettings(role)?.Values is { } allowedIds)
+		if (role == CharacterKind.Npc && options.Any(x => x is { IsResidentAllowed: false }))
+			options = options.Where(x => x is null || x.IsResidentAllowed).ToList();
+		if (GetKindSettings(role)?.Values is { } allowedIds)
 		{
 			var allowed = new HashSet<string>(allowedIds, StringComparer.Ordinal);
 			options = options.Where(x => allowed.Contains(x.Id)).ToList();
@@ -183,15 +186,15 @@ public sealed class CharacterProperty : IIdentified
 	/// Gets the values a value list property can have for the role, given a function that gets the value id of other
 	/// value list properties. Only values whose conditions are met are included.
 	/// </summary>
-	public IReadOnlyList<CharacterPropertyOption> GetOptions(CharacterRole role, Func<string, string?> getValueId) =>
-		GetOptions(role).Where(x => CharacterCondition.IsMet(x.When, getValueId)).ToList();
+	public IReadOnlyList<CharacterPropertyOption> GetOptions(CharacterKind role, IConditionSubject character) =>
+		GetOptions(role).Where(x => Condition.IsMet(x.When, character)).ToList();
 
 	/// <summary>
 	/// Gets the values a value list property can have for any role, given a function that gets the value id of other
 	/// value list properties. Only values whose conditions are met are included.
 	/// </summary>
-	public IReadOnlyList<CharacterPropertyOption> GetAllOptions(Func<string, string?> getValueId) =>
-		(Values ?? []).Where(x => CharacterCondition.IsMet(x.When, getValueId)).ToList();
+	public IReadOnlyList<CharacterPropertyOption> GetAllOptions(IConditionSubject character) =>
+		(Values ?? []).Where(x => Condition.IsMet(x.When, character)).ToList();
 
 	/// <summary>
 	/// Gets the percentage chance of choosing each of the given values of a value list property: by the property's
@@ -199,8 +202,8 @@ public sealed class CharacterProperty : IIdentified
 	/// other properties. Frequencies are shared as they would be among all of the property's values, so leaving some
 	/// values out doesn't make the others of the same frequency more likely compared to the rest.
 	/// </summary>
-	public IReadOnlyList<double> GetChances(IReadOnlyList<CharacterPropertyOption> options, FrequencyChances frequencyChances, Func<string, string?> getValueId) =>
-		Shape?.GetChances(options.Count) ?? frequencyChances.GetChances(options, x => x.Frequency, x => x.GetFrequency(getValueId), Values);
+	public IReadOnlyList<double> GetChances(IReadOnlyList<CharacterPropertyOption> options, FrequencyChances frequencyChances, IConditionSubject character) =>
+		Shape?.GetChances(options.Count) ?? frequencyChances.GetChances(options, x => x.Frequency, x => x.GetFrequency(character), Values);
 
 	/// <summary>
 	/// Gets the id that conditions see for one of this property's values: the value's id for a value list property, or the
@@ -233,8 +236,8 @@ public sealed class CharacterProperty : IIdentified
 	/// value list properties. The property's condition must be met, and a value list property must have a value
 	/// whose condition is met.
 	/// </summary>
-	public bool HasValue(CharacterRole role, Func<string, string?> getValueId) =>
-		CharacterCondition.IsMet(When, getValueId) && (Type != CharacterPropertyType.ValueList || GetOptions(role, getValueId).Count != 0);
+	public bool HasValue(CharacterKind role, IConditionSubject character) =>
+		Condition.IsMet(When, character) && (Type != CharacterPropertyType.ValueList || GetOptions(role, character).Count != 0);
 
 	/// <summary>
 	/// Gets the ids of the properties used by the conditions that decide whether this property has a value and which
@@ -242,8 +245,8 @@ public sealed class CharacterProperty : IIdentified
 	/// values' frequencies.
 	/// </summary>
 	public IReadOnlyList<string> GetAvailabilityPropertyIds() =>
-		(When?.ValuePropertyIds ?? [])
-			.Concat((Values ?? []).Where(x => x?.When is not null).SelectMany(x => x.When!.ValuePropertyIds))
+		(When?.GetSelfIds() ?? [])
+			.Concat((Values ?? []).Where(x => x?.When is not null).SelectMany(x => x.When!.GetSelfIds()))
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
 
@@ -252,20 +255,20 @@ public sealed class CharacterProperty : IIdentified
 	/// that change its values' frequencies.
 	/// </summary>
 	public IReadOnlyList<string> GetConditionPropertyIds() =>
-		(When?.ValuePropertyIds ?? [])
-			.Concat((Values ?? []).Where(x => x?.When is not null).SelectMany(x => x.When!.ValuePropertyIds))
-			.Concat((Values ?? []).Where(x => x?.FrequencyWhen is not null).SelectMany(x => x.FrequencyWhen!).Where(x => x?.When is not null).SelectMany(x => x.When.ValuePropertyIds))
+		(When?.GetSelfIds() ?? [])
+			.Concat((Values ?? []).Where(x => x?.When is not null).SelectMany(x => x.When!.GetSelfIds()))
+			.Concat((Values ?? []).Where(x => x?.FrequencyWhen is not null).SelectMany(x => x.FrequencyWhen!).Where(x => x?.When is not null).SelectMany(x => x.When.GetSelfIds()))
 			.Distinct(StringComparer.Ordinal)
 			.ToList();
 
 	/// <summary>
 	/// Gets the range of an integer property for the role. Validation makes sure every integer property has one.
 	/// </summary>
-	public IntegerRange GetRange(CharacterRole role) =>
-		GetRoleSettings(role)?.Range ?? Range ?? throw new InvalidOperationException($"The property \"{Id}\" has no range.");
+	public IntegerRange GetRange(CharacterKind role) =>
+		GetKindSettings(role)?.Range ?? Range ?? throw new InvalidOperationException($"The property \"{Id}\" has no range.");
 
 	/// <summary>
 	/// Gets the default values of a string property for the role, or null if it has none.
 	/// </summary>
-	public StringDefaults? GetDefaults(CharacterRole role) => GetRoleSettings(role)?.Defaults ?? Defaults;
+	public StringDefaults? GetDefaults(CharacterKind role) => GetKindSettings(role)?.Defaults ?? Defaults;
 }

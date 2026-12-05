@@ -12,6 +12,7 @@ using OperaEtDies.Controls;
 using OperaEtDies.Controls.Characters;
 using OperaEtDies.Controls.Clothing;
 using OperaEtDies.Controls.Conversation;
+using OperaEtDies.Controls.Developer;
 using OperaEtDies.Controls.Locations;
 using OperaEtDies.Controls.Log;
 using OperaEtDies.Controls.Map;
@@ -35,8 +36,9 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		IsDeveloper = isDeveloper;
 		World = world;
 		TimeRunner = new TimeRunner(world, settings);
+		UiParts = new UiPartsViewModel(world, ReportUiUsed, CloseHint, isDeveloper);
 		CharacterPanel = new CharacterPanelViewModel(world, StartNeed);
-		Concerns = new ConcernsViewModel(world, ChooseDestination, ReplaceDestination, StartNeed);
+		Concerns = new ConcernsViewModel(world, ChooseDestination, ReplaceDestination, StartNeed, ReportUiUsed);
 		m_currentLocation = CreateLocationScreen(world.Player.Location);
 		m_sheets = [];
 		Sheets = new ReadOnlyObservableCollection<ViewModelBase>(m_sheets);
@@ -45,6 +47,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		World.Player.PropertyChanged += OnPlayerPropertyChanged;
 		World.AppointmentMissed += OnAppointmentMissed;
 		World.StepFailed += OnStepFailed;
+		World.PlacesChanged += OnPlacesChanged;
 		TimeRunner.PropertyChanged += OnTimeRunnerPropertyChanged;
 		UpdateTalkPrompt();
 		UpdateAppointmentPrompt();
@@ -58,6 +61,58 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// Whether to show extra information and controls for developing the game.
 	/// </summary>
 	public bool IsDeveloper { get; }
+
+	/// <summary>
+	/// The parts of the interface events know about: which the tutorial has revealed, and the hints about them.
+	/// </summary>
+	public UiPartsViewModel UiParts { get; }
+
+	/// <summary>
+	/// Tells events that the player used a part of the interface, and shows what follows from it, such as an event's story.
+	/// While time passes, it's told once time stops.
+	/// </summary>
+	public void ReportUiUsed(string id) => ReportUiUsed(id, null);
+
+	/// <summary>
+	/// Tells events that the player used a part of the interface that's a person's, such as the talk button beside their
+	/// name, as <see cref="ReportUiUsed(string)"/> does.
+	/// </summary>
+	public void ReportUiUsed(string id, Person? other)
+	{
+		VerifyAccess();
+		if (TimeRunner.IsRunning)
+		{
+			m_pendingUiUsed.Add((id, other));
+		}
+		else
+		{
+			World.ReportUiUsed(id, other);
+			OnEventsChecked();
+		}
+	}
+
+	/// <summary>
+	/// Has the player close a hint they can close, and shows what follows from it.
+	/// </summary>
+	private void CloseHint(EventHint hint)
+	{
+		World.CloseHint(hint);
+		if (!TimeRunner.IsRunning)
+			OnEventsChecked();
+	}
+
+	/// <summary>
+	/// Shows what events may have changed without time passing: their hints, and their story and the player's steps, once
+	/// no sheets cover the center.
+	/// </summary>
+	private void OnEventsChecked()
+	{
+		UiParts.Refresh();
+		Concerns.Update();
+		CharacterPanel.OnStepsChanged();
+		if (m_sheets.Count == 0)
+			m_currentLocation.Refresh();
+	}
 
 	/// <summary>
 	/// The state of the game world.
@@ -145,6 +200,11 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// Whether the map sheet is open.
 	/// </summary>
 	public bool IsMapOpen => VerifyAccess(m_sheets.Any(x => x is TownMapViewModel));
+
+	/// <summary>
+	/// For developers, whether the events sheet is open.
+	/// </summary>
+	public bool IsEventsOpen => VerifyAccess(m_sheets.Any(x => x is EventsSheetViewModel));
 
 	/// <summary>
 	/// Whether the player's status sheet is open.
@@ -254,7 +314,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	{
 		VerifyAccess();
 		CloseConversation();
-		var conversation = new ConversationViewModel(person, World, TimeRunner);
+		var conversation = new ConversationViewModel(person, World, TimeRunner, ReportUiUsed);
 		conversation.CloseRequested += OnConversationCloseRequested;
 		Conversation = conversation;
 	}
@@ -275,27 +335,42 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// <summary>
 	/// Opens the player's own character sheet from the toolbar, replacing any sheets, or closes it if it's on top.
 	/// </summary>
-	public void TogglePlayerCharacter() => ToggleSheet(IsPlayerCharacterSheet, () => CreateCharacter(World.Player));
+	public void TogglePlayerCharacter() => ToggleSheet(Data.UiParts.Character, IsPlayerCharacterSheet, () => CreateCharacter(World.Player));
 
 	/// <summary>
 	/// Opens the villagers sheet from the toolbar, replacing any sheets, or closes it if it's on top.
 	/// </summary>
-	public void ToggleVillagers() => ToggleSheet(x => x is VillagersViewModel, CreateVillagers);
+	public void ToggleVillagers() => ToggleSheet(Data.UiParts.Villagers, x => x is VillagersViewModel, CreateVillagers);
 
 	/// <summary>
 	/// Opens the map sheet from the toolbar, replacing any sheets, or closes it if it's on top.
 	/// </summary>
-	public void ToggleMap() => ToggleSheet(x => x is TownMapViewModel, CreateMap);
+	public void ToggleMap() => ToggleSheet(Data.UiParts.Map, x => x is TownMapViewModel, CreateMap);
 
 	/// <summary>
 	/// Opens the player's status sheet from the toolbar, replacing any sheets, or closes it if it's on top.
 	/// </summary>
-	public void ToggleStatus() => ToggleSheet(IsPlayerStatusSheet, () => CreateStatus(World.Player));
+	public void ToggleStatus() => ToggleSheet(Data.UiParts.Status, IsPlayerStatusSheet, () => CreateStatus(World.Player));
+
+	/// <summary>
+	/// For developers, opens the events sheet from the toolbar, replacing any sheets, or closes it if it's on top.
+	/// </summary>
+	public void ToggleEvents()
+	{
+		VerifyAccess();
+		if (!IsDeveloper)
+			return;
+
+		if (m_sheets.Count != 0 && m_sheets[^1] is EventsSheetViewModel)
+			CloseTopSheet();
+		else
+			WhenStopped(() => ReplaceSheets(new EventsSheetViewModel(World)));
+	}
 
 	/// <summary>
 	/// Opens the log in a sheet, replacing any sheets, or closes it if it's on top.
 	/// </summary>
-	public void ToggleLog() => ToggleSheet(x => x is LogSheetViewModel, () => new LogSheetViewModel(EventLog));
+	public void ToggleLog() => ToggleSheet(Data.UiParts.Log, x => x is LogSheetViewModel, () => new LogSheetViewModel(EventLog));
 
 	/// <summary>
 	/// Opens the villagers sheet, replacing any sheets.
@@ -318,7 +393,11 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	public void ShowCharacter(Person person)
 	{
 		VerifyAccess();
-		WhenStopped(() => PushSheet(CreateCharacter(person)));
+		WhenStopped(() =>
+		{
+			PushSheet(CreateCharacter(person));
+			ReportUiUsed(Data.UiParts.PersonSheet, person);
+		});
 	}
 
 	/// <summary>
@@ -342,6 +421,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		{
 			RemoveTopSheet();
 			OnSheetsChanged();
+			ReportUiUsed(Data.UiParts.CloseSheet);
 		}
 	}
 
@@ -353,7 +433,10 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	{
 		VerifyAccess();
 		if (RemoveSheets())
+		{
 			OnSheetsChanged();
+			ReportUiUsed(Data.UiParts.CloseSheet);
+		}
 	}
 
 	/// <summary>
@@ -370,9 +453,14 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		VerifyAccess();
 		CloseConversation();
 		if (StartScreen is { } start)
+		{
 			CloseSheetsAbove(start);
+		}
 		else
+		{
 			TryReplaceSheets(() => new StartScreenViewModel(World));
+			ReportUiUsed(Data.UiParts.Start);
+		}
 	}
 
 	/// <summary>
@@ -388,12 +476,20 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// <summary>
 	/// Opens the player's inventory from the toolbar, or closes it if it's on top.
 	/// </summary>
-	public void ToggleInventory() => ToggleClothing(isWardrobe: false);
+	public void ToggleInventory()
+	{
+		if (World.IsRevealed(Data.UiParts.Inventory))
+			ToggleClothing(isWardrobe: false);
+	}
 
 	/// <summary>
 	/// Opens the player's wardrobe from the toolbar, or closes it if it's on top.
 	/// </summary>
-	public void ToggleWardrobe() => ToggleClothing(isWardrobe: true);
+	public void ToggleWardrobe()
+	{
+		if (World.IsRevealed(Data.UiParts.Wardrobe))
+			ToggleClothing(isWardrobe: true);
+	}
 
 	/// <summary>
 	/// The wardrobe can only be opened at home.
@@ -416,7 +512,10 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 
 			// Stopping time can leave the player somewhere the wardrobe isn't.
 			else if (!isWardrobe || CanToggleWardrobe())
-				TryReplaceSheets(() => new ClothingScreenViewModel(World, isWardrobe, IsDeveloper));
+			{
+				TryReplaceSheets(() => new ClothingScreenViewModel(World, isWardrobe, IsDeveloper, ReportUiUsed));
+				ReportUiUsed(isWardrobe ? Data.UiParts.Wardrobe : Data.UiParts.Inventory);
+			}
 		});
 	}
 
@@ -505,15 +604,27 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
-	/// Opens a sheet from the toolbar, replacing any sheets, or closes it if it's the one on top.
+	/// Opens a sheet from the toolbar, replacing any sheets, or closes it if it's the one on top. Nothing happens while the
+	/// part of the interface that opens it is hidden, until the tutorial reveals it.
 	/// </summary>
-	private void ToggleSheet(Func<ViewModelBase, bool> isSheet, Func<ViewModelBase> create)
+	private void ToggleSheet(string uiId, Func<ViewModelBase, bool> isSheet, Func<ViewModelBase> create)
 	{
 		VerifyAccess();
+		if (!World.IsRevealed(uiId))
+			return;
+
 		if (m_sheets.Count != 0 && isSheet(m_sheets[^1]))
+		{
 			CloseTopSheet();
+		}
 		else
-			WhenStopped(() => ReplaceSheets(create()));
+		{
+			WhenStopped(() =>
+			{
+				ReplaceSheets(create());
+				ReportUiUsed(uiId);
+			});
+		}
 	}
 
 	/// <summary>
@@ -554,7 +665,11 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	{
 		TimeRunner.IsHeld = m_sheets.Count != 0;
 		RaisePropertyChanged(nameof(TopSheet), nameof(HasSheets), nameof(IsPlayerCharacterOpen), nameof(IsVillagersOpen), nameof(IsMapOpen), nameof(IsStatusOpen),
-			nameof(StartScreen), nameof(Clothing), nameof(IsWardrobeOpen), nameof(IsInventoryOpen));
+			nameof(IsEventsOpen), nameof(StartScreen), nameof(Clothing), nameof(IsWardrobeOpen), nameof(IsInventoryOpen));
+
+		// What events did while sheets covered the center shows once they're closed.
+		if (m_sheets.Count == 0)
+			m_currentLocation.Refresh();
 		UpdatePendingPlayerSteps();
 	}
 
@@ -611,7 +726,11 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	private CharacterViewModel CreateCharacter(Person person) => new(person, World, IsDeveloper);
 
 	private VillagersViewModel CreateVillagers() =>
-		new(World.Families, IsDeveloper, World.GameData.PortraitRenderer, World.GameData.Schedules, World.GameData.Relationships, World.GameData.Calendar, ChooseDestination);
+		new(World.Families.Where(x => !x.Home.IsHidden), IsDeveloper, World.GameData.PortraitRenderer, World.GameData.Schedules, World.GameData.Relationships, World.GameData.Calendar, place =>
+		{
+			ChooseDestination(place);
+			ReportUiUsed(Data.UiParts.HeadThere);
+		});
 
 	/// <summary>
 	/// Creates the map. Choosing a quarter on it makes it the player's destination, and developers can go straight there.
@@ -637,7 +756,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		ArgumentNullException.ThrowIfNull(place);
 		if (World.WouldDestinationStopPlayerSteps(place) && World.Player.Current is { } sequence)
 		{
-			var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Need.GetActivity(sequence.IsDone ? null : sequence.Step, World.Player.Business?.Profession.Id), sequence));
+			var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Source.GetActivity(sequence.IsDone ? null : sequence.Step, World.Player.Business?.Profession.Id), sequence));
 			Concerns.AskToReplaceDestination(place, activity);
 		}
 		else
@@ -659,6 +778,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		WhenStopped(() =>
 		{
 			World.StartPlayerSteps(need);
+			ReportNeedUsed(need);
 			CharacterPanel.OnStepsChanged();
 			Concerns.Update();
 			m_isPlayerStepsUpdatePending = true;
@@ -668,9 +788,46 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	}
 
 	/// <summary>
+	/// Stops time while it's passing, giving up any sheet waiting for it to stop, as the button at the top of the center and
+	/// Esc do.
+	/// </summary>
+	public void StopTime()
+	{
+		VerifyAccess();
+		if (TimeRunner.CanBeStopped)
+		{
+			m_whenStopped = null;
+			TimeRunner.Stop();
+			ReportUiUsed(Data.UiParts.StopTime);
+		}
+	}
+
+	/// <summary>
+	/// Tells events that the player started a need from the left column or Concerns: one of their needs, their work, or a
+	/// chore.
+	/// </summary>
+	private void ReportNeedUsed(Need need)
+	{
+		if (need.Category == NeedCategory.Personal)
+		{
+			ReportUiUsed(Data.UiParts.Needs);
+			ReportUiUsed(Data.UiParts.ForNeed(need.Id));
+		}
+		else if (need.Category == NeedCategory.Household)
+		{
+			ReportUiUsed(Data.UiParts.Household);
+			ReportUiUsed(Data.UiParts.ForChore(need.Id));
+		}
+		else
+		{
+			ReportUiUsed(Data.UiParts.Work);
+		}
+	}
+
+	/// <summary>
 	/// Walks the player all the way to their destination, a path at a time, as ordinary walking, so whatever would stop a
 	/// walk stops it, as does anything they'd need to answer, or asking time to stop. It stops before a path they aren't
-	/// dressed enough to take.
+	/// dressed enough to take, or a place they can't go into.
 	/// </summary>
 	public void WalkToDestination()
 	{
@@ -764,7 +921,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// people there now, or null if they can. Going home while they aren't dressed enough where they are is always allowed.
 	/// </summary>
 	private string? GetTravelWarning(Location location) =>
-		World.IsPlayerRetreatingTo(location) ? null : ModestyWarning.Format(World.GetPlayerUncoveredSlotsAt(location));
+		World.GetPlayerEntryRefusal(location) ?? (World.IsPlayerRetreatingTo(location) ? null : ModestyWarning.Format(World.GetPlayerUncoveredSlotsAt(location)));
 
 	/// <summary>
 	/// Whether the last save worked, or null if the game hasn't been saved since the window opened.
@@ -907,11 +1064,11 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		{
 			CloseTopSheet();
 		}
-		else
+		else if (World.IsRevealed(Data.UiParts.Start))
 		{
 			WhenStopped(() =>
 			{
-				if (Overlay is null && !m_currentLocation.HasInteraction)
+				if (Overlay is null && !m_currentLocation.IsBlocked)
 					ShowStart();
 			});
 		}
@@ -988,8 +1145,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		var isHandled = true;
 		if (TimeRunner.IsRunning)
 		{
-			m_whenStopped = null;
-			TimeRunner.Stop();
+			StopTime();
 		}
 		else if (m_sheets.Count != 0)
 		{
@@ -1093,10 +1249,12 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 
 	public void Dispose()
 	{
+		UiParts.Dispose();
 		World.PropertyChanged -= OnWorldPropertyChanged;
 		World.Player.PropertyChanged -= OnPlayerPropertyChanged;
 		World.AppointmentMissed -= OnAppointmentMissed;
 		World.StepFailed -= OnStepFailed;
+		World.PlacesChanged -= OnPlacesChanged;
 		TimeRunner.PropertyChanged -= OnTimeRunnerPropertyChanged;
 		if (m_askPrompt is not null)
 			m_askPrompt.Answered -= OnAskPromptAnswered;
@@ -1136,7 +1294,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 
 	private LocationScreenViewModel CreateLocationScreen(Location location, Person? following = null)
 	{
-		var viewModel = new LocationScreenViewModel(location, World, TimeRunner, following, IsDeveloper);
+		var viewModel = new LocationScreenViewModel(location, World, TimeRunner, following, IsDeveloper, ReportUiUsed);
 		viewModel.TravelRequested += OnTravelRequested;
 		viewModel.Followed += OnFollowed;
 		viewModel.ExamineRequested += OnExamineRequested;
@@ -1186,6 +1344,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		if (e.PropertyName == nameof(GameWorld.Time))
 		{
 			CharacterPanel.OnTimeChanged();
+			UiParts.Refresh();
 			Concerns.Update();
 			UpdateAppointmentPrompt();
 			UpdateRepeatPrompt();
@@ -1258,7 +1417,22 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 
 	private void OnExamineRequested(object? sender, GenericEventArgs<Person> e) => ShowCharacter(e.Value);
 
-	private void OnTalkRequested(object? sender, GenericEventArgs<Person> e) => ShowConversation(e.Value);
+	private void OnTalkRequested(object? sender, GenericEventArgs<Person> e)
+	{
+		ShowConversation(e.Value);
+		ReportUiUsed(Data.UiParts.Talk, e.Value);
+	}
+
+	/// <summary>
+	/// Shows the location again when a place is revealed, since the player can now go there from it. While time passes,
+	/// the screen it replaces is kept, to say how what the player did went.
+	/// </summary>
+	private void OnPlacesChanged(object? sender, EventArgs e)
+	{
+		if (m_currentLocation.Location.Exits.Any(x => !m_currentLocation.Connections.Any(connection => connection.Location == x.Location) && !x.Location.IsBeyond))
+			ShowLocation(m_currentLocation.Following, isOldScreenKept: TimeRunner.IsRunning);
+		Concerns.Update();
+	}
 
 	private void OnPlayerPropertyChanged(object? sender, PropertyChangedEventArgs e)
 	{
@@ -1358,13 +1532,22 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	{
 		if (e.PropertyName is nameof(Controls.TimeRunner.IsRunning) && TimeRunner.IsRunning)
 		{
-			// What the last save said is only shown until the player does something.
+			// What the last save said, and how the last thing the player did went, are only shown until they do something
+			// else that takes time.
 			SaveStatus = null;
+			m_currentLocation.ClearWaitResult();
 		}
 		else if (e.PropertyName is nameof(Controls.TimeRunner.IsRunning) && !TimeRunner.IsRunning)
 		{
 			UpdateAppointmentPrompt();
 			UpdateRepeatPrompt();
+
+			// The parts of the interface used while time passed are told to events once it stops.
+			var used = m_pendingUiUsed.ToList();
+			m_pendingUiUsed.Clear();
+			foreach (var (id, other) in used)
+				World.ReportUiUsed(id, other);
+			OnEventsChecked();
 
 			// A sheet asked for while time passed opens once it has stopped.
 			if (m_whenStopped is { } whenStopped)
@@ -1447,7 +1630,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 			return;
 		}
 
-		var step = PlayerStepsViewModel.Describe(e.Sequence.Need, e.Step, place: null, player, e.Sequence.Partner);
+		var step = PlayerStepsViewModel.Describe(e.Sequence.Source, e.Step, place: null, player, e.Sequence.Partner);
 		ShowNotice(OurResources.PlayerStepFailed.FormatCurrentCulture(step, LogEntryText.GetCauseText(e.Cause, isPlayer: true, e.Who)));
 	}
 
@@ -1475,7 +1658,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		prompt.Chosen -= OnStopPromptChosen;
 		StopPrompt = null;
 		var sequence = prompt.Sequence;
-		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Need.GetActivity(sequence.IsDone ? null : sequence.Step, World.Player.Business?.Profession.Id), sequence));
+		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Source.GetActivity(sequence.IsDone ? null : sequence.Step, World.Player.Business?.Profession.Id), sequence));
 		TimeRunner.Run(async () =>
 		{
 			string? result = null;
@@ -1616,7 +1799,9 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	/// <summary>
 	/// Keeps going, which for steps done for the player carries them on, and goes back to their steps.
 	/// </summary>
-	private void OnRepeatPromptContinued(object? sender, EventArgs e) =>
+	private void OnRepeatPromptContinued(object? sender, EventArgs e)
+	{
+		ReportUiUsed(Data.UiParts.KeepGoing);
 		TimeRunner.Run(async () =>
 		{
 			if (World.Player.Current is { } sequence && World.IsAskingPlayerToKeepGoing(sequence))
@@ -1624,6 +1809,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 			UpdateRepeatPrompt();
 			ShowPlayerLocation();
 		});
+	}
 
 	/// <summary>
 	/// Stops, carrying on with the steps after the ones repeated, such as changing out of work clothes.
@@ -1635,7 +1821,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 		{
 			TimeRunner.Run(async () =>
 			{
-				var activity = ActivityText.Fill(sequence.Need.GetActivity(null, player.Business?.Profession.Id), sequence);
+				var activity = ActivityText.Fill(sequence.Source.GetActivity(null, player.Business?.Profession.Id), sequence);
 				await World.AnswerKeepGoingAsync(sequence, keepGoing: false).ConfigureAwait(true);
 				UpdateRepeatPrompt();
 				ShowPlayerLocation();
@@ -1676,6 +1862,7 @@ public sealed class GameScreenViewModel : ViewModelBase, IDisposable
 	private string? m_saveStatus;
 	private object? m_concernsFocusRequest;
 	private Action? m_whenStopped;
+	private readonly System.Collections.ObjectModel.Collection<(string Id, Person? Other)> m_pendingUiUsed = [];
 	private bool m_isPlayerStepsUpdatePending;
 	private TimeSpan? m_lastSheetEscape;
 

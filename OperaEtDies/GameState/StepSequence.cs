@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility;
+﻿using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
 
@@ -11,9 +11,9 @@ namespace OperaEtDies.GameState;
 /// </summary>
 public sealed class StepSequence : NotifyPropertyChangedBase
 {
-	internal StepSequence(Need need, int step = 0, int? minutesLeft = null, SequenceRole role = SequenceRole.Steps, SetOffState setOff = SetOffState.Gone)
+	internal StepSequence(StepSource source, int step = 0, int? minutesLeft = null, SequenceRole role = SequenceRole.Steps, SetOffState setOff = SetOffState.Gone)
 	{
-		Need = need;
+		Source = source;
 		Role = role;
 		m_setOff = setOff;
 		m_step = step;
@@ -21,9 +21,30 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	}
 
 	/// <summary>
-	/// The need whose steps it runs through, or for taking part in someone else's steps, the need of theirs it's part of.
+	/// The steps it runs through: a need's, an event's, or those a "direct" step of an event gives a role. For taking part
+	/// in someone else's steps, the steps of theirs it's part of.
 	/// </summary>
-	public Need Need { get; }
+	public StepSource Source { get; }
+
+	/// <summary>
+	/// The need whose steps it runs through (or that it's part of), or null for an event's steps.
+	/// </summary>
+	public Need? Need => Source.AsNeed;
+
+	/// <summary>
+	/// The event whose steps it runs through (or whose "direct" step gives them), or null for a need's steps.
+	/// </summary>
+	public GameEvent? Event => Source.AsEvent;
+
+	/// <summary>
+	/// Names the steps it runs through, for reports: the need's id, the event's id, or for the steps of an event's "direct"
+	/// step, the event's id and the index of the "direct" step.
+	/// </summary>
+	public string SourceId => Source switch
+	{
+		DirectedSteps directed => $"{directed.Event.Id}/{directed.DirectStep}",
+		_ => Need?.Id ?? Event?.Id ?? "",
+	};
 
 	/// <summary>
 	/// Whether it runs through the need's steps, or takes part in someone else's: as the client of an appointment, or
@@ -41,7 +62,7 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	}
 
 	/// <summary>
-	/// The index in <see cref="Need.Steps"/> of the step it's on, or the number of steps once it's done.
+	/// The index in <see cref="Source.Steps"/> of the step it's on, or the number of steps once it's done.
 	/// </summary>
 	public int Step
 	{
@@ -52,12 +73,12 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	/// <summary>
 	/// Whether it's done: past its last step.
 	/// </summary>
-	public bool IsDone => m_step >= Need.Steps.Count;
+	public bool IsDone => m_step >= Source.Steps.Count;
 
 	/// <summary>
 	/// The step it's on, or null once it's done.
 	/// </summary>
-	public Step? CurrentStep => IsDone ? null : Need.Steps[m_step];
+	public Step? CurrentStep => IsDone ? null : Source.Steps[m_step];
 
 	/// <summary>
 	/// What to tell the player to do next: the text of the next step that goes somewhere, naming the sequence's partner
@@ -69,8 +90,8 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	{
 		get
 		{
-			var steps = Need.Steps;
-			for (var index = m_step; index < steps.Count; index = Need.GetOptions(index) is [var (_, start, end), ..] && end > start ? start : Need.GetNextStep(index))
+			var steps = Source.Steps;
+			for (var index = m_step; index < steps.Count; index = Source.GetOptions(index) is [var (_, start, end), ..] && end > start ? start : Source.GetNextStep(index))
 			{
 				if (steps[index] is { Kind: StepKind.GoTo, Player.Text: { } text })
 					return ActivityText.FillOther(text.Text, Partner);
@@ -231,7 +252,7 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	/// <summary>
 	/// Whether it's finishing up: carrying out "finally" steps on the way to its end, since it's been given up.
 	/// </summary>
-	public bool IsFinishingUp => IsUnwinding && UnwindTo >= Need.Steps.Count;
+	public bool IsFinishingUp => IsUnwinding && UnwindTo >= Source.Steps.Count;
 
 	/// <summary>
 	/// Starts leaving its steps, carrying out the "finally" steps of each list of steps it leaves, innermost first, then
@@ -258,7 +279,7 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 			return UnwindRunning.Value;
 		}
 
-		var to = UnwindTo ?? Need.Steps.Count;
+		var to = UnwindTo ?? Source.Steps.Count;
 		UnwindRunning = null;
 		UnwindQueue = [];
 		UnwindTo = null;
@@ -268,7 +289,29 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	/// <summary>
 	/// While its steps are being left, goes on to the end instead of the step it was going to, as when it's given up.
 	/// </summary>
-	internal void UnwindToEnd() => UnwindTo = Need.Steps.Count;
+	internal void UnwindToEnd() => UnwindTo = Source.Steps.Count;
+
+	/// <summary>
+	/// The running event it's part of: its own steps, or the steps one of its "direct" steps gave one of its roles. Null for
+	/// a need's steps.
+	/// </summary>
+	public EventRun? Run { get; internal set; }
+
+	/// <summary>
+	/// Whether it's being given up after one of its steps failed, rather than finishing its steps.
+	/// </summary>
+	public bool HasFailed { get; internal set; }
+
+	/// <summary>
+	/// The step it last told the world it reached, so it only does once for each step. It isn't saved.
+	/// </summary>
+	internal int ReachedStep { get; set; } = -1;
+
+	/// <summary>
+	/// For an event's sequence, the step it last told anyone watching events run that it reached, so it only does once for
+	/// each step. It isn't saved, since it's only for watching.
+	/// </summary>
+	internal int AnnouncedStep { get; set; } = -1;
 
 	/// <summary>
 	/// For the player, when they started keeping a bundle its steps made to finish later, rather than dropping it as their
@@ -292,14 +335,14 @@ public sealed class StepSequence : NotifyPropertyChangedBase
 	}
 
 	internal StepSequenceRecord CreateRecord() =>
-		new(Need.Id, m_step, m_minutesLeft, IsCarriedOut ? true : null, IsCut ? true : null, Until?.SaveToString(), Place?.Id,
+		new(Need?.Id, m_step, m_minutesLeft, IsCarriedOut ? true : null, IsCut ? true : null, Until?.SaveToString(), Place?.Id,
 			m_takeover == StepTakeover.None ? null : m_takeover, Appointment?.Id, Partner?.Id,
 			m_seeking is { } seeking ? new SeekChoiceRecord(seeking.Friend?.Id, seeking.Place.Id, seeking.Clue) : null,
 			m_answers.Count == 0 ? null : new Dictionary<string, bool>(m_answers, StringComparer.Ordinal),
 			m_rememberedPlaces.Count == 0 ? null : m_rememberedPlaces.ToDictionary(x => x.Key, x => x.Value.Id, StringComparer.Ordinal),
 			m_bundles.Count == 0 ? null : m_bundles.ToDictionary(x => x.Key, x => x.Value.Id, StringComparer.Ordinal),
 			Role == SequenceRole.Steps ? null : Role, m_leader?.Id, m_setOff == SetOffState.Gone ? null : m_setOff, m_shyAnswers.Count == 0 ? null : m_shyAnswers.ToDictionary(x => x.Key, x => x.Value.Id, StringComparer.Ordinal),
-			UnwindRunning is { } running ? new StepUnwindRecord(running, UnwindQueue.Count == 0 ? null : [.. UnwindQueue], UnwindTo ?? Need.Steps.Count) : null, m_keptSince?.SaveToString());
+			UnwindRunning is { } running ? new StepUnwindRecord(running, UnwindQueue.Count == 0 ? null : [.. UnwindQueue], UnwindTo ?? Source.Steps.Count) : null, m_keptSince?.SaveToString(), Event?.Id, (Source as DirectedSteps)?.DirectStep, Run is { } run && run.Sequence != this ? run.Id : null, HasFailed ? true : null);
 
 	private readonly Dictionary<string, bool> m_answers = new(StringComparer.Ordinal);
 	private readonly Dictionary<string, Person> m_shyAnswers = new(StringComparer.Ordinal);
@@ -381,23 +424,54 @@ public enum SetOffState
 /// <summary>
 /// The saved form of a <see cref="StepSequence"/>.
 /// </summary>
-public sealed record StepSequenceRecord(string Need, int Step, int? MinutesLeft = null, bool? IsCarriedOut = null, bool? IsCut = null, string? Until = null, WorldId? Place = null,
+public sealed record StepSequenceRecord(string? Need, int Step, int? MinutesLeft = null, bool? IsCarriedOut = null, bool? IsCut = null, string? Until = null, WorldId? Place = null,
 	StepTakeover? Takeover = null, WorldId? Appointment = null, WorldId? Partner = null, SeekChoiceRecord? Seeking = null, IReadOnlyDictionary<string, bool>? Answers = null,
 	IReadOnlyDictionary<string, WorldId>? RememberedPlaces = null, IReadOnlyDictionary<string, WorldId>? Bundles = null, SequenceRole? Role = null, WorldId? Leader = null, SetOffState? SetOff = null,
-	IReadOnlyDictionary<string, WorldId>? ShyAnswers = null, StepUnwindRecord? Unwind = null, string? KeptSince = null)
+	IReadOnlyDictionary<string, WorldId>? ShyAnswers = null, StepUnwindRecord? Unwind = null, string? KeptSince = null, string? Event = null, int? Directed = null, WorldId? Run = null, bool? Failed = null)
 {
 	/// <summary>
-	/// Creates the sequence for a person from the record, failing to load if the need or its step isn't found. The world
-	/// objects it refers to are set once every object has been created.
+	/// The id of the need or event whose steps it runs through, for messages.
 	/// </summary>
-	internal StepSequence Load(WorldLoader loader, Func<string, Need> getNeed)
+	internal string SourceName => Need ?? Event ?? "";
+
+	/// <summary>
+	/// Gets the steps the record runs through from the data: a need's, an event's, or those of one of an event's "direct"
+	/// steps. Fails to load if they aren't found.
+	/// </summary>
+	internal StepSource GetSource(GameData gameData) => LoadSource(gameData, Need, Event, Directed);
+
+	/// <summary>
+	/// Gets saved steps from the data: a need's (by its id), an event's (by its id), or those of one of an event's "direct"
+	/// steps (by the event's id and the index of the step). Fails to load if they aren't found.
+	/// </summary>
+	internal static StepSource LoadSource(GameData gameData, string? need, string? eventId, int? directed)
 	{
-		var need = getNeed(Need);
+		if ((need is null) == (eventId is null) || (directed is not null && eventId is null))
+			throw new SaveLoadException(OurResources.SaveSequenceSourceInvalid.FormatCurrentCulture(need ?? eventId ?? ""));
+		if (need is not null)
+			return gameData.Schedules.Needs.FirstOrDefault(x => x.Id == need) ?? throw new SaveLoadException(OurResources.SaveDataNotFound.FormatCurrentCulture("need", need));
+
+		var gameEvent = gameData.Schedules.Events.FirstOrDefault(x => x.Id == eventId) ?? throw new SaveLoadException(OurResources.SaveDataNotFound.FormatCurrentCulture("event", eventId!));
+		if (directed is not { } index)
+			return gameEvent.Source;
+		if (index < 0 || index >= gameEvent.Source.Steps.Count || gameEvent.Source.Steps[index].Kind != StepKind.Direct)
+			throw new SaveLoadException(OurResources.SaveStepInvalid.FormatCurrentCulture(index, eventId!));
+		return gameEvent.GetDirected(index);
+	}
+
+
+	/// <summary>
+	/// Creates the sequence for a person from the record, failing to load if the steps it runs through or its step isn't
+	/// found. The world objects it refers to are set once every object has been created.
+	/// </summary>
+	internal StepSequence Load(WorldLoader loader)
+	{
+		var need = GetSource(loader.GameData);
 		if (Step < 0 || Step > need.Steps.Count)
-			throw new SaveLoadException(OurResources.SaveStepInvalid.FormatCurrentCulture(Step, Need));
+			throw new SaveLoadException(OurResources.SaveStepInvalid.FormatCurrentCulture(Step, SourceName));
 
 		if (SetOff is not (null or SetOffState.Gone) && Appointment is null)
-			throw new SaveLoadException(OurResources.SaveSetOffWithoutAppointment.FormatCurrentCulture(Need));
+			throw new SaveLoadException(OurResources.SaveSetOffWithoutAppointment.FormatCurrentCulture(SourceName));
 
 		var sequence = new StepSequence(need, Step, MinutesLeft, Role ?? SequenceRole.Steps, SetOff ?? SetOffState.Gone)
 		{
@@ -406,6 +480,7 @@ public sealed record StepSequenceRecord(string Need, int Step, int? MinutesLeft 
 			Until = Until is null ? null : loader.LoadTime(Until),
 			Takeover = Takeover ?? StepTakeover.None,
 			KeptSince = KeptSince is null ? null : loader.LoadTime(KeptSince),
+			HasFailed = Failed ?? false,
 		};
 
 		// Leaving the steps carries out "finally" steps of the need's, on the way to one of its steps or its end.
@@ -413,12 +488,14 @@ public sealed record StepSequenceRecord(string Need, int Step, int? MinutesLeft 
 		{
 			var starts = (IReadOnlyList<int>) [unwind.Running, .. unwind.Queue ?? []];
 			if (starts.Any(x => need.GetBlockFinallyAt(x) is null) || unwind.To < 0 || unwind.To > need.Steps.Count)
-				throw new SaveLoadException(OurResources.SaveUnwindInvalid.FormatCurrentCulture(Need));
+				throw new SaveLoadException(OurResources.SaveUnwindInvalid.FormatCurrentCulture(SourceName));
 			sequence.StartUnwinding(starts, unwind.To);
 		}
 
 		loader.Defer(() =>
 		{
+			if (Run is { } run)
+				sequence.Run = loader.Get<EventRun>(run);
 			sequence.Place = Place is { } place ? loader.Get<Location>(place) : null;
 			sequence.Appointment = Appointment is { } appointment ? loader.Get<Appointment>(appointment) : null;
 			sequence.Partner = Partner is { } partner ? loader.Get<Person>(partner) : null;

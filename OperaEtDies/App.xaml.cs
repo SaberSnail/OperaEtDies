@@ -64,7 +64,7 @@ public partial class App : Application
 
 		try
 		{
-			await appModel.StartupAsync(state, options.AreModsEnabled, options.ModDirectories, options.IsDeveloper, options.ResetSettings).ConfigureAwait(false);
+			await appModel.StartupAsync(state, options.AreModsEnabled, options.ModDirectories, options.IsDeveloper, options.ResetSettings, options.StartOptions, options.StartOptionsError).ConfigureAwait(false);
 			Log.Info($"Finished starting up in {stopwatch.Elapsed}");
 		}
 #pragma warning disable CA1031 // Do not catch general exception types (any start up failure must shut the app down)

@@ -24,9 +24,22 @@ public sealed class Profession : IIdentified
 	public IReadOnlyList<string>? Groups { get; init; }
 
 	/// <summary>
+	/// Who can be given the profession at random: the player, on the new game screen, and residents, the people generated
+	/// in the village's families. A household from the data can give its members any profession.
+	/// </summary>
+	public IReadOnlyList<ProfessionAvailability> AvailableTo { get; init; } = [ProfessionAvailability.Player, ProfessionAvailability.Resident];
+
+	/// <summary>
 	/// Whether the player can choose the profession.
 	/// </summary>
-	public bool Player { get; init; } = true;
+	[JsonIgnore]
+	public bool IsPlayerAllowed => AvailableTo.Contains(ProfessionAvailability.Player);
+
+	/// <summary>
+	/// Whether the people generated in the village's families can be given the profession.
+	/// </summary>
+	[JsonIgnore]
+	public bool IsResidentAllowed => AvailableTo.Contains(ProfessionAvailability.Resident);
 
 	/// <summary>
 	/// How common the profession is when chosen at random.
@@ -46,7 +59,7 @@ public sealed class Profession : IIdentified
 	/// <summary>
 	/// A condition on character properties that must be met for a character to have the profession.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// Default values for string character properties whose defaults are keyed by the profession, by property id, such
@@ -92,7 +105,7 @@ public sealed class Profession : IIdentified
 	/// A condition a character must meet to help in a business of this profession, or null if anyone can help.
 	/// </summary>
 	[JsonIgnore]
-	public CharacterCondition? HelperWhen => Business?.HelperWhen;
+	public Condition? HelperWhen => Business?.HelperWhen;
 
 	/// <summary>
 	/// Whether the business has no place of its own, because the work is done at home or in other people's homes: no
@@ -137,7 +150,8 @@ public sealed class Profession : IIdentified
 		FrequencyWhen = FrequencyWhen,
 		Text = Text,
 		When = When,
-		IsPlayerAllowed = Player,
+		IsPlayerAllowed = IsPlayerAllowed,
+		IsResidentAllowed = IsResidentAllowed,
 	};
 }
 
@@ -164,7 +178,7 @@ public sealed class ProfessionBusiness
 	/// <summary>
 	/// A condition a character must meet to help in a business of this profession. Without it, anyone can help.
 	/// </summary>
-	public CharacterCondition? HelperWhen { get; init; }
+	public Condition? HelperWhen { get; init; }
 
 	/// <summary>
 	/// What the people in a business in this profession do to work, replacing the steps of the work need (or each need
@@ -189,4 +203,20 @@ public sealed class ProfessionBusiness
 	/// and end are used.
 	/// </summary>
 	public Hours? Hours { get; init; }
+}
+
+/// <summary>
+/// Who can be given a profession at random.
+/// </summary>
+public enum ProfessionAvailability
+{
+	/// <summary>
+	/// The player, on the new game screen.
+	/// </summary>
+	Player,
+
+	/// <summary>
+	/// The people generated in the village's families.
+	/// </summary>
+	Resident,
 }

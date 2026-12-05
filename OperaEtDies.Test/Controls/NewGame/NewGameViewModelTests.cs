@@ -401,58 +401,25 @@ public sealed class NewGameViewModelTests
 	private static IntegerPropertyEditorViewModel Age(NewGameViewModel viewModel) => (IntegerPropertyEditorViewModel) viewModel.FindProperty("age")!;
 
 	[Test]
-	public void OnlyDevelopersCanChooseAnyGender()
+	public void ThePlayerCanBeEitherGenderAndIsAlwaysMarried()
 	{
-		var gender = (ValueListPropertyEditorViewModel) CreateViewModel().FindProperty("gender")!;
+		// The shipped data lets the player be a man or a woman.
+		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
+		var properties = gameData.Families.Roles.Properties;
+		var genders = new HashSet<string?>();
+		for (var seed = 0; seed < 20; seed++)
+		{
+			var viewModel = new NewGameViewModel(gameData, new Random(seed));
+			NewGameSettings? settings = null;
+			viewModel.StartGameRequested += (_, e) => settings = e.Value;
+			viewModel.StartGame();
 
-		Assert.That(gender.HasDeveloperOptions, Is.False);
-		Assert.That(gender.DeveloperOptions, Is.Empty);
-		Assert.That(gender.IsFixed, Is.True);
-	}
+			// The player always heads their household with a spouse.
+			genders.Add(settings!.Player.GetValueId(properties.Gender));
+			Assert.That(settings.Player.GetValueId(properties.Married), Is.EqualTo(gameData.Families.Roles.Married));
+		}
 
-	[Test]
-	public void DevelopersCanChooseAGenderThePlayerIsNotAllowed()
-	{
-		var viewModel = new NewGameViewModel(TestData.CreateGameData(), new Random(0), isDeveloper: true);
-		var gender = (ValueListPropertyEditorViewModel) viewModel.FindProperty("gender")!;
-
-		// The usual editor still shows the one value the player is allowed.
-		Assert.That(gender.HasDeveloperOptions, Is.True);
-		Assert.That(gender.DeveloperOptions.Select(x => x.Id), Is.EqualTo(new[] { "male", "female" }));
-		Assert.That(gender.IsFixed, Is.True);
-		Assert.That(viewModel.Properties.Where(x => x.Id != "gender").OfType<ValueListPropertyEditorViewModel>(), Has.All.Property(nameof(ValueListPropertyEditorViewModel.HasDeveloperOptions)).False);
-
-		gender.DeveloperSelectedOption = gender.DeveloperOptions.Single(x => x.Id == "female");
-
-		Assert.That(gender.SelectedOption!.Id, Is.EqualTo("female"));
-		Assert.That(gender.ValueText, Is.EqualTo("female title"));
-
-		// The choice is kept when everything else is randomized.
-		viewModel.RandomizeAll();
-
-		Assert.That(gender.SelectedOption!.Id, Is.EqualTo("female"));
-	}
-
-	[Test]
-	public void PlayerIsMarriedOnlyWhenMale()
-	{
-		var viewModel = new NewGameViewModel(TestData.CreateGameData(), new Random(0), isDeveloper: true);
-		var gender = (ValueListPropertyEditorViewModel) viewModel.FindProperty("gender")!;
-		NewGameSettings? settings = null;
-		viewModel.StartGameRequested += (_, e) => settings = e.Value;
-
-		viewModel.StartGame();
-		Assert.That(settings!.Player.GetValueId("married"), Is.EqualTo("married"));
-
-		// A woman at the head of a household is a widow.
-		gender.DeveloperSelectedOption = gender.DeveloperOptions.Single(x => x.Id == "female");
-		viewModel.RandomizeAll();
-		viewModel.StartGame();
-		Assert.That(settings.Player.GetValueId("married"), Is.EqualTo("unmarried"));
-
-		gender.DeveloperSelectedOption = gender.DeveloperOptions.Single(x => x.Id == "male");
-		viewModel.StartGame();
-		Assert.That(settings.Player.GetValueId("married"), Is.EqualTo("married"));
+		Assert.That(genders, Is.EquivalentTo(new[] { gameData.Families.Roles.Male, gameData.Families.Roles.Female }));
 	}
 
 	[Test]
@@ -465,7 +432,7 @@ public sealed class NewGameViewModelTests
 			Layers =
 			[
 				new PortraitLayer { Ai = true, Id = "hearth", At = new PortraitPlaceCondition { Home = true }, Shapes = [new PortraitShape { Path = "M0,0 H10", Stroke = "#FF0000" }] },
-				new PortraitLayer { Ai = true, Id = "apron", When = TestData.PortraitCondition("atWork", "atWork"), Shapes = [new PortraitShape { Path = "M0,5 H10", Stroke = "#FFFFFF" }] },
+				new PortraitLayer { Ai = true, Id = "apron", When = TestData.HasValue("atWork", "atWork"), Shapes = [new PortraitShape { Path = "M0,5 H10", Stroke = "#FFFFFF" }] },
 			],
 		};
 		var gameData = new GameData(TestData.CreateCharacterData(), TestData.CreateLocationList(), TestData.CreateProfessionList(), TestData.CreateFamilySettings(), TestData.CreateRelationshipSettings(), TestData.CreateCalendarSettings(), portraits: portraits);
@@ -512,31 +479,14 @@ public sealed class NewGameViewModelTests
 	}
 
 	[Test]
-	public void DevelopersSeePropertiesForTheGenderTheyChoose()
+	public void PropertiesThatNeverApplyToThePlayerAreLeftOut()
 	{
-		var viewModel = new NewGameViewModel(CreateMalePlayerGameData(), new Random(0), isDeveloper: true);
-		var gender = (ValueListPropertyEditorViewModel) viewModel.FindProperty("gender")!;
-		var beard = viewModel.FindProperty("beard")!;
-		var braids = viewModel.FindProperty("braids")!;
+		var viewModel = new NewGameViewModel(CreateMalePlayerGameData(), new Random(0));
 
-		// Braids only apply to women, so it's only for developers, and unavailable while the player is male.
-		Assert.That(viewModel.Properties.Select(x => x.Id), Is.EqualTo(new[] { "gender", "beard", "braids", "build" }));
-		Assert.That(viewModel.Properties.Where(x => x.IsDeveloperOnly).Select(x => x.Id), Is.EqualTo(new[] { "braids" }));
-		Assert.That(braids.IsAvailable, Is.False);
-		Assert.That(beard.IsAvailable, Is.True);
-
-		var changes = new List<string?>();
-		braids.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
-		gender.DeveloperSelectedOption = gender.DeveloperOptions.Single(x => x.Id == "female");
-
-		Assert.That(changes, Does.Contain(nameof(CharacterPropertyEditorViewModel.IsAvailable)));
-		Assert.That(braids.IsAvailable, Is.True);
-		Assert.That(beard.IsAvailable, Is.False);
-
-		gender.DeveloperSelectedOption = gender.DeveloperOptions.Single(x => x.Id == "male");
-
-		Assert.That(braids.IsAvailable, Is.False);
-		Assert.That(beard.IsAvailable, Is.True);
+		// Braids only apply to women, and the player must be male.
+		Assert.That(viewModel.Properties.Select(x => x.Id), Is.EqualTo(new[] { "gender", "beard", "build" }));
+		Assert.That(viewModel.FindProperty("gender")!.IsFixed, Is.True);
+		Assert.That(((ValueListPropertyEditorViewModel) viewModel.FindProperty("build")!).Options.Select(x => x.Id), Is.EqualTo(new[] { "average" }));
 	}
 
 	[Test]
@@ -565,7 +515,7 @@ public sealed class NewGameViewModelTests
 	/// </summary>
 	private static GameData CreateMalePlayerGameData()
 	{
-		CharacterPropertyOption Option(string id, CharacterCondition? when = null) => new() { Id = id, Title = id, When = when };
+		CharacterPropertyOption Option(string id, Condition? when = null) => new() { Id = id, Title = id, When = when };
 		return new GameData(
 			new CharacterData
 			{
@@ -579,16 +529,16 @@ public sealed class NewGameViewModelTests
 						Title = "Gender",
 						Type = CharacterPropertyType.ValueList,
 						Values = [Option("male"), Option("female")],
-						Player = new CharacterRoleSettings { Values = ["male"] },
+						Player = new CharacterKindSettings { Values = ["male"] },
 					},
-					new CharacterProperty { Id = "beard", Title = "Beard", Type = CharacterPropertyType.ValueList, When = TestData.Condition("gender", "male"), Values = [Option("full"), Option("none")] },
-					new CharacterProperty { Id = "braids", Title = "Braids", Type = CharacterPropertyType.ValueList, When = TestData.Condition("gender", "female"), Values = [Option("single"), Option("twin")] },
+					new CharacterProperty { Id = "beard", Title = "Beard", Type = CharacterPropertyType.ValueList, When = TestData.HasValue("gender", "male"), Values = [Option("full"), Option("none")] },
+					new CharacterProperty { Id = "braids", Title = "Braids", Type = CharacterPropertyType.ValueList, When = TestData.HasValue("gender", "female"), Values = [Option("single"), Option("twin")] },
 					new CharacterProperty
 					{
 						Id = "build",
 						Title = "Build",
 						Type = CharacterPropertyType.ValueList,
-						Values = [Option("curvy", TestData.Condition("gender", "female")), Option("average")],
+						Values = [Option("curvy", TestData.HasValue("gender", "female")), Option("average")],
 					},
 				],
 			},

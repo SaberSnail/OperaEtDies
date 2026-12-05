@@ -11,29 +11,21 @@ namespace OperaEtDies.Controls.NewGame;
 public sealed class NewGameViewModel : ViewModelBase
 {
 	/// <summary>
-	/// Creates the screen with a random player character. Developers can also choose a gender the player isn't
-	/// usually allowed, and edit the properties that only apply with that gender.
+	/// Creates the screen with a random player character.
 	/// </summary>
-	public NewGameViewModel(GameData gameData, Random random, bool isDeveloper = false)
+	public NewGameViewModel(GameData gameData, Random random)
 	{
-		m_character = new CharacterRandomizer(gameData, random, CharacterRole.Player);
+		m_character = new CharacterRandomizer(gameData, random, CharacterKind.Player);
 		m_portraitRenderer = gameData.PortraitRenderer;
 		m_gameData = gameData;
 		m_clothingSeed = random.Next();
 		m_atWorkPropertyId = gameData.Families.Roles.Properties.AtWork;
 		m_professionPropertyId = gameData.Families.Roles.Properties.Profession;
 		m_notAtWork = gameData.CharacterProperties.Find(m_atWorkPropertyId)?.Values?.FirstOrDefault(x => x.Id == gameData.Families.Roles.NotAtWork);
-		m_developerPropertyId = isDeveloper ? gameData.Families.Roles.Properties.Gender : null;
 
-		// For developers, the properties are also checked as if the player could have any gender.
-		var developerProperties = m_developerPropertyId is { } developerPropertyId
-			? m_character.Properties.Select(x => x.Id == developerPropertyId ? x.WithAllValuesFor(CharacterRole.Player) : x).ToList()
-			: null;
 		Properties = CharacterDependencies.GetOrder(m_character.Properties)
-			.Where(x => !x.SetByGame)
-			.Select(x => (Property: x, CanHaveValue: CharacterData.CanHaveValue(m_character.Properties, x, CharacterRole.Player)))
-			.Where(x => x.CanHaveValue || (developerProperties is not null && CharacterData.CanHaveValue(developerProperties, x.Property, CharacterRole.Player)))
-			.Select(x => CreateEditor(x.Property, isDeveloperOnly: !x.CanHaveValue))
+			.Where(x => !x.SetByGame && CharacterData.CanHaveValue(m_character.Properties, x, CharacterKind.Player))
+			.Select(CreateEditor)
 			.ToList();
 		Steps = [new CharacterStepViewModel(OurResources.NewGameCharacterStep, Properties)];
 		m_currentStep = Steps[0];
@@ -83,8 +75,7 @@ public sealed class NewGameViewModel : ViewModelBase
 	/// Editors for every property the player could have, in dependency order, so the player chooses a property's
 	/// value before the values that depend on it. Properties that don't depend on each other keep the order they were
 	/// defined in. Properties that never apply to the player, or that the game sets itself, aren't included. Properties
-	/// without a value right now are unavailable, and properties with only one possible value are fixed. For developers,
-	/// properties that only apply with a gender the player isn't usually allowed are included too, marked as developer only.
+	/// without a value right now are unavailable, and properties with only one possible value are fixed.
 	/// </summary>
 	public IReadOnlyList<CharacterPropertyEditorViewModel> Properties { get; }
 
@@ -147,11 +138,11 @@ public sealed class NewGameViewModel : ViewModelBase
 	/// </summary>
 	private PortraitClothing GetPortraitClothing() => PortraitClothing.ChooseOutfits(m_gameData, GetPortraitTraits(), [OutfitKind.Everyday], new Random(m_clothingSeed));
 
-	private CharacterPropertyEditorViewModel CreateEditor(CharacterProperty property, bool isDeveloperOnly) => property.Type switch
+	private CharacterPropertyEditorViewModel CreateEditor(CharacterProperty property) => property.Type switch
 	{
-		CharacterPropertyType.String => new StringPropertyEditorViewModel(m_character, property) { IsDeveloperOnly = isDeveloperOnly },
-		CharacterPropertyType.Integer => new IntegerPropertyEditorViewModel(m_character, property) { IsDeveloperOnly = isDeveloperOnly },
-		CharacterPropertyType.ValueList => new ValueListPropertyEditorViewModel(m_character, property, hasDeveloperOptions: property.Id == m_developerPropertyId) { IsDeveloperOnly = isDeveloperOnly },
+		CharacterPropertyType.String => new StringPropertyEditorViewModel(m_character, property),
+		CharacterPropertyType.Integer => new IntegerPropertyEditorViewModel(m_character, property),
+		CharacterPropertyType.ValueList => new ValueListPropertyEditorViewModel(m_character, property),
 		_ => throw new InvalidOperationException($"Unknown property type {property.Type}."),
 	};
 
@@ -171,7 +162,6 @@ public sealed class NewGameViewModel : ViewModelBase
 	private readonly string m_atWorkPropertyId;
 	private readonly string m_professionPropertyId;
 	private readonly CharacterPropertyOption? m_notAtWork;
-	private readonly string? m_developerPropertyId;
 	private ImageSource? m_portrait;
 	private NewGameStepViewModel m_currentStep;
 }

@@ -25,6 +25,12 @@ public sealed class RelationshipSettings
 	public required IntegerRange Score { get; init; }
 
 	/// <summary>
+	/// The score a member of a household from the data starts with toward everyone outside their household, in place of
+	/// <see cref="Score"/>, or null to use it. No bonuses are added.
+	/// </summary>
+	public IntegerRange? StrangerScore { get; init; }
+
+	/// <summary>
 	/// Added to the score of two members of the same household who aren't one of the closer or more distant ties below,
 	/// such as a parent and child, or siblings.
 	/// </summary>
@@ -69,7 +75,7 @@ public sealed class RelationshipSettings
 	/// <summary>
 	/// Gets how a member of the player's household is related to the player, or null if no relation fits.
 	/// </summary>
-	public string? GetPlayerRelation(Func<string, string?> getValueId) => PlayerRelations.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId))?.Title;
+	public string? GetPlayerRelation(IConditionSubject character) => PlayerRelations.FirstOrDefault(x => Condition.IsMet(x.When, character))?.Title;
 
 	/// <summary>
 	/// Whether two characters with the given score are friends.
@@ -89,6 +95,13 @@ public sealed class RelationshipSettings
 		Math.Min(random.NextInRange(Score) + GetFamilyBonus(tie) + (isNeighbor && tie is null ? NeighborBonus : 0), MaximumScore);
 
 	/// <summary>
+	/// Chooses the score of a member of a household from the data and someone outside their household, from the
+	/// household's own range if it has one.
+	/// </summary>
+	public int ChooseStrangerScore(Random random, IntegerRange? householdScore = null) => random.NextInRange(householdScore ?? StrangerScore ?? Score);
+
+
+	/// <summary>
 	/// Gets the bonus for how two members of the same household are related, or 0 if they aren't in the same household.
 	/// </summary>
 	public int GetFamilyBonus(FamilyTie? tie) => tie switch
@@ -99,6 +112,19 @@ public sealed class RelationshipSettings
 		FamilyTie.ElderInLaw => ElderInLawBonus,
 		_ => FamilyBonus,
 	};
+
+	/// <summary>
+	/// Checks a range of relationship scores: a valid range, from 0 to <see cref="MaximumScore"/>.
+	/// </summary>
+	internal static IEnumerable<string> ValidateScoreRange(string path, IntegerRange range)
+	{
+		foreach (var error in CharacterData.ValidateRange(path, range))
+			yield return error;
+		if (range.Minimum < 0)
+			yield return OurResources.DataNumberTooSmall.FormatCurrentCulture($"{path}.minimum", range.Minimum, 0);
+		if (range.Maximum > MaximumScore)
+			yield return OurResources.DataNumberTooLarge.FormatCurrentCulture($"{path}.maximum", range.Maximum, MaximumScore);
+	}
 
 	internal IEnumerable<string> Validate()
 	{
@@ -111,12 +137,13 @@ public sealed class RelationshipSettings
 				yield return OurResources.DataValueMissing.FormatCurrentCulture($"{path}.playerRelations[{index}].title");
 		}
 
-		foreach (var error in CharacterData.ValidateRange($"{path}.score", Score))
+		foreach (var error in ValidateScoreRange($"{path}.score", Score))
 			yield return error;
-		if (Score.Minimum < 0)
-			yield return OurResources.DataNumberTooSmall.FormatCurrentCulture($"{path}.score.minimum", Score.Minimum, 0);
-		if (Score.Maximum > MaximumScore)
-			yield return OurResources.DataNumberTooLarge.FormatCurrentCulture($"{path}.score.maximum", Score.Maximum, MaximumScore);
+		if (StrangerScore is { } stranger)
+		{
+			foreach (var error in ValidateScoreRange($"{path}.strangerScore", stranger))
+				yield return error;
+		}
 		if (FamilyBonus < 0)
 			yield return OurResources.DataNumberTooSmall.FormatCurrentCulture($"{path}.familyBonus", FamilyBonus, 0);
 		if (SpouseBonus < 0)
@@ -168,7 +195,7 @@ public sealed class RelationshipLevel
 /// </summary>
 public sealed class PlayerRelation
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	public required string Title { get; init; }
 }

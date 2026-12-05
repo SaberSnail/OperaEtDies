@@ -83,6 +83,11 @@ public sealed class QuarterKind : IIdentified
 	/// Whether the player's "Go to" menu offers the nearest quarter of this kind as a destination, such as the well.
 	/// </summary>
 	public bool GoTo { get; init; }
+
+	/// <summary>
+	/// Whether quarters of this kind go in the village's core, near its center, like the quarter the layout is built around.
+	/// </summary>
+	public bool Core { get; init; }
 }
 
 /// <summary>
@@ -92,6 +97,11 @@ public enum MapArea
 {
 	Village,
 	Outskirts,
+
+	/// <summary>
+	/// Beyond the village, off the map, where people come from and go to.
+	/// </summary>
+	Beyond,
 }
 
 /// <summary>

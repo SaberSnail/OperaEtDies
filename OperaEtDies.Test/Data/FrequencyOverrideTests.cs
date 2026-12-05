@@ -25,7 +25,7 @@ public sealed class FrequencyOverrideTests
 	public void OverridesChangeFrequencies(int age, double expectedGreyShare)
 	{
 		var gameData = CreateGameData();
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		randomizer["age"].Lock(age);
 
 		var greyCount = 0;
@@ -44,7 +44,7 @@ public sealed class FrequencyOverrideTests
 	public void ChangingADriverKeepsAValueThatIsStillAllowed()
 	{
 		var gameData = CreateGameData();
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		var grey = gameData.CharacterProperties.Get("hair").Values!.Single(x => x.Id == "grey");
 
 		randomizer["age"].Value = 60;
@@ -92,18 +92,18 @@ public sealed class FrequencyOverrideTests
 						"id": "hair",
 						"title": "Hair",
 						"type": "valueList",
-						"values": [ { "id": "grey", "title": "Grey", "when": { "values": { "age": [ "old" ] } } } ]
+						"values": [ { "id": "grey", "title": "Grey", "when": { "self": { "values": { "age": [ "old" ] } } } } ]
 					}
 				]
 			}
 			""");
 
-		// Ages 10 to 17 are in no group, and young characters have no hair values either.
-		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[] { "player", "npc" }.SelectMany(role => new[]
-		{
-			OurResources.ConditionPropertyNoValues.FormatCurrentCulture("hair", role, OurResources.ConditionCombinationValue.FormatCurrentCulture("age", "young")),
-			OurResources.ConditionPropertyNoValues.FormatCurrentCulture("hair", role, OurResources.ConditionCombinationNoValue.FormatCurrentCulture("age")),
-		})));
+		// A condition on a group is met by the numbers in it. Ages 10 to 17 are in no group.
+		Assert.That(result.Errors, Is.Empty);
+		var age = result.Value!.Properties.Single(x => x.Id == "age");
+		var grey = result.Value.Properties.Single(x => x.Id == "hair").Values![0];
+		bool IsGreyAt(int years) => Condition.IsMet(grey.When, new ConditionSubject(id => id == "age" ? age.GetConditionValueId(years) : null, id => id == "age" ? years : null));
+		Assert.That((IsGreyAt(40), IsGreyAt(20), IsGreyAt(12)), Is.EqualTo((true, false, false)));
 	}
 
 	[TestCase("uncommon+", true)]
@@ -134,7 +134,7 @@ public sealed class FrequencyOverrideTests
 	{
 		var result = TestData.LoadCharacterData("""
 			{
-				"templates": [ { "id": "fullName", "template": "{age}" }, { "id": "description", "variants": [ { "when": { "values": { "age": [ "young" ] } }, "template": "{age}" } ] } ],
+				"templates": [ { "id": "fullName", "template": "{age}" }, { "id": "description", "variants": [ { "when": { "self": { "values": { "age": [ "young" ] } } }, "template": "{age}" } ] } ],
 				"properties": [
 					{
 						"id": "age",
@@ -150,7 +150,7 @@ public sealed class FrequencyOverrideTests
 						"groups": [ { "id": "x" } ],
 						"values": [
 							{ "id": "grey", "title": "Grey", "frequencyWhen": [] },
-							{ "id": "brown", "title": "Brown", "frequencyWhen": [ { "when": { "values": { "age": [ "middle" ] } }, "frequency": "rare" } ] }
+							{ "id": "brown", "title": "Brown", "frequencyWhen": [ { "when": { "self": { "values": { "age": [ "middle" ] } } }, "frequency": "rare" } ] }
 						]
 					},
 					{
@@ -158,7 +158,7 @@ public sealed class FrequencyOverrideTests
 						"title": "Eyes",
 						"type": "valueList",
 						"shape": { "peak": "middle", "mostWithin": 1 },
-						"values": [ { "id": "blue", "title": "Blue", "frequencyWhen": [ { "when": { "values": { "hair": [ "grey" ] } }, "frequency": "common" } ] } ]
+						"values": [ { "id": "blue", "title": "Blue", "frequencyWhen": [ { "when": { "self": { "values": { "hair": [ "grey" ] } } }, "frequency": "common" } ] } ]
 					}
 				]
 			}
@@ -173,9 +173,9 @@ public sealed class FrequencyOverrideTests
 			OurResources.IntegerGroupsOverlap.FormatCurrentCulture("old", "young", "age"),
 			OurResources.CharacterSettingNotAllowed.FormatCurrentCulture("hair", "groups"),
 			OurResources.DataListEmpty.FormatCurrentCulture("hair.values.grey.frequencyWhen"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("hair.values.brown.frequencyWhen[0].when.values.age", "middle", "age"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("hair.values.brown.frequencyWhen[0].when.self.values.age", "middle", "age"),
 			OurResources.ShapeFrequencyNotAllowed.FormatCurrentCulture("blue", "eyes"),
-			OurResources.ConditionPropertyInvalid.FormatCurrentCulture("description.variants[0].when.values", "age"),
+			OurResources.ConditionValueIdNotValues.FormatCurrentCulture("description.variants[0].when.self.values", "age"),
 		}));
 	}
 
@@ -185,7 +185,7 @@ public sealed class FrequencyOverrideTests
 	/// </summary>
 	private static GameData CreateGameData(double? lowChanceWarning = null)
 	{
-		CharacterCondition Age(string group) => new() { Values = new Dictionary<string, IReadOnlyList<string>> { ["age"] = [group] } };
+		Condition Age(string group) => new() { Self = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { ["age"] = [group] } } };
 		return new GameData(
 			new CharacterData
 			{

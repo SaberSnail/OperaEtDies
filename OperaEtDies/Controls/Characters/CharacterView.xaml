@@ -57,7 +57,7 @@
 
 	<!--  The sheet for one person, whose title is their name: how they're related to the player, what they're doing, their
 		portrait beside their description, their relationships if they're the player, and for developers, a way to their
-		needs, where they're going and why, everyone's relationships, and who they've seen lately.  -->
+		needs, where they're going and why, everyone's relationships, their flags and values, and who they've seen lately.  -->
 	<DataTemplate DataType="{x:Type local:CharacterViewModel}">
 		<DockPanel>
 			<!--  For developers, a way to see and change the person's needs.  -->
@@ -167,6 +167,22 @@
 								FontWeight="Bold"
 								Text="{x:Static operaEtDies:OurResources.RelationshipsHeader}" />
 							<ItemsControl ItemTemplate="{StaticResource CharacterRelationshipTemplate}" ItemsSource="{Binding Relationships}" />
+						</StackPanel>
+					</Border>
+
+					<!--  For developers, the person's flags and values, with a way to change each.  -->
+					<Border
+						Margin="0,16,0,0"
+						HorizontalAlignment="Left"
+						Style="{DynamicResource DeveloperBorderStyle}"
+						Visibility="{Binding Properties, Converter={x:Static utility:CommonConverters.IsNullToVisibility}}">
+						<StackPanel>
+							<TextBlock
+								Margin="0,0,0,8"
+								FontSize="{DynamicResource LargeFontSize}"
+								FontWeight="Bold"
+								Text="{x:Static operaEtDies:OurResources.DeveloperPersonPropertiesHeader}" />
+							<ItemsControl ItemTemplate="{DynamicResource DeveloperPropertyTemplate}" ItemsSource="{Binding Properties}" />
 						</StackPanel>
 					</Border>
 

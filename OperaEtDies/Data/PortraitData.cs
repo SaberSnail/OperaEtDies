@@ -60,45 +60,46 @@ public sealed class PortraitData : IValidatedData
 	}
 
 	/// <summary>
-	/// Gets every condition in the file, with the path to it, so they can be checked against the character properties.
+	/// Gets every condition in the file, with the path to it and what it can check, so they can be checked against the
+	/// properties. A layer's condition can also check the sky it's drawn under.
 	/// </summary>
-	public IEnumerable<(string Path, CharacterCondition Condition)> GetConditions()
+	public IEnumerable<(string Path, Condition Condition, ConditionScope Scope)> GetConditions()
 	{
 		foreach (var color in Colors.Where(x => x is not null))
 		{
 			foreach (var (variant, index) in (color.Variants ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-				yield return ($"portraitColors[{color.Id}].variants[{index}].when", variant.When);
+				yield return ($"portraitColors[{color.Id}].variants[{index}].when", variant.When, ConditionScope.Character);
 		}
 
 		foreach (var scale in Scales.Where(x => x is not null))
 		{
 			foreach (var (variant, index) in (scale.Variants ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-				yield return ($"portraitScales[{scale.Id}].variants[{index}].when", variant.When);
+				yield return ($"portraitScales[{scale.Id}].variants[{index}].when", variant.When, ConditionScope.Character);
 		}
 
 		foreach (var offset in Offsets.Where(x => x is not null))
 		{
 			foreach (var (variant, index) in (offset.Variants ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-				yield return ($"portraitOffsets[{offset.Id}].variants[{index}].when", variant.When);
+				yield return ($"portraitOffsets[{offset.Id}].variants[{index}].when", variant.When, ConditionScope.Character);
 		}
 
 		foreach (var layer in Layers.Where(x => x is not null))
 		{
 			if (layer.When is { } layerWhen)
-				yield return ($"portraitLayers[{layer.Id}].when", layerWhen);
+				yield return ($"portraitLayers[{layer.Id}].when", layerWhen, ConditionScope.Character | ConditionScope.World | ConditionScope.SkyOnly);
 			foreach (var (shape, index) in (layer.Shapes ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-				yield return ($"portraitLayers[{layer.Id}].shapes[{index}].when", shape.When!);
+				yield return ($"portraitLayers[{layer.Id}].shapes[{index}].when", shape.When!, ConditionScope.Character);
 			foreach (var color in (layer.Colors ?? []).Where(x => x is not null))
 			{
 				foreach (var (variant, index) in (color.Variants ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-					yield return ($"portraitLayers[{layer.Id}].colors[{color.Id}].variants[{index}].when", variant.When);
+					yield return ($"portraitLayers[{layer.Id}].colors[{color.Id}].variants[{index}].when", variant.When, ConditionScope.Character);
 			}
 		}
 
 		foreach (var set in ShapeSets.Where(x => x is not null))
 		{
 			foreach (var (shape, index) in (set.Shapes ?? []).Select((x, i) => (x, i)).Where(x => x.x?.When is not null))
-				yield return ($"portraitShapeSets[{set.Id}].shapes[{index}].when", shape.When!);
+				yield return ($"portraitShapeSets[{set.Id}].shapes[{index}].when", shape.When!, ConditionScope.Character);
 		}
 	}
 
@@ -117,13 +118,6 @@ public sealed class PortraitData : IValidatedData
 	public IEnumerable<(string Path, string Profession)> GetWorkplaces() =>
 		Layers.Where(x => x?.At?.Workplaces is not null)
 			.SelectMany(layer => layer.At!.Workplaces!.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => ($"portraitLayers[{layer.Id}].at.workplaces", x)));
-
-	/// <summary>
-	/// Gets every sky a layer is drawn under, with the path to it, so they can be checked against the calendar's skies.
-	/// </summary>
-	public IEnumerable<(string Path, string Sky)> GetSkies() =>
-		Layers.Where(x => x?.When?.Skies is not null)
-			.SelectMany(layer => layer.When!.Skies!.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => ($"portraitLayers[{layer.Id}].when.skies", x)));
 
 	public IEnumerable<string> Validate()
 	{
@@ -357,11 +351,6 @@ public sealed class PortraitData : IValidatedData
 				yield return OurResources.PortraitPlaceEmpty.FormatCurrentCulture($"{path}.at");
 		}
 
-		if (layer.When?.Skies is { } skies)
-		{
-			foreach (var error in DataValidation.ValidateStrings($"{path}.when.skies", skies))
-				yield return error;
-		}
 
 		if (layer.Shapes is null || layer.Shapes.Count == 0)
 		{

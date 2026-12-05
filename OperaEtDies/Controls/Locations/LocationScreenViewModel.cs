@@ -20,15 +20,18 @@ namespace OperaEtDies.Controls.Locations;
 /// </summary>
 public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 {
-	public LocationScreenViewModel(Location location, GameWorld world, TimeRunner timeRunner, Person? following = null, bool isDeveloper = false)
+	public LocationScreenViewModel(Location location, GameWorld world, TimeRunner timeRunner, Person? following = null, bool isDeveloper = false, Action<string>? reportUsed = null)
 	{
 		Location = location;
+		m_reportUsed = reportUsed ?? (_ => { });
 		m_world = world;
 		m_timeRunner = timeRunner;
 		m_isDeveloper = isDeveloper;
 		m_following = following is not null && location.People.Contains(following) ? following : null;
 		var calendar = world.GameData.Calendar;
-		var exits = location.Exits.Where(x => x.Direction is not null).OrderBy(x => x.Direction).Concat(location.Exits.Where(x => x.Direction is null)).ToList();
+		// The player never sees the way out beyond the village.
+		var visible = location.Exits.Where(x => !x.Location.IsBeyond).ToList();
+		var exits = visible.Where(x => x.Direction is not null).OrderBy(x => x.Direction).Concat(visible.Where(x => x.Direction is null)).ToList();
 		var connections = exits
 			.Select((x, index) => new LocationConnectionViewModel(x, calendar.FormatOffsetFrom(world.Time, world.GetTravelTime(location, x.Location), TimeFormat.Long), OnTravelRequested,
 				GetMarker(world, x.Location), Hotkeys.GetChoiceKeyText(index + 1)))
@@ -36,10 +39,16 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		Paths = connections.Where(x => x.Direction is not null).ToList();
 		Places = connections.Where(x => x.Direction is null).ToList();
 		Connections = [.. Paths, .. Places];
+		UpdateEntries();
 		m_people = CreatePeople([]);
-		m_steps = CreateSteps();
+		m_story = CreateStory();
+		m_steps = m_story is null ? CreateSteps() : null;
 		m_waitAction = CreateWaitAction();
+		var context = world.GetDescriptionContext(location);
+		m_description = location.GetMediumDescription(context);
+		m_longDescription = location.GetLongDescription(context);
 		UpdateDestination();
+		UpdateInteraction();
 
 		// The location and world outlive the view model, so they're listened to weakly.
 		CollectionChangedEventManager.AddHandler(location.People, OnPeopleChanged);
@@ -74,7 +83,10 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	{
 		VerifyAccess();
 		if (CanWalkToDestination())
+		{
+			m_reportUsed(UiParts.Way);
 			WalkToDestinationRequested.Raise(this);
+		}
 	}
 
 	public event EventHandler<GenericEventArgs<Location>>? TravelRequested;
@@ -122,12 +134,38 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 
 	public string Title => Location.Title;
 
-	public string Description => Location.MediumDescription;
+	/// <summary>
+	/// The description, which can change with the story, the season, or the weather (see <see cref="UpdateDescription"/>).
+	/// </summary>
+	public string Description
+	{
+		get => VerifyAccess(m_description);
+		private set => SetPropertyField(value, ref m_description);
+	}
 
 	/// <summary>
 	/// The detailed description, which is only shown once the location has been examined.
 	/// </summary>
-	public IReadOnlyList<string> LongDescription => Location.LongDescription;
+	public IReadOnlyList<string> LongDescription
+	{
+		get => VerifyAccess(m_longDescription);
+		private set => SetPropertyField(value, ref m_longDescription);
+	}
+
+	/// <summary>
+	/// Works out the descriptions again, since the values their optional paragraphs depend on may have changed (such as
+	/// the knight arriving, or the season), and shows them if they changed.
+	/// </summary>
+	private void UpdateDescription()
+	{
+		var context = m_world.GetDescriptionContext(Location);
+		var description = Location.GetMediumDescription(context);
+		if (description != m_description)
+			Description = description;
+		var longDescription = Location.GetLongDescription(context);
+		if (!longDescription.SequenceEqual(m_longDescription))
+			LongDescription = longDescription;
+	}
 
 	public bool IsExamined
 	{
@@ -178,13 +216,40 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	public ViewModelBase? Interaction
 	{
 		get => VerifyAccess(m_interaction);
-		private set => SetPropertyField([nameof(Interaction), nameof(HasInteraction)], value, ref m_interaction);
+		private set => SetPropertyField([nameof(Interaction), nameof(HasInteraction), nameof(IsBlocked), nameof(CanWait)], value, ref m_interaction);
 	}
 
 	/// <summary>
 	/// Whether something is shown in a person's line, so the rest of the location can't be used.
 	/// </summary>
 	public bool HasInteraction => Interaction is not null;
+
+	/// <summary>
+	/// The story an event is telling the player, shown in place of what they can do here, or null if there's none. While
+	/// it's shown, the rest of the location can't be used.
+	/// </summary>
+	public EventStoryViewModel? Story
+	{
+		get => VerifyAccess(m_story);
+		private set
+		{
+			if (SetPropertyField([nameof(Story), nameof(HasStory), nameof(IsBlocked), nameof(CanWait)], value, ref m_story))
+				UpdateInteraction();
+		}
+	}
+
+	public bool HasStory => Story is not null;
+
+	/// <summary>
+	/// Whether the location can't be used, while something is shown in a person's line, or an event's story is told.
+	/// </summary>
+	public bool IsBlocked => HasInteraction || HasStory;
+
+	/// <summary>
+	/// Whether the player can wait or choose something to start: not while the location can't be used, or an event is
+	/// forcing steps on them.
+	/// </summary>
+	public bool CanWait => !IsBlocked && Steps is not { IsForced: true };
 
 	/// <summary>
 	/// Shows a conversation with someone, or their asking the player to chat, in their line, or with null, closes it. It
@@ -210,7 +275,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		get => VerifyAccess(m_steps);
 		private set
 		{
-			SetPropertyField(value, ref m_steps);
+			SetPropertyField([nameof(Steps), nameof(CanWait)], value, ref m_steps);
 
 			// When the step the player is on opens is one of the times to wait until.
 			WaitAction = CreateWaitAction();
@@ -238,12 +303,17 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		{
 			isChosen = interaction.ChooseNumber(number);
 		}
+		else if (m_story is { } story)
+		{
+			isChosen = story.ChooseNumber(number);
+		}
 		else if (number >= 1 && number <= Connections.Count)
 		{
-			Connections[number - 1].Travel();
-			isChosen = true;
+			isChosen = IsConnectionShown(Connections[number - 1]);
+			if (isChosen)
+				Connections[number - 1].Travel();
 		}
-		else if (Steps is { } steps)
+		else if (Steps is { } steps && m_world.IsRevealed(UiParts.Steps))
 		{
 			isChosen = steps.ChooseNumber(number);
 		}
@@ -257,8 +327,15 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	{
 		VerifyAccess();
 		return m_interaction is INumberedChoices interaction ? interaction.OpenChoiceMenu(number) :
-			number >= 1 && number <= Connections.Count ? Connections[number - 1].Action.OpenMenu() : Steps is { } steps && steps.OpenChoiceMenu(number);
+			m_story is not null ? false :
+			number >= 1 && number <= Connections.Count ? IsConnectionShown(Connections[number - 1]) && Connections[number - 1].Action.OpenMenu() :
+			Steps is { } steps && m_world.IsRevealed(UiParts.Steps) && steps.OpenChoiceMenu(number);
 	}
+
+	/// <summary>
+	/// Whether an exit is shown: the paths and places can be hidden until the tutorial introduces them.
+	/// </summary>
+	private bool IsConnectionShown(LocationConnectionViewModel connection) => m_world.IsRevealed(connection.Direction is null ? UiParts.Places : UiParts.Paths);
 
 	public bool CanExamine() => !m_isExamined;
 
@@ -266,6 +343,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	{
 		VerifyAccess();
 		IsExamined = true;
+		m_reportUsed(UiParts.Examine);
 	}
 
 	/// <summary>
@@ -284,6 +362,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	public void Wait()
 	{
 		VerifyAccess();
+		m_reportUsed(UiParts.Wait);
 		m_timeRunner.Run(() => WaitAsync(null));
 	}
 
@@ -294,6 +373,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	public void WaitUntil(TimePoint until)
 	{
 		VerifyAccess();
+		m_reportUsed(UiParts.Wait);
 		m_timeRunner.Run(() => WaitAsync(until));
 	}
 
@@ -314,7 +394,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			WaitResult = OurResources.WaitResultDayPart.FormatCurrentCulture(waited, GetDayPartAnnouncement(calendar.GetDayPart(m_world.Time)));
 
 		// The player's steps can move on at the end of the wait without time passing, such as once an appointment starts.
-		Steps = CreateSteps();
+		UpdateSteps();
 	}
 
 	/// <summary>
@@ -329,9 +409,44 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	internal void ShowWaitResult(string result) => WaitResult = result;
 
 	/// <summary>
+	/// Stops showing how the last wait or action went, once the player does something else that takes time.
+	/// </summary>
+	internal void ClearWaitResult() => WaitResult = null;
+
+	/// <summary>
 	/// Brings what the player can do here up to date, such as after they answer whether to keep going.
 	/// </summary>
-	internal void Refresh() => Steps = CreateSteps();
+	internal void Refresh() => UpdateSteps();
+
+	/// <summary>
+	/// Brings the story an event is telling the player up to date, and while there's none, their steps.
+	/// </summary>
+	private void UpdateSteps()
+	{
+		Story = CreateStory();
+		Steps = m_story is null ? CreateSteps() : null;
+		UpdateDescription();
+	}
+
+	/// <summary>
+	/// Creates the story an event is telling the player, or null if there's none.
+	/// </summary>
+	private EventStoryViewModel? CreateStory() =>
+		m_world.GetEventStory() is { } story ? new EventStoryViewModel(story, ContinueStory, option => Choose(story.Sequence, option), m_isDeveloper,
+			m_world.IsRevealed(UiParts.Character) ? x => ExamineRequested.Raise(this, new GenericEventArgs<Person>(x)) : null) : null;
+
+	/// <summary>
+	/// Has the player go on from the narration they're being told, after which its minutes pass.
+	/// </summary>
+	private void ContinueStory() =>
+		m_timeRunner.Run(async () =>
+		{
+			var start = m_world.Time;
+			await m_world.ContinueNarrationAsync().ConfigureAwait(true);
+			UpdateSteps();
+			if (m_world.Time != start)
+				StepsCarriedOut.Raise(this, new GenericEventArgs<string>(OurResources.PlayerStepDone.FormatCurrentCulture(m_world.GameData.Calendar.FormatOffsetFrom(start, m_world.Time - start, TimeFormat.Long))));
+		});
 
 	/// <summary>
 	/// Starts following someone here, or stops following them.
@@ -370,12 +485,16 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		{
 			var isTalking = m_interactionPerson is not null && person.Person == m_interactionPerson;
 			person.Interaction = isTalking ? m_interaction : null;
-			person.IsBlocked = m_interaction is not null && !isTalking;
+			person.IsBlocked = (m_interaction is not null && !isTalking) || m_story is not null;
 		}
 	}
 
 	private LocationPersonViewModel CreatePerson(Person person) =>
-		new(person, m_world.GameData.PortraitRenderer, m_world.GameData.Schedules, m_world.GameData.Relationships, toggleFollow: ToggleFollow,
+		new(person, m_world.GameData.PortraitRenderer, m_world.GameData.Schedules, m_world.GameData.Relationships, toggleFollow: x =>
+			{
+				ToggleFollow(x);
+				m_reportUsed(UiParts.Follow);
+			},
 			developerCalendar: m_isDeveloper ? m_world.GameData.Calendar : null, examine: x => ExamineRequested.Raise(this, new GenericEventArgs<Person>(x)),
 			talk: x => TalkRequested.Raise(this, new GenericEventArgs<Person>(x))) { IsFollowed = person == (m_following ?? m_world.GetPlayerLeader()) };
 
@@ -383,7 +502,11 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	/// Has the player press the button of the step they're on, which carries it out, and shows how long it took. When the
 	/// player has more steps to do somewhere else, they're told what to do next.
 	/// </summary>
-	private void DoAction(StepSequence sequence) => m_timeRunner.Run(() => DoActionAsync(sequence));
+	private void DoAction(StepSequence sequence)
+	{
+		m_reportUsed(UiParts.Steps);
+		m_timeRunner.Run(() => DoActionAsync(sequence));
+	}
 
 	private async Task DoActionAsync(StepSequence sequence)
 	{
@@ -406,7 +529,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			WaitResult = m_world.Player.Sequences.Contains(sequence) && sequence.NextText is { } next ? OurResources.PlayerActionResultReturn.FormatCurrentCulture(text, next) : text;
 		}
 
-		Steps = CreateSteps();
+		UpdateSteps();
 	}
 
 	/// <summary>
@@ -421,21 +544,25 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			return;
 		}
 
-		var activity = ActivityText.Fill(sequence.Need.GetActivity(sequence.IsDone ? null : sequence.Step, m_world.Player.Business?.Profession.Id), sequence);
+		var activity = ActivityText.Fill(sequence.Source.GetActivity(sequence.IsDone ? null : sequence.Step, m_world.Player.Business?.Profession.Id), sequence);
 		m_world.StopPlayerSteps(sequence);
 		WaitResult = OurResources.PlayerStepsGaveUp.FormatCurrentCulture(PlayerStepsViewModel.LowerFirst(activity));
-		Steps = CreateSteps();
+		UpdateSteps();
 	}
 
 	/// <summary>
 	/// Has the step the player is on carried out for them, or all of the steps, and tells them how long it took, or once
 	/// that finishes what they started, that they finished it.
 	/// </summary>
-	private void DoSteps(StepSequence sequence, bool isAll) => m_timeRunner.Run(() => DoStepsAsync(sequence, isAll));
+	private void DoSteps(StepSequence sequence, bool isAll, string usedId)
+	{
+		m_reportUsed(usedId);
+		m_timeRunner.Run(() => DoStepsAsync(sequence, isAll));
+	}
 
 	private async Task DoStepsAsync(StepSequence sequence, bool isAll)
 	{
-		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Need.GetActivity(sequence.IsDone ? null : sequence.Step, m_world.Player.Business?.Profession.Id), sequence));
+		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Source.GetActivity(sequence.IsDone ? null : sequence.Step, m_world.Player.Business?.Profession.Id), sequence));
 		var start = m_world.Time;
 		if (isAll)
 			await m_world.DoPlayerStepsAutomaticallyAsync(sequence).ConfigureAwait(true);
@@ -443,7 +570,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			await m_world.DoPlayerStepAsync(sequence).ConfigureAwait(true);
 		var spent = m_world.GameData.Calendar.FormatOffsetFrom(start, m_world.Time - start, TimeFormat.Long);
 		var result = m_world.Player.Sequences.Contains(sequence) ? OurResources.PlayerStepDone.FormatCurrentCulture(spent) : OurResources.PlayerStepsDone.FormatCurrentCulture(activity, spent);
-		Steps = CreateSteps();
+		UpdateSteps();
 		StepsCarriedOut.Raise(this, new GenericEventArgs<string>(result));
 	}
 
@@ -456,7 +583,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	{
 		var start = m_world.Time;
 		await m_world.ChoosePlayerOptionAsync(sequence, option).ConfigureAwait(true);
-		Steps = CreateSteps();
+		UpdateSteps();
 		if (m_world.Time != start)
 			StepsCarriedOut.Raise(this, new GenericEventArgs<string>(OurResources.PlayerStepDone.FormatCurrentCulture(m_world.GameData.Calendar.FormatOffsetFrom(start, m_world.Time - start, TimeFormat.Long))));
 	}
@@ -469,7 +596,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		{
 			m_world.FocusPlayerSteps(sequence);
 			await m_world.UpdatePlayerStepsAsync().ConfigureAwait(true);
-			Steps = CreateSteps();
+			UpdateSteps();
 		});
 
 	/// <summary>
@@ -483,15 +610,20 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			return null;
 
 		var steps = m_world.GetPlayerSteps(sequence);
-		var choices = m_world.GetPlayerOptions(sequence).Select(option => new PlayerStepActionViewModel(option.Player?.Title ?? "", isEnabled: true, note: null, () => Choose(sequence, option))).ToList();
+		var choices = m_world.GetPlayerOptions(sequence).Select(option => new PlayerStepActionViewModel(option.Player?.Title ?? "", isEnabled: true, note: null, () =>
+		{
+			m_reportUsed(UiParts.Steps);
+			Choose(sequence, option);
+		})).ToList();
 		// Appointments they haven't set off for yet are shown, but can't be switched to until it's time.
 		var others = player.Sequences.Where(x => x != sequence).Reverse()
 			.Select(other => other is { HasSetOff: false, Appointment: { } later }
 				? new PlayerStepActionViewModel(OurResources.PlayerStepsLater.FormatCurrentCulture(later.GetOther(player).FullName, AppointmentText.FormatWhen(m_world, later.Time)), isEnabled: false, note: null, () => { })
-				: new PlayerStepActionViewModel(GetCarryWarning(other) is { } warning ? $"{other.Need.Title} ({warning})" : other.Need.Title, isEnabled: true, note: null, () => Switch(other))).ToList();
-		var viewModel = new PlayerStepsViewModel(sequence, steps, player, m_isStepsExpanded, CreateStepAction(sequence), choices, others,
-			() => DoSteps(sequence, isAll: false), () => DoSteps(sequence, isAll: true), () => StopSteps(sequence), m_world.CanDoPlayerStep(sequence), GetCarryWarning(sequence),
-			firstNumber: Connections.Count + 1);
+				: new PlayerStepActionViewModel(GetCarryWarning(other) is { } warning ? $"{other.Source.Name} ({warning})" : other.Source.Name, isEnabled: true, note: null, () => Switch(other))).ToList();
+		var isForced = !GameWorld.CanStopPlayerSteps(sequence);
+		var viewModel = new PlayerStepsViewModel(sequence, steps, player, m_isStepsExpanded, CreateStepAction(sequence, steps, isForced), choices, others,
+			() => DoSteps(sequence, isAll: false, UiParts.DoForMe), () => DoSteps(sequence, isAll: true, UiParts.DoForMe), () => StopSteps(sequence), m_world.CanDoPlayerStep(sequence), GetCarryWarning(sequence),
+			firstNumber: Connections.Count + 1, isForced: isForced, isDoForMeShown: m_world.IsRevealed(UiParts.DoForMe));
 		viewModel.ExpandedChanged += (_, _) => m_isStepsExpanded = viewModel.IsExpanded;
 		return viewModel;
 	}
@@ -508,10 +640,27 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 
 	/// <summary>
 	/// Creates the button of the step the player is on, if it has one: with how long it takes, for a step that takes time,
-	/// or else, if it's outside its hours, when they are.
+	/// or else, if it's outside its hours, when they are. Steps an event forces on the player go on, and steps that only pass
+	/// time where the player is are carried out for them, each named by what they do.
 	/// </summary>
-	private PlayerStepActionViewModel? CreateStepAction(StepSequence sequence)
+	private PlayerStepActionViewModel? CreateStepAction(StepSequence sequence, IReadOnlyList<PlayerStep> steps, bool isForced)
 	{
+		var current = steps.FirstOrDefault(x => x.IsCurrent);
+		if (isForced)
+		{
+			var name = current is null ? sequence.Source.Name : PlayerStepsViewModel.Describe(current, m_world.Player);
+			var left = m_world.Player.TaskEnd is { } end && end > m_world.Time ? (int) m_world.GameData.Calendar.GetTotalMinutes(end - m_world.Time) : (int?) null;
+			return new PlayerStepActionViewModel(left is > 0 ? PlayerActionText.FormatUntil(m_world, name, left.Value) : name, isEnabled: true, note: null, () => DoSteps(sequence, isAll: true, UiParts.Steps), isDoneForPlayer: true);
+		}
+
+		if (sequence.CurrentStep is { IsPlayerAction: false } passing && current is { Kind: PlayerStepKind.Step or PlayerStepKind.Meet } && IsTimePassing(passing))
+		{
+			var name = PlayerStepsViewModel.Describe(current, m_world.Player);
+			var passingTime = passing.Minutes is { } passingMinutes ? (int) passingMinutes.GetAmount(sequence.Need?.SharedByFamily == true ? m_world.Player.Family.Members.Count : 0) : (int?) null;
+			return new PlayerStepActionViewModel(passingTime is > 0 ? PlayerActionText.FormatUntil(m_world, name, passingTime.Value) : name, isEnabled: m_world.CanDoPlayerStep(sequence), note: null,
+				() => DoSteps(sequence, isAll: false, UiParts.Steps), isDoneForPlayer: true);
+		}
+
 		if (sequence is not { CurrentStep: { IsPlayerAction: true } step })
 			return null;
 
@@ -522,9 +671,18 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 			return new PlayerStepActionViewModel(title, isEnabled: false, open, () => { });
 		}
 
-		var minutes = step.Kind == StepKind.Do ? step.Minutes is { } amount ? (int) amount.GetAmount(sequence.Need.SharedByFamily ? m_world.Player.Family.Members.Count : 0) : sequence.MinutesLeft : null;
+		// A step that takes from the time chosen for the steps takes at most what's left of it.
+		var minutes = step.Kind == StepKind.Do ? step.Minutes is { } amount ? (int) amount.GetAmount(sequence.Need?.SharedByFamily == true ? m_world.Player.Family.Members.Count : 0) : sequence.MinutesLeft : null;
+		if (minutes is { } most && sequence.Need?.TakesChosenTime(step) == true && sequence.MinutesLeft is { } shiftLeft)
+			minutes = Math.Min(most, shiftLeft);
 		return new PlayerStepActionViewModel(minutes is > 0 ? PlayerActionText.FormatUntil(m_world, title, minutes.Value) : title, isEnabled: true, note: null, () => DoAction(sequence));
 	}
+
+	/// <summary>
+	/// Whether a step only passes time where the player is, so the game carries it out for them rather than their doing it
+	/// themselves (such as by walking where it goes, or changing clothes).
+	/// </summary>
+	private static bool IsTimePassing(Step step) => step.Kind is StepKind.Do or StepKind.Wait or StepKind.Meet or StepKind.Lead or StepKind.Wander or StepKind.Seek;
 
 	/// <summary>
 	/// Creates waiting, with the other times to wait until in its menu: for so many minutes, until the next part of the day,
@@ -549,7 +707,20 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		return new SplitActionViewModel(OurResources.Wait, Wait, alternatives: alternatives, toolTip: OurResources.WaitToolTip);
 	}
 
-	private void OnWorldTimeChanged(object? sender, PropertyChangedEventArgs e) => Steps = CreateSteps();
+	private void OnWorldTimeChanged(object? sender, PropertyChangedEventArgs e)
+	{
+		UpdateSteps();
+		UpdateEntries();
+	}
+
+	/// <summary>
+	/// Brings up to date which places the player can't go into, such as a house someone is guarding, and why.
+	/// </summary>
+	private void UpdateEntries()
+	{
+		foreach (var connection in Connections)
+			connection.SetRefused(m_world.GetPlayerEntryRefusal(connection.Location));
+	}
 
 	/// <summary>
 	/// Gets what marks a place as the player's home, the place they work (if it isn't their home), or the place of their
@@ -568,6 +739,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	/// </summary>
 	private void UpdatePeople()
 	{
+		UpdateEntries();
 		var people = CreatePeople(m_people);
 		if (!people.SequenceEqual(m_people))
 			People = people;
@@ -596,11 +768,18 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 		}
 	}
 
-	private void OnTravelRequested(Location location) => TravelRequested.Raise(this, new GenericEventArgs<Location>(location));
+	private void OnTravelRequested(Location location)
+	{
+		m_reportUsed(Paths.Any(x => x.Location == location) ? UiParts.Paths : UiParts.Places);
+		if (Connections.Any(x => x.Location == location && x.UiPartId is not null))
+			m_reportUsed(UiParts.Way);
+		TravelRequested.Raise(this, new GenericEventArgs<Location>(location));
+	}
 
 	private readonly GameWorld m_world;
 	private readonly TimeRunner m_timeRunner;
 	private readonly bool m_isDeveloper;
+	private readonly Action<string> m_reportUsed;
 	private Person? m_following;
 	private IReadOnlyList<LocationPersonViewModel> m_people;
 	private PlayerStepsViewModel? m_steps;
@@ -610,4 +789,7 @@ public sealed class LocationScreenViewModel : ViewModelBase, INumberedChoices
 	private bool m_isExamined;
 	private ViewModelBase? m_interaction;
 	private Person? m_interactionPerson;
+	private EventStoryViewModel? m_story;
+	private string m_description;
+	private IReadOnlyList<string> m_longDescription;
 }

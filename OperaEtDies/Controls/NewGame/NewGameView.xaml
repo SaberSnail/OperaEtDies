@@ -107,41 +107,6 @@
 			Focusable="False"
 			Grid.IsSharedSizeScope="True"
 			ItemsSource="{Binding Properties}">
-			<!--  A developer-only property has the developer border, and is hidden while it doesn't apply, such as the beard of a female player.  -->
-			<ItemsControl.ItemTemplate>
-				<DataTemplate>
-					<Grid>
-						<Grid.Style>
-							<Style TargetType="Grid">
-								<Style.Triggers>
-									<MultiDataTrigger>
-										<MultiDataTrigger.Conditions>
-											<Condition Binding="{Binding IsDeveloperOnly}" Value="True" />
-											<Condition Binding="{Binding IsAvailable}" Value="False" />
-										</MultiDataTrigger.Conditions>
-										<Setter Property="Visibility" Value="Collapsed" />
-									</MultiDataTrigger>
-								</Style.Triggers>
-							</Style>
-						</Grid.Style>
-						<Border
-							Margin="0,0,0,8"
-							Style="{DynamicResource DeveloperBorderStyle}"
-							Visibility="{Binding IsDeveloperOnly, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}" />
-						<ContentPresenter Content="{Binding}">
-							<ContentPresenter.Style>
-								<Style TargetType="ContentPresenter">
-									<Style.Triggers>
-										<DataTrigger Binding="{Binding IsDeveloperOnly}" Value="True">
-											<Setter Property="Margin" Value="6,4,6,4" />
-										</DataTrigger>
-									</Style.Triggers>
-								</Style>
-							</ContentPresenter.Style>
-						</ContentPresenter>
-					</Grid>
-				</DataTemplate>
-			</ItemsControl.ItemTemplate>
 			<ItemsControl.Resources>
 				<Style x:Key="NewGamePropertyLabelStyle" TargetType="TextBlock">
 					<Setter Property="Margin" Value="0,0,12,0" />
@@ -239,21 +204,6 @@
 							SelectedItem="{Binding SelectedOption}"
 							Visibility="{Binding IsFixed, Converter={x:Static utility:CommonConverters.BooleanNotToVisibility}}" />
 						<TextBlock Style="{StaticResource NewGameFixedValueStyle}" />
-						<!--  For developers: any value, including the ones the player isn't usually allowed.  -->
-						<!--  Its border sits outside the row's height, over the gap below and the gap before the randomize button, so the
-							combo box inside keeps the full height of the row rather than being clipped, and lines up with the one under it.  -->
-						<Border
-							Grid.Column="1"
-							Margin="0,-4,-4,-4"
-							HorizontalAlignment="Right"
-							Style="{DynamicResource DeveloperBorderStyle}"
-							Visibility="{Binding HasDeveloperOptions, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
-							<ComboBox
-								Width="120"
-								DisplayMemberPath="Title"
-								ItemsSource="{Binding DeveloperOptions}"
-								SelectedItem="{Binding DeveloperSelectedOption}" />
-						</Border>
 						<Button Grid.Column="2" Style="{StaticResource NewGameRandomizeButtonStyle}" />
 					</Grid>
 				</DataTemplate>

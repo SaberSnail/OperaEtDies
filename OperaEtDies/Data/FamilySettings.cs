@@ -27,9 +27,9 @@ public sealed class FamilySettings
 	public required FamilyHeadSettings Head { get; init; }
 
 	/// <summary>
-	/// The wife of a man at the head of a household.
+	/// The spouse of the head of a household.
 	/// </summary>
-	public required FamilyWifeSettings Wife { get; init; }
+	public required FamilySpouseSettings Spouse { get; init; }
 
 	/// <summary>
 	/// The adult children living with a household.
@@ -37,7 +37,7 @@ public sealed class FamilySettings
 	public required FamilyChildSettings Children { get; init; }
 
 	/// <summary>
-	/// The household elder: a parent of the head or the wife, living with the household.
+	/// The household elder: a parent of the head or the spouse, living with the household.
 	/// </summary>
 	public required FamilyElderSettings Elder { get; init; }
 
@@ -47,8 +47,8 @@ public sealed class FamilySettings
 	public required ParentAgeSettings ParentAge { get; init; }
 
 	/// <summary>
-	/// The chance that a member of the household helps in a household business (the head's, or else the wife's), when
-	/// the business has room for them and they're allowed to.
+	/// The chance that a member of the household helps in a household business (the head's, or else the spouse's),
+	/// when the business has room for them and they're allowed to.
 	/// </summary>
 	public required double HelperChance { get; init; }
 
@@ -86,8 +86,9 @@ public sealed class FamilySettings
 		errors.AddRange(DataValidation.ValidateChance($"{path}.head.femaleChance", Head.FemaleChance));
 		errors.AddRange(CharacterData.ValidateRange($"{path}.head.age", Head.Age));
 
-		errors.AddRange(DataValidation.ValidateChance($"{path}.wife.chance", Wife.Chance));
-		errors.AddRange(CharacterData.ValidateRange($"{path}.wife.ageDifference", Wife.AgeDifference));
+		errors.AddRange(DataValidation.ValidateChance($"{path}.spouse.chance.male", Spouse.Chance.Male));
+		errors.AddRange(DataValidation.ValidateChance($"{path}.spouse.chance.female", Spouse.Chance.Female));
+		errors.AddRange(CharacterData.ValidateRange($"{path}.spouse.ageDifference", Spouse.AgeDifference));
 
 		errors.AddRange(CharacterData.ValidateRange($"{path}.children.count", Children.Count));
 		if (Children.Count.Minimum < 0)
@@ -150,12 +151,12 @@ public sealed class FamilySettings
 public sealed class FamilyHeadSettings
 {
 	/// <summary>
-	/// The chance that the head of a household is a widow rather than a man.
+	/// The chance that the head of a household is a woman rather than a man.
 	/// </summary>
 	public required double FemaleChance { get; init; }
 
 	/// <summary>
-	/// The lowest wealth a woman at the head of a household can have from her own profession.
+	/// The lowest wealth an unmarried woman at the head of a household can have from her own profession.
 	/// </summary>
 	public required WealthLevel FemaleMinWealth { get; init; }
 
@@ -166,17 +167,17 @@ public sealed class FamilyHeadSettings
 }
 
 /// <summary>
-/// The wife of a man at the head of a household.
+/// The spouse of the head of a household, of the other gender.
 /// </summary>
-public sealed class FamilyWifeSettings
+public sealed class FamilySpouseSettings
 {
 	/// <summary>
-	/// The chance that a man at the head of a household has a living wife.
+	/// The chance that the head of a household has a living spouse, by the head's gender.
 	/// </summary>
-	public required double Chance { get; init; }
+	public required GenderChances Chance { get; init; }
 
 	/// <summary>
-	/// The wife's age minus her husband's age.
+	/// The wife's age minus her husband's age, whichever of them is the head.
 	/// </summary>
 	public required IntegerRange AgeDifference { get; init; }
 }
@@ -214,7 +215,7 @@ public sealed class FamilyChildSettings
 }
 
 /// <summary>
-/// The household elder: a parent of the head or the wife, living with the household.
+/// The household elder: a parent of the head or the spouse, living with the household.
 /// </summary>
 public sealed class FamilyElderSettings
 {
@@ -333,7 +334,7 @@ public sealed class FamilyRoles
 		Helper = "",
 		Head = "",
 		Member = "",
-		HeadRelations = new HeadRelations { Self = "", Husband = "", Father = "", Mother = "", Son = "", Daughter = "", SonInLaw = "", DaughterInLaw = "" },
+		HeadRelations = new HeadRelations { Self = "", Spouse = "", Father = "", Mother = "", Son = "", Daughter = "", SonInLaw = "", DaughterInLaw = "" },
 		AtWork = "",
 		NotAtWork = "",
 		Married = "",
@@ -402,8 +403,8 @@ public sealed class FamilyRoles
 	public required string NotAtWork { get; init; }
 
 	/// <summary>
-	/// The id of the married property's value for someone who is married: the head of a household who has a wife, and
-	/// the wife.
+	/// The id of the married property's value for someone who is married: the head of a household who has a spouse, and
+	/// the spouse.
 	/// </summary>
 	public required string Married { get; init; }
 
@@ -524,9 +525,9 @@ public sealed class HeadRelations
 	public required string Self { get; init; }
 
 	/// <summary>
-	/// For the head's wife.
+	/// For the head's spouse.
 	/// </summary>
-	public required string Husband { get; init; }
+	public required string Spouse { get; init; }
 
 	/// <summary>
 	/// For the children of a man at the head of a household.
@@ -549,12 +550,12 @@ public sealed class HeadRelations
 	public required string Daughter { get; init; }
 
 	/// <summary>
-	/// For a household elder who is the parent of the head's wife.
+	/// For a household elder who is the parent of a man's wife, where he is the head.
 	/// </summary>
 	public required string SonInLaw { get; init; }
 
 	/// <summary>
-	/// For a household elder who is the parent of the late husband of a woman at the head of a household.
+	/// For a household elder who is the parent of a woman's husband (or late husband), where she is the head.
 	/// </summary>
 	public required string DaughterInLaw { get; init; }
 
@@ -564,7 +565,7 @@ public sealed class HeadRelations
 	internal IReadOnlyList<(string Name, string ValueId)> GetAll() =>
 	[
 		("headRelations.self", Self),
-		("headRelations.husband", Husband),
+		("headRelations.spouse", Spouse),
 		("headRelations.father", Father),
 		("headRelations.mother", Mother),
 		("headRelations.son", Son),
@@ -581,7 +582,7 @@ public sealed class HeadRelations
 		var (a, b) = (GetPlace(first), GetPlace(second));
 		return (a, b) switch
 		{
-			(HouseholdPlace.Head, HouseholdPlace.Wife) or (HouseholdPlace.Wife, HouseholdPlace.Head) => FamilyTie.Spouse,
+			(HouseholdPlace.Head, HouseholdPlace.Spouse) or (HouseholdPlace.Spouse, HouseholdPlace.Head) => FamilyTie.Spouse,
 
 			// Two elders on the same side of the family are a couple.
 			(HouseholdPlace.HeadParent, HouseholdPlace.HeadParent) or (HouseholdPlace.SpouseParent, HouseholdPlace.SpouseParent) => FamilyTie.Spouse,
@@ -589,17 +590,17 @@ public sealed class HeadRelations
 			// An elder is a parent of the head or of the head's spouse, and a grandparent of the children. They're an in-law to
 			// the head's spouse or to the head.
 			(HouseholdPlace.Head, HouseholdPlace.HeadParent) or (HouseholdPlace.HeadParent, HouseholdPlace.Head) => FamilyTie.Elder,
-			(HouseholdPlace.Wife, HouseholdPlace.SpouseParent) or (HouseholdPlace.SpouseParent, HouseholdPlace.Wife) => FamilyTie.Elder,
+			(HouseholdPlace.Spouse, HouseholdPlace.SpouseParent) or (HouseholdPlace.SpouseParent, HouseholdPlace.Spouse) => FamilyTie.Elder,
 			(HouseholdPlace.Child, HouseholdPlace.HeadParent or HouseholdPlace.SpouseParent) or (HouseholdPlace.HeadParent or HouseholdPlace.SpouseParent, HouseholdPlace.Child) => FamilyTie.Elder,
 			(HouseholdPlace.Head, HouseholdPlace.SpouseParent) or (HouseholdPlace.SpouseParent, HouseholdPlace.Head) => FamilyTie.ElderInLaw,
-			(HouseholdPlace.Wife, HouseholdPlace.HeadParent) or (HouseholdPlace.HeadParent, HouseholdPlace.Wife) => FamilyTie.ElderInLaw,
+			(HouseholdPlace.Spouse, HouseholdPlace.HeadParent) or (HouseholdPlace.HeadParent, HouseholdPlace.Spouse) => FamilyTie.ElderInLaw,
 			_ => FamilyTie.Other,
 		};
 	}
 
 	private HouseholdPlace GetPlace(string? relation) =>
 		relation == Self ? HouseholdPlace.Head :
-		relation == Husband ? HouseholdPlace.Wife :
+		relation == Spouse ? HouseholdPlace.Spouse :
 		relation == Father || relation == Mother ? HouseholdPlace.Child :
 		relation == Son || relation == Daughter ? HouseholdPlace.HeadParent :
 		relation == SonInLaw || relation == DaughterInLaw ? HouseholdPlace.SpouseParent :
@@ -642,10 +643,20 @@ internal enum HouseholdPlace
 {
 	Unknown,
 	Head,
-	Wife,
+	Spouse,
 	Child,
 	HeadParent,
 	SpouseParent,
+}
+
+/// <summary>
+/// A chance for men and a chance for women.
+/// </summary>
+public sealed class GenderChances
+{
+	public required double Male { get; init; }
+
+	public required double Female { get; init; }
 }
 
 /// <summary>

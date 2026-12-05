@@ -96,6 +96,10 @@ public static class DataSchema
 		["urgencyFactors"] = typeof(UrgencyFactor),
 		["travelTimeFactors"] = typeof(TravelTimeFactor),
 		["stepLists"] = typeof(StepList),
+		[GameEvent.SectionName] = typeof(GameEvent),
+		[HouseholdTemplate.SectionName] = typeof(HouseholdTemplate),
+		[CastPart.SectionName] = typeof(CastPart),
+
 		["portraitColors"] = typeof(PortraitColor),
 		["portraitScales"] = typeof(PortraitScale),
 		["portraitOffsets"] = typeof(PortraitOffset),

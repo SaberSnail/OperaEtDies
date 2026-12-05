@@ -89,23 +89,31 @@ public static class DataReferences
 		var needs = new SectionIds("needs");
 		var stepLists = new SectionIds("stepLists");
 		var icons = new SectionIds(GameIcon.SectionName);
-		var whoKeys = new CombinedIds([properties, new FixedIds([StepWho.FamilyKey])]);
-		var whoValues = new PropertyValueIds(FromMapKey: true, Others: new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
-		{
-			[StepWho.FamilyKey] = [StepWho.FamilyMember, StepWho.FamilyOther],
-		});
+		var worldValueKeys = new CombinedIds([properties, new FixedIds(Condition.WorldValueIds)]);
+		var worldNumberKeys = new CombinedIds([properties, new FixedIds(Condition.WorldNumberIds)]);
+		var flagKeys = new CombinedIds([properties, new FixedIds([.. Condition.OtherFlagIds, .. Condition.LiveFlagIds])]);
+		var events = new SectionIds(GameEvent.SectionName);
 		var colors = new ColorIds();
 		var fields = new Dictionary<(Type, string), FieldReference>
 		{
 			[(typeof(CharacterProperty), nameof(CharacterProperty.Follows))] = new(properties),
 			[(typeof(CharacterProperty), nameof(CharacterProperty.Role))] = new(new FixedIds(["gender", "age", "profession", "lastName", "workRole", "householdRole", "headRelation", "headName", "atWork", "married"])),
-			[(typeof(CharacterPropertyOption), nameof(CharacterPropertyOption.Role))] = new(new FixedIds(["male", "female", "independent", "helper", "head", "member", "self", "husband", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw", "atWork", "notAtWork", "married", "unmarried"])),
-			[(typeof(CharacterRoleSettings), nameof(CharacterRoleSettings.Values))] = new(new PropertyValueIds()),
-			[(typeof(CharacterCondition), nameof(CharacterCondition.Values))] = new(new PropertyValueIds(FromMapKey: true), properties),
-			[(typeof(CharacterCondition), nameof(CharacterCondition.NotValues))] = new(new PropertyValueIds(FromMapKey: true), properties),
-			[(typeof(CharacterCondition), nameof(CharacterCondition.Hidden))] = new(properties),
-			[(typeof(StepWho), nameof(StepWho.Values))] = new(whoValues, whoKeys),
-			[(typeof(StepWho), nameof(StepWho.NotValues))] = new(whoValues, whoKeys),
+			[(typeof(CharacterPropertyOption), nameof(CharacterPropertyOption.Role))] = new(new FixedIds(["male", "female", "independent", "helper", "head", "member", "self", "spouse", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw", "atWork", "notAtWork", "married", "unmarried"])),
+			[(typeof(CharacterKindSettings), nameof(CharacterKindSettings.Values))] = new(new PropertyValueIds()),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Values))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.NotValues))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Flags))] = new(null, flagKeys),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Numbers))] = new(null, properties),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Hidden))] = new(properties),
+			[(typeof(LocationCheck), nameof(LocationCheck.Values))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(LocationCheck), nameof(LocationCheck.NotValues))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(LocationCheck), nameof(LocationCheck.Flags))] = new(null, properties),
+			[(typeof(LocationCheck), nameof(LocationCheck.Numbers))] = new(null, properties),
+			[(typeof(WorldCheck), nameof(WorldCheck.Values))] = new(new PropertyValueIds(FromMapKey: true), worldValueKeys),
+			[(typeof(WorldCheck), nameof(WorldCheck.NotValues))] = new(new PropertyValueIds(FromMapKey: true), worldValueKeys),
+			[(typeof(WorldCheck), nameof(WorldCheck.Flags))] = new(null, properties),
+			[(typeof(WorldCheck), nameof(WorldCheck.Numbers))] = new(null, worldNumberKeys),
+			[(typeof(StepsCheck), nameof(StepsCheck.BusinessProfession))] = new(professions),
 			[(typeof(ClothingItem), nameof(ClothingItem.Slots))] = new(new SectionIds("clothingSlots")),
 			[(typeof(ClothingItem), nameof(ClothingItem.Layer))] = new(new SectionIds("clothingLayers")),
 			[(typeof(ClothingItem), nameof(ClothingItem.Coverage))] = new(null, new SectionIds("clothingSlots")),
@@ -127,6 +135,15 @@ public static class DataReferences
 			[(typeof(QuarterKindOptional), nameof(QuarterKindOptional.With))] = new(features),
 			[(typeof(TownLayoutChoice), nameof(TownLayoutChoice.Center))] = new(quarterKinds),
 			[(typeof(BusinessTemplate), nameof(BusinessTemplate.Profession))] = new(professions),
+			[(typeof(HouseholdTemplate), nameof(HouseholdTemplate.QuarterKind))] = new(quarterKinds),
+			[(typeof(HouseholdTemplate), nameof(HouseholdTemplate.Home))] = new(new SectionIds("houses")),
+			[(typeof(HouseholdMember), nameof(HouseholdMember.Values))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(HouseholdMember), nameof(HouseholdMember.Flags))] = new(null, properties),
+			[(typeof(Step), nameof(Step.Places))] = new(new SectionIds("houses")),
+			[(typeof(CastPart), nameof(CastPart.Household))] = new(new SectionIds(HouseholdTemplate.SectionName)),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Cast))] = new(null, new SectionIds(CastPart.SectionName)),
+			[(typeof(StepSet), nameof(StepSet.Cast))] = new(null, new SectionIds(CastPart.SectionName)),
+
 			[(typeof(BusinessTemplate), nameof(BusinessTemplate.QuarterKinds))] = new(quarterKinds),
 			[(typeof(InheritedProperty), nameof(InheritedProperty.Property))] = new(properties),
 			[(typeof(InheritedProperty), nameof(InheritedProperty.Unblended))] = new(new PropertyValueIds(SiblingField: "property")),
@@ -140,6 +157,15 @@ public static class DataReferences
 			[(typeof(LevelNeedSettings), nameof(LevelNeedSettings.PausedBy))] = new(needs),
 			[(typeof(UrgencyFactor), nameof(UrgencyFactor.Needs))] = new(needs),
 			[(typeof(Step), nameof(Step.List))] = new(stepLists),
+			[(typeof(CharacterCheck), nameof(CharacterCheck.Needs))] = new(null, needs),
+			[(typeof(EventHappening), nameof(EventHappening.Started))] = new(needs),
+			[(typeof(EventHappening), nameof(EventHappening.Finished))] = new(needs),
+			[(typeof(EventHappening), nameof(EventHappening.Failed))] = new(needs),
+			[(typeof(EventHappening), nameof(EventHappening.Need))] = new(needs),
+			[(typeof(EventHappening), nameof(EventHappening.EventFinished))] = new(events),
+			[(typeof(PropertyChanges), nameof(PropertyChanges.Values))] = new(new PropertyValueIds(FromMapKey: true), properties),
+			[(typeof(PropertyChanges), nameof(PropertyChanges.Flags))] = new(null, properties),
+			[(typeof(PropertyChanges), nameof(PropertyChanges.Numbers))] = new(null, properties),
 			[(typeof(PortraitLayer), nameof(PortraitLayer.Scale))] = new(new SectionIds("portraitScales")),
 			[(typeof(PortraitLayer), nameof(PortraitLayer.Offset))] = new(new SectionIds("portraitOffsets")),
 			[(typeof(PortraitLayer), nameof(PortraitLayer.Clothing))] = new(new SectionIds("clothing")),
@@ -152,7 +178,6 @@ public static class DataReferences
 			[(typeof(PortraitColor), nameof(PortraitColor.Color))] = new(colors),
 			[(typeof(PortraitColor), nameof(PortraitColor.Mix))] = new(colors),
 			[(typeof(PortraitColorVariant), nameof(PortraitColorVariant.Color))] = new(colors),
-			[(typeof(PortraitCondition), nameof(PortraitCondition.Skies))] = new(new SectionIds("skies")),
 			[(typeof(PortraitPlaceCondition), nameof(PortraitPlaceCondition.QuarterKinds))] = new(quarterKinds),
 			[(typeof(PortraitPlaceCondition), nameof(PortraitPlaceCondition.Workplaces))] = new(professions),
 		};

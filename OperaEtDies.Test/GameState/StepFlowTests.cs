@@ -53,7 +53,7 @@ public sealed class StepFlowTests
 			{
 				Kind = StepKind.Choose,
 				First = true,
-				Options = [Option([Do(Amount(5))], new StepCondition { At = Quarters(false, "square") }), Option([Do(Amount(7))])],
+				Options = [Option([Do(Amount(5))], new Condition { Steps = new StepsCheck { At = Quarters(false, "square") } }), Option([Do(Amount(7))])],
 			},
 		]);
 
@@ -105,7 +105,7 @@ public sealed class StepFlowTests
 	[Test]
 	public void StoppingSkipsTheRestOfTheSteps()
 	{
-		var need = Errand([Do(Amount(5)), new Step { Kind = StepKind.Stop, When = new StepCondition { At = Home } }, Do(Amount(7))]);
+		var need = Errand([Do(Amount(5)), new Step { Kind = StepKind.Stop, When = new Condition { Steps = new StepsCheck { At = Home } } }, Do(Amount(7))]);
 
 		Assert.That(Run(need), Is.EqualTo(new[] { 5 }));
 	}
@@ -157,7 +157,7 @@ public sealed class StepFlowTests
 			{
 				Kind = StepKind.Choose,
 				First = true,
-				Options = [Option([Do(Amount(3))], new StepCondition { AnsweredYes = "agreed" }), Option([Do(Amount(7))], new StepCondition { AnsweredNo = "agreed" })],
+				Options = [Option([Do(Amount(3))], new Condition { Steps = new StepsCheck { AnsweredYes = "agreed" } }), Option([Do(Amount(7))], new Condition { Steps = new StepsCheck { AnsweredNo = "agreed" } })],
 			},
 		]);
 
@@ -178,7 +178,7 @@ public sealed class StepFlowTests
 			{
 				Kind = StepKind.Choose,
 				First = true,
-				Options = [Option([Do(Amount(3))], new StepCondition { AnsweredYes = "agreed" }), Option([Do(Amount(7))], new StepCondition { AnsweredNo = "agreed" })],
+				Options = [Option([Do(Amount(3))], new Condition { Steps = new StepsCheck { AnsweredYes = "agreed" } }), Option([Do(Amount(7))], new Condition { Steps = new StepsCheck { AnsweredNo = "agreed" } })],
 			},
 		]);
 
@@ -224,7 +224,7 @@ public sealed class StepFlowTests
 	public async Task ThePlayerTakesTheSameStepsOneAtATimeAsync()
 	{
 		var need = Errand([
-			new Step { Kind = StepKind.Seek, Who = new StepWho { NotValues = new Dictionary<string, IReadOnlyList<string>> { [StepWho.FamilyKey] = [StepWho.FamilyMember] } }, Place = Quarters(false, "square"), Minutes = Amount(10) },
+			new Step { Kind = StepKind.Seek, Who = InHousehold(false), Place = Quarters(false, "square"), Minutes = Amount(10) },
 			new Step { Kind = StepKind.Ask, With = StepTarget.Sought, Name = "agreed", Player = new StepPlayer { Title = "Ask" }, Minutes = Amount(5), Chance = new StepChance { Base = 100 } },
 			Do(Amount(5)),
 		]);
@@ -260,18 +260,18 @@ public sealed class StepFlowTests
 	public void WhoCanSayWhetherTheyreFamily()
 	{
 		// The one there is from another family, so they fit "other" but not "member", in values or not values.
-		Need Talking(StepWho who) => Errand([new Step { Kind = StepKind.Talk, With = StepTarget.Anyone, Who = who, Minutes = Amount(10) }, Do(Amount(5))]);
-		Assert.That(RunWithSomeoneThere(Talking(Who(StepWho.FamilyKey, StepWho.FamilyOther))).Talks, Is.EqualTo(1));
-		Assert.That(RunWithSomeoneThere(Talking(Who(StepWho.FamilyKey, StepWho.FamilyMember))).Talks, Is.Zero);
-		Assert.That(RunWithSomeoneThere(Talking(new StepWho { NotValues = new Dictionary<string, IReadOnlyList<string>> { [StepWho.FamilyKey] = [StepWho.FamilyOther] } })).Talks, Is.Zero);
+		Need Talking(Condition who) => Errand([new Step { Kind = StepKind.Talk, With = StepTarget.Anyone, Who = who, Minutes = Amount(10) }, Do(Amount(5))]);
+		Assert.That(RunWithSomeoneThere(Talking(InHousehold(false))).Talks, Is.EqualTo(1));
+		Assert.That(RunWithSomeoneThere(Talking(InHousehold(true))).Talks, Is.Zero);
+		Assert.That(RunWithSomeoneThere(Talking(InHousehold(true))).Talks, Is.Zero);
 
 		// Someone from the same family fits "member".
-		var (world, _) = CreateWorld(Talking(Who(StepWho.FamilyKey, StepWho.FamilyMember)), 0);
+		var (world, _) = CreateWorld(Talking(InHousehold(true)), 0);
 		var family = world.People.Select(x => x.Family).First(x => x.Members.Count > 1);
 		var (person, member) = (family.Members[0], family.Members[1]);
 		var stranger = world.Npcs.First(x => x.Family != person.Family);
-		var who = Who(StepWho.FamilyKey, StepWho.FamilyMember);
-		Assert.That((Scheduler.IsWho(person, member, who), Scheduler.IsWho(person, stranger, who)), Is.EqualTo((true, false)));
+		var who = InHousehold(true);
+		Assert.That((new Scheduler(world).IsWho(person, member, who), new Scheduler(world).IsWho(person, stranger, who)), Is.EqualTo((true, false)));
 	}
 
 	[Test]
@@ -285,8 +285,8 @@ public sealed class StepFlowTests
 		var family = world.People.Select(x => x.Family).First(x => x.Members.Count > 1);
 		var (person, member) = (family.Members[0], family.Members[1]);
 		var stranger = world.Npcs.First(x => x.Family != person.Family);
-		var notFamily = new StepWho { NotValues = new Dictionary<string, IReadOnlyList<string>> { [StepWho.FamilyKey] = [StepWho.FamilyMember] } };
-		Assert.That((scheduler.IsSought(person, member, null), scheduler.IsSought(person, member, new StepWho()), scheduler.IsSought(person, stranger, null)), Is.EqualTo((true, true, true)));
+		var notFamily = InHousehold(false);
+		Assert.That((scheduler.IsSought(person, member, null), scheduler.IsSought(person, member, new Condition()), scheduler.IsSought(person, stranger, null)), Is.EqualTo((true, true, true)));
 		Assert.That((scheduler.IsSought(person, member, notFamily), scheduler.IsSought(person, stranger, notFamily)), Is.EqualTo((false, true)));
 	}
 
@@ -321,13 +321,13 @@ public sealed class StepFlowTests
 	[Test]
 	public void SeekingFriendsIsAnOptionOnWho()
 	{
-		var friend = Errand([new Step { Kind = StepKind.Seek, Who = new StepWho { Friends = true }, Minutes = Amount(10) }, Do(Amount(5))]);
+		var friend = Errand([new Step { Kind = StepKind.Seek, Who = new Condition { Other = new CharacterCheck { Flags = new Dictionary<string, bool> { [Condition.FriendFlag] = true } } }, Minutes = Amount(10) }, Do(Amount(5))]);
 		var anyone = Errand([new Step { Kind = StepKind.Seek, Minutes = Amount(10) }, Do(Amount(5))]);
 		Assert.That((friend.Seeks, anyone.Seeks), Is.EqualTo((true, false)));
 
 		// Friends are looked for where clues say they might be, not in a place.
 		var settings = CreateScheduleSettings();
-		settings.Needs = [.. settings.Needs, Errand([new Step { Kind = StepKind.Seek, Who = new StepWho { Friends = true }, Place = Quarters(false, "square"), Minutes = Amount(10) }, Do(Amount(5))])];
+		settings.Needs = [.. settings.Needs, Errand([new Step { Kind = StepKind.Seek, Who = new Condition { Other = new CharacterCheck { Flags = new Dictionary<string, bool> { [Condition.FriendFlag] = true } } }, Place = Quarters(false, "square"), Minutes = Amount(10) }, Do(Amount(5))])];
 		settings.UrgencyFactors = [];
 		Assert.That(settings.Validate(), Is.EqualTo(new[] { OurResources.StepSeekFriendsWithPlace.FormatCurrentCulture("needs[errand].steps[0].place") }));
 	}
@@ -354,13 +354,13 @@ public sealed class StepFlowTests
 	[Test]
 	public void ConditionsCanBeNegatedOrCombinedWithAny()
 	{
-		var inSquare = new StepCondition { At = Quarters(false, "square") };
-		var atHome = new StepCondition { At = Home };
+		var inSquare = new Condition { Steps = new StepsCheck { At = Quarters(false, "square") } };
+		var atHome = new Condition { Steps = new StepsCheck { At = Home } };
 		var need = Errand([
-			DoWhen(Amount(3), new StepCondition { Not = inSquare }),
-			DoWhen(Amount(5), new StepCondition { Not = atHome }),
-			DoWhen(Amount(7), new StepCondition { Any = [inSquare, atHome] }),
-			DoWhen(Amount(11), new StepCondition { Any = [inSquare], Not = atHome }),
+			DoWhen(Amount(3), new Condition { Not = inSquare }),
+			DoWhen(Amount(5), new Condition { Not = atHome }),
+			DoWhen(Amount(7), new Condition { Any = [inSquare, atHome] }),
+			DoWhen(Amount(11), new Condition { Any = [inSquare], Not = atHome }),
 		]);
 
 		// The person is at home, not in a square.
@@ -376,7 +376,7 @@ public sealed class StepFlowTests
 				Kind = StepKind.Ask, With = StepTarget.Anyone, Name = "takesJob", Minutes = Amount(5), Chance = new StepChance { Base = 100 }, Player = new StepPlayer { Title = "Ask" },
 				Job = new StepJob { Place = new SchedulePlace { Kind = NeedPlace.PartnerHome }, Minutes = 600 },
 			},
-			GoTo(new SchedulePlace { Kind = NeedPlace.JobSite }, new StepCondition { HasJob = true }),
+			GoTo(new SchedulePlace { Kind = NeedPlace.JobSite }, new Condition { Steps = new StepsCheck { HasJob = true } }),
 			Do(Amount(30)),
 		]);
 		var (world, person, other) = CreateWorldWithSomeoneThere(need);
@@ -417,9 +417,9 @@ public sealed class StepFlowTests
 	public void RunsCountTheFewestAndMostMinutesAnyWayThroughThem()
 	{
 		var need = Errand([
-			new Step { Kind = StepKind.Choose, Options = [Option([Do(Amount(5))]), Option([Do(Amount(7)), DoWhen(Amount(2), new StepCondition { At = Home })])] },
+			new Step { Kind = StepKind.Choose, Options = [Option([Do(Amount(5))]), Option([Do(Amount(7)), DoWhen(Amount(2), new Condition { Steps = new StepsCheck { At = Home } })])] },
 			Do(Amount(11)),
-			new Step { Kind = StepKind.Choose, First = true, Options = [Option([Do(Amount(3))], new StepCondition { At = Home })] },
+			new Step { Kind = StepKind.Choose, First = true, Options = [Option([Do(Amount(3))], new Condition { Steps = new StepsCheck { At = Home } })] },
 		]);
 
 		// The fewest skips the step with a condition and the option that takes the first, and the most takes them all.
@@ -470,7 +470,7 @@ public sealed class StepFlowTests
 		var profession = asked.Profession ?? "";
 
 		// 20, plus half of 50 for the relationship, doubled for their profession.
-		var chance = new StepChance { Base = 20, PerScore = 50, Factors = [new ChanceFactor { When = Condition("profession", profession), Factor = 2 }] };
+		var chance = new StepChance { Base = 20, PerScore = 50, Factors = [new ChanceFactor { When = HasValue("profession", profession), Factor = 2 }] };
 		Assert.That(scheduler.GetChance(asked, asking, chance, world.Time), Is.EqualTo(90).Within(0.001));
 		Assert.That(scheduler.GetChance(asked, asking, new StepChance { Base = 80, PerScore = 50 }, world.Time), Is.EqualTo(100));
 	}
@@ -492,10 +492,10 @@ public sealed class StepFlowTests
 				new Step { Kind = StepKind.Wait, Minutes = Amount(5), UntilHour = 6 },
 				new Step { Kind = StepKind.Wait },
 				GoTo(new SchedulePlace { Kind = NeedPlace.Remembered, Remembered = "nowhere" }),
-				DoWhen(Amount(5), new StepCondition { ShiftLeft = 0 }),
+				DoWhen(Amount(5), new Condition { Steps = new StepsCheck { ShiftLeft = 0 } }),
 				new Step { Kind = StepKind.Ask },
 				new Step { Kind = StepKind.Ask, With = StepTarget.Anyone, Name = "q", Player = new StepPlayer { Title = "Ask" }, Minutes = Amount(1), Chance = new StepChance { Base = 150 } },
-				DoWhen(Amount(5), new StepCondition { AnsweredYes = "unasked" }),
+				DoWhen(Amount(5), new Condition { Steps = new StepsCheck { AnsweredYes = "unasked" } }),
 			]),
 			new Need { Id = "remembering", Title = "Remembering", Icon = "icon", Category = NeedCategory.Personal, PlaceSetting = new SchedulePlace { Kind = NeedPlace.Remembered, Remembered = "spot" }, Level = new LevelNeedSettings { PerHour = 1, SatisfyPerHour = 1 } },
 		];
@@ -512,7 +512,7 @@ public sealed class StepFlowTests
 			OurResources.StepWaitInvalid.FormatCurrentCulture("needs[errand].steps[5]"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[errand].steps[6].minutes", "wait"),
 			OurResources.StepPlaceUnknown.FormatCurrentCulture("needs[errand].steps[7].place.remembered", "nowhere"),
-			OurResources.DataNumberNotPositive.FormatCurrentCulture("needs[errand].steps[8].when.shiftLeft", 0),
+			OurResources.DataNumberNotPositive.FormatCurrentCulture("needs[errand].steps[8].when.steps.shiftLeft", 0),
 			OurResources.SchedulePlaceRememberedNotAllowed.FormatCurrentCulture("needs[remembering].place.remembered"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[errand].steps[9].minutes", "ask"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[errand].steps[9].with", "ask"),
@@ -520,7 +520,7 @@ public sealed class StepFlowTests
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[errand].steps[9].name", "ask"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[errand].steps[9].player", "ask"),
 			OurResources.StepChanceOutOfRange.FormatCurrentCulture("needs[errand].steps[10].chance.base"),
-			OurResources.StepAnswerUnknown.FormatCurrentCulture("needs[errand].steps[11].when.answeredYes", "unasked"),
+			OurResources.StepAnswerUnknown.FormatCurrentCulture("needs[errand].steps[11].when.steps.answeredYes", "unasked"),
 		}));
 	}
 
@@ -534,14 +534,14 @@ public sealed class StepFlowTests
 		return need;
 	}
 
-	private static StepOption Option(IReadOnlyList<Step> steps, StepCondition? when = null) => new() { Steps = steps, When = when };
+	private static StepOption Option(IReadOnlyList<Step> steps, Condition? when = null) => new() { Steps = steps, When = when };
 
 	/// <summary>
 	/// Carries on with the next step after a step fails, such as an "ask" step answered no, so later steps can tell.
 	/// </summary>
 	private static StepFailure GoOn { get; } = new() { Any = new StepFailureResult(StepFailureKind.Next) };
 
-	private static Step DoWhen(FamilyDuration minutes, StepCondition when) => new() { Kind = StepKind.Do, Minutes = minutes, When = when };
+	private static Step DoWhen(FamilyDuration minutes, Condition when) => new() { Kind = StepKind.Do, Minutes = minutes, When = when };
 
 	/// <summary>
 	/// Has a person at home in a world with a need carry out its steps, and gets the minutes of each step of it they spent

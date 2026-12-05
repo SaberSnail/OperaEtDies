@@ -5,8 +5,9 @@ namespace OperaEtDies.Characters;
 
 /// <summary>
 /// The values of the properties that describe who a character is, used to create a person in the game world.
-/// Values are keyed by property id: a string for string properties, an int for integer properties, and a
-/// <see cref="CharacterPropertyOption"/> for value list properties. Properties whose conditions aren't met have no value.
+/// Values are keyed by property id: a string for string properties, an int for integer properties, a
+/// <see cref="CharacterPropertyOption"/> for value list properties, and true for flag properties that are set.
+/// Properties whose conditions aren't met, and flags that aren't set, have no value.
 /// </summary>
 public sealed class CharacterTraits
 {
@@ -22,6 +23,16 @@ public sealed class CharacterTraits
 	/// </summary>
 	public CharacterTraits With(string propertyId, object value) =>
 		new(new Dictionary<string, object>(m_values, StringComparer.Ordinal) { [propertyId] = value });
+
+	/// <summary>
+	/// Creates a copy of the traits without a property's value.
+	/// </summary>
+	public CharacterTraits Without(string propertyId)
+	{
+		var values = new Dictionary<string, object>(m_values, StringComparer.Ordinal);
+		values.Remove(propertyId);
+		return new(values);
+	}
 
 	public string GetString(string propertyId) => (string) m_values[propertyId];
 

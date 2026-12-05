@@ -40,9 +40,11 @@ public sealed class GameDataTests
 
 		Assert.That(gameData.QuarterTemplates, Is.Not.Empty);
 		Assert.That(gameData.HouseTemplates, Is.Not.Empty);
-		// Every profession value is a business, except homemaker and infirm.
+		// Every profession value is a business, except homemaker and infirm, and those only households from the data give out.
 		var families = gameData.Families;
-		Assert.That(gameData.Professions.Select(x => x.Id).Append(families.Roles.Homemaker).Append(families.Roles.Infirm), Is.EquivalentTo(gameData.CharacterProperties.Get(families.Roles.Properties.Profession).Values!.Select(x => x.Id)));
+		var professionProperty = gameData.CharacterProperties.Get(families.Roles.Properties.Profession);
+		var givenOut = professionProperty.Values!.Where(x => !x.IsPlayerAllowed && !x.IsResidentAllowed).Select(x => x.Id);
+		Assert.That(gameData.Professions.Select(x => x.Id).Append(families.Roles.Homemaker).Append(families.Roles.Infirm).Concat(givenOut), Is.EquivalentTo(professionProperty.Values!.Select(x => x.Id)));
 		Assert.That(gameData.BusinessTemplates, Is.Not.Empty);
 		Assert.That(gameData.QuarterTemplates.Select(x => x.Id).Concat(gameData.HouseTemplates.Select(x => x.Id)).Concat(gameData.BusinessTemplates.Select(x => x.Id)), Is.Unique);
 		foreach (var profession in gameData.Professions)
@@ -187,8 +189,8 @@ public sealed class GameDataTests
 		{
 			["name"] =
 			[
-				new TextTemplateVariant(TestData.Condition("rank", "knight"), TextTemplate.Parse("Sir {first}")),
-				new TextTemplateVariant(TestData.Condition("rank", "knight", "smith"), TextTemplate.Parse("Goodman {first}")),
+				new TextTemplateVariant(TestData.HasValue("rank", "knight"), TextTemplate.Parse("Sir {first}")),
+				new TextTemplateVariant(TestData.HasValue("rank", "knight", "smith"), TextTemplate.Parse("Goodman {first}")),
 				new TextTemplateVariant(null, TextTemplate.Parse("{first}")),
 			],
 		});
@@ -206,22 +208,22 @@ public sealed class GameDataTests
 					{
 						"id": "description",
 						"variants": [
-							{ "when": { "values": { "age": [ "x" ], "gender": [ "other", "" ] } }, "template": "{age}" },
+							{ "when": { "self": { "values": { "age": [ "x" ], "gender": [ "other", "" ] } } }, "template": "{age}" },
 							{ "when": {}, "template": "{age}" },
-							{ "when": { "values": {} }, "template": "{age}" }
+							{ "when": { "self": { "values": {} } }, "template": "{age}" }
 						]
 					},
 					{ "id": "empty", "variants": [] },
 					{ "id": "missing" }
 				],
 				"properties": [
-					{ "id": "age", "title": "Age", "type": "integer", "range": { "minimum": 1, "maximum": 5, "shape": { "peak": "low", "mostWithin": 2 } }, "when": { "values": { "gender": [ "male" ] } } },
+					{ "id": "age", "title": "Age", "type": "integer", "range": { "minimum": 1, "maximum": 5, "shape": { "peak": "low", "mostWithin": 2 } }, "when": { "self": { "values": { "gender": [ "male" ] } } } },
 					{
 						"id": "gender",
 						"title": "Gender",
 						"type": "valueList",
-						"when": { "values": { "gender": [ "male" ] }, "hidden": [ "age" ] },
-						"values": [ { "id": "male", "title": "Male", "when": { "values": { "age": [ "male" ], "build": [] } } } ]
+						"when": { "self": { "values": { "gender": [ "male" ] }, "hidden": [ "age" ] } },
+						"values": [ { "id": "male", "title": "Male", "when": { "self": { "values": { "age": [ "male" ], "build": [] } } } } ]
 					}
 				]
 			}
@@ -230,79 +232,17 @@ public sealed class GameDataTests
 		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
 		{
 			OurResources.PropertyDependencyCycle.FormatCurrentCulture("\"age\", \"gender\""),
-			OurResources.ConditionHiddenNotAllowed.FormatCurrentCulture("gender.when"),
-			OurResources.ConditionPropertyWithoutValues.FormatCurrentCulture("gender.values.male.when.values", "age"),
-			OurResources.ConditionPropertyWithoutValues.FormatCurrentCulture("gender.values.male.when.values", "build"),
-			OurResources.DataListEmpty.FormatCurrentCulture("gender.values.male.when.values.build"),
+			OurResources.ConditionHiddenNotAllowed.FormatCurrentCulture("gender.when.self"),
+			OurResources.ConditionValueIdNotValues.FormatCurrentCulture("gender.values.male.when.self.values", "age"),
+			OurResources.ConditionValueIdUnknown.FormatCurrentCulture("gender.values.male.when.self.values", "build"),
 			OurResources.TemplateFormInvalid.FormatCurrentCulture("fullName"),
-			OurResources.ConditionPropertyInvalid.FormatCurrentCulture("description.variants[0].when.values", "age"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("description.variants[0].when.values.gender", "other", "gender"),
-			OurResources.DataListItemIdMissing.FormatCurrentCulture("description.variants[0].when.values.gender"),
+			OurResources.ConditionValueIdNotValues.FormatCurrentCulture("description.variants[0].when.self.values", "age"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("description.variants[0].when.self.values.gender", "other", "gender"),
+			OurResources.DataListItemIdMissing.FormatCurrentCulture("description.variants[0].when.self.values.gender"),
 			OurResources.ConditionEmpty.FormatCurrentCulture("description.variants[1].when"),
-			OurResources.DataListEmpty.FormatCurrentCulture("description.variants[2].when.values"),
+			OurResources.DataListEmpty.FormatCurrentCulture("description.variants[2].when.self.values"),
 			OurResources.DataListEmpty.FormatCurrentCulture("empty.variants"),
 			OurResources.TemplateFormInvalid.FormatCurrentCulture("missing"),
-		}));
-	}
-
-	[Test]
-	public void ConditionCombinationsReportErrors()
-	{
-		var result = TestData.LoadCharacterData("""
-			{
-				"templates": [
-					{ "id": "fullName", "template": "{beard}" },
-					{ "id": "description", "variants": [ { "when": { "values": { "gender": [ "male" ] } }, "template": "{build}" } ] }
-				],
-				"properties": [
-					{
-						"id": "gender",
-						"title": "Gender",
-						"type": "valueList",
-						"values": [ { "id": "male", "title": "Male" }, { "id": "female", "title": "Female" } ],
-						"player": { "values": [ "male" ] }
-					},
-					{ "id": "beard", "title": "Beard", "type": "valueList", "when": { "values": { "gender": [ "male" ] } }, "values": [ { "id": "full", "title": "Full" } ] },
-					{ "id": "build", "title": "Build", "type": "valueList", "values": [ { "id": "brawny", "title": "Brawny", "when": { "values": { "gender": [ "male" ] } } } ] }
-				]
-			}
-			""");
-
-		// The player is always male, so only non-player characters can be female.
-		var female = OurResources.ConditionCombinationValue.FormatCurrentCulture("gender", "female");
-		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
-		{
-			OurResources.ConditionPropertyNoValues.FormatCurrentCulture("build", "npc", female),
-			OurResources.TemplatePropertyMissing.FormatCurrentCulture("fullName", "beard", "npc", female),
-			OurResources.TemplateVariantMissing.FormatCurrentCulture("description", "npc", female),
-		}));
-	}
-
-	[Test]
-	public void TooManyCombinationsNamesWhatWasChecked()
-	{
-		// Three properties with 30 values each make 27000 combinations. Only conditions that decide which values are
-		// allowed count, so the frequency overrides on "weighted" don't need to be checked.
-		static string Values(string prefix) => string.Join(", ", Enumerable.Range(0, 30).Select(x => $$"""{ "id": "{{prefix}}{{x}}", "title": "{{prefix}}{{x}}" }"""));
-		const string all = """{ "values": { "a": [ "a0" ], "b": [ "b0" ], "c": [ "c0" ] } }""";
-		var result = TestData.LoadCharacterData($$"""
-			{
-				"templates": [ { "id": "fullName", "template": "{a}" }, { "id": "description", "template": "{a}" } ],
-				"properties": [
-					{ "id": "a", "title": "A", "type": "valueList", "values": [ {{Values("a")}} ] },
-					{ "id": "b", "title": "B", "type": "valueList", "values": [ {{Values("b")}} ] },
-					{ "id": "c", "title": "C", "type": "valueList", "values": [ {{Values("c")}} ] },
-					{ "id": "limited", "title": "Limited", "type": "valueList", "values": [ { "id": "x", "title": "X", "when": {{all}} }, { "id": "y", "title": "Y" } ] },
-					{ "id": "weighted", "title": "Weighted", "type": "valueList", "values": [ { "id": "x", "title": "X", "frequencyWhen": [ { "when": {{all}}, "frequency": "rare" } ] } ] }
-				]
-			}
-			""");
-
-		var sizes = "a (30), b (30), c (30)";
-		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
-		{
-			OurResources.ConditionCombinationsTooManyForProperty.FormatCurrentCulture("limited", "player", CharacterData.MaxConditionCombinations, sizes),
-			OurResources.ConditionCombinationsTooManyForProperty.FormatCurrentCulture("limited", "npc", CharacterData.MaxConditionCombinations, sizes),
 		}));
 	}
 
@@ -336,7 +276,7 @@ public sealed class GameDataTests
 			["sentence"] = [new TextTemplateVariant(null, TextTemplate.Parse(" A man {beardClause} walks by. "))],
 			["beardClause"] =
 			[
-				new TextTemplateVariant(new CharacterCondition { Hidden = ["beard"] }, TextTemplate.Parse("")),
+				new TextTemplateVariant(new Condition { Self = new CharacterCheck { Hidden = ["beard"] } }, TextTemplate.Parse("")),
 				new TextTemplateVariant(null, TextTemplate.Parse("with a {beard}")),
 			],
 		});
@@ -351,7 +291,7 @@ public sealed class GameDataTests
 			{
 				"templates": [
 					{ "id": "fullName", "template": "{age}" },
-					{ "id": "description", "variants": [ { "when": { "hidden": [ "nobody", "age", "age" ] }, "template": "" }, { "when": { "hidden": [] }, "template": "{age}" } ] }
+					{ "id": "description", "variants": [ { "when": { "self": { "hidden": [ "nobody", "age", "age" ] } }, "template": "" }, { "when": { "self": { "hidden": [] } }, "template": "{age}" } ] }
 				],
 				"properties": [
 					{ "id": "gender", "title": "Gender", "type": "valueList", "regions": [ "torso" ], "values": [ { "id": "male", "title": "Male", "prominence": 0 } ] },
@@ -365,42 +305,9 @@ public sealed class GameDataTests
 		{
 			OurResources.ProminenceInvalid.FormatCurrentCulture("male", "gender.values", 0, 1, 10),
 			OurResources.ProminenceWithoutRegions.FormatCurrentCulture("blue", "eyes.values", "eyes"),
-			OurResources.TemplateHiddenPropertyUnknown.FormatCurrentCulture("description.variants[0].when.hidden", "nobody"),
-			OurResources.DataListItemIdDuplicate.FormatCurrentCulture("age", "description.variants[0].when.hidden"),
-			OurResources.DataListEmpty.FormatCurrentCulture("description.variants[1].when.hidden"),
-		}));
-	}
-
-	[Test]
-	public void TemplatesMustHandleObscuredValues()
-	{
-		var result = TestData.LoadCharacterData("""
-			{
-				"templates": [
-					{ "id": "fullName", "template": "{name}" },
-					{ "id": "description", "template": "{beard} {hat}" }
-				],
-				"properties": [
-					{ "id": "name", "title": "Name", "type": "string" },
-					{
-						"id": "beard",
-						"title": "Beard",
-						"regions": [ "face" ],
-						"type": "valueList",
-						"values": [ { "id": "full", "title": "Full" }, { "id": "stubble", "title": "Stubble", "prominence": 1 } ]
-					},
-					{ "id": "hat", "title": "Hat", "type": "valueList", "regions": [ "scalp" ], "values": [ { "id": "tall", "title": "Tall", "prominence": 3 } ] }
-				],
-				"clothing": [ { "obscures": { "beard": 1, "hat": 2 } } ]
-			}
-			""");
-
-		// Stubble can be hidden, so the template must handle a hidden beard. No hat is prominent enough to hide.
-		var hidden = OurResources.ConditionCombinationHidden.FormatCurrentCulture("beard");
-		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
-		{
-			OurResources.TemplatePropertyMissing.FormatCurrentCulture("description", "beard", "player", hidden),
-			OurResources.TemplatePropertyMissing.FormatCurrentCulture("description", "beard", "npc", hidden),
+			OurResources.TemplateHiddenPropertyUnknown.FormatCurrentCulture("description.variants[0].when.self.hidden", "nobody"),
+			OurResources.DataListItemIdDuplicate.FormatCurrentCulture("age", "description.variants[0].when.self.hidden"),
+			OurResources.DataListEmpty.FormatCurrentCulture("description.variants[1].when.self.hidden"),
 		}));
 	}
 
@@ -463,25 +370,25 @@ public sealed class GameDataTests
 					{
 						"id": "lane",
 						"title": "Lane",
-						"description": { "short": { "text": "", "ai": true }, "medium": { "text": " ", "ai": true }, "long": [] },
+						"description": { "short": { "text": "", "ai": true }, "medium": [ { "text": " ", "ai": true } ], "long": [] },
 						"kind": "nowhere",
 						"houses": { "minimum": 3, "maximum": 2, "wealth": "veryLow" }
 					},
 					{
 						"id": "square",
 						"title": "Square",
-						"description": { "short": { "text": "Short.", "ai": true }, "medium": { "text": "Medium.", "ai": true }, "long": [ { "text": "One.", "ai": true }, { "text": " ", "ai": false } ] },
+						"description": { "short": { "text": "Short.", "ai": true }, "medium": [ { "text": "Medium.", "ai": true } ], "long": [ { "text": "One.", "ai": true }, { "text": " ", "ai": false } ] },
 						"kind": "lane",
 						"size": { "length": 0, "width": 1 }
 					}
 				],
 				"houses": [
-					{ "id": "square", "title": "House", "description": { "short": { "text": "Short.", "ai": true }, "medium": { "text": "Medium.", "ai": true }, "long": [ { "text": "One.", "ai": true } ] }, "wealth": "low" }
+					{ "id": "square", "title": "House", "description": { "short": { "text": "Short.", "ai": true }, "medium": [ { "text": "Medium.", "ai": true } ], "long": [ { "text": "One.", "ai": true } ] }, "wealth": "low" }
 				],
 				"businesses": [
-					{ "id": "square", "title": "Shop", "description": { "short": { "text": "Short.", "ai": true }, "medium": { "text": "Medium.", "ai": true }, "long": [ { "text": "One.", "ai": true } ] }, "profession": "smith", "quarterKinds": "lane" },
-					{ "id": "forge", "title": "", "description": { "short": { "text": "Short.", "ai": true }, "medium": { "text": "", "ai": true }, "long": [ { "text": "One.", "ai": true } ] }, "profession": " ", "quarterKinds": [] },
-					{ "id": "smithy", "title": "Smithy", "description": { "short": { "text": "Short.", "ai": true }, "medium": { "text": "Medium.", "ai": true }, "long": [ { "text": "One.", "ai": true } ] }, "profession": "smith", "quarterKinds": [ "nowhere" ] }
+					{ "id": "square", "title": "Shop", "description": { "short": { "text": "Short.", "ai": true }, "medium": [ { "text": "Medium.", "ai": true }, { "text": "More.", "ai": true, "when": { "self": { "values": { "gender": [ "x" ] } } } } ], "long": [ { "text": "One.", "ai": true } ] }, "profession": "smith", "quarterKinds": "lane" },
+					{ "id": "forge", "title": "", "description": { "short": { "text": "Short.", "ai": true }, "medium": [ { "text": "", "ai": true } ], "long": [ { "text": "One.", "ai": true } ] }, "profession": " ", "quarterKinds": [] },
+					{ "id": "smithy", "title": "Smithy", "description": { "short": { "text": "Short.", "ai": true }, "medium": [ { "text": "Medium.", "ai": true, "when": { "world": { "flags": { "x": true } } } } ], "long": [ { "text": "One.", "ai": true } ] }, "profession": "smith", "quarterKinds": [ "nowhere" ] }
 				]
 			}
 			""");
@@ -502,12 +409,12 @@ public sealed class GameDataTests
 			OurResources.QuarterKindMinimumMissing.FormatCurrentCulture("court"),
 			OurResources.DataNumberTooSmall.FormatCurrentCulture("quarters[square].size.length", 0, 1),
 			OurResources.LocationDescriptionMissing.FormatCurrentCulture("lane", "description.short"),
-			OurResources.LocationDescriptionMissing.FormatCurrentCulture("lane", "description.medium"),
+			OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture("lane", "description.medium"),
 			OurResources.LocationDescriptionMissing.FormatCurrentCulture("lane", "description.long"),
 			OurResources.QuarterKindUnknown.FormatCurrentCulture("lane", "nowhere"),
 			OurResources.DataNumberTooSmall.FormatCurrentCulture("quarters[lane].houses.maximum", 2, 3),
 			OurResources.WealthLevelNotAllowed.FormatCurrentCulture("quarters[lane].houses.wealth", "veryLow"),
-			OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture("square"),
+			OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture("square", "description.long"),
 			OurResources.HouseWealthMissing.FormatCurrentCulture("medium"),
 			OurResources.HouseWealthMissing.FormatCurrentCulture("high"),
 			OurResources.QuarterWealthMissing.FormatCurrentCulture("low"),
@@ -515,7 +422,8 @@ public sealed class GameDataTests
 			OurResources.QuarterWealthMissing.FormatCurrentCulture("high"),
 			OurResources.BusinessQuarterMissing.FormatCurrentCulture("square"),
 			OurResources.DataListItemTitleMissing.FormatCurrentCulture("forge", "businesses"),
-			OurResources.LocationDescriptionMissing.FormatCurrentCulture("forge", "description.medium"),
+			OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture("forge", "description.medium"),
+			OurResources.LocationDescriptionFirstConditional.FormatCurrentCulture("smithy"),
 			OurResources.DataValueMissing.FormatCurrentCulture("businesses[forge].profession"),
 			OurResources.DataListEmpty.FormatCurrentCulture("businesses[forge].quarterKinds"),
 			OurResources.QuarterKindUnknown.FormatCurrentCulture("smithy", "nowhere"),
@@ -577,7 +485,7 @@ public sealed class GameDataTests
 					{ "id": "smith", "title": "Smith", "business": { "wealth": "low" } },
 					{ "id": "brewer", "title": "Brewer", "business": { "wealth": "low", "hours": { "start": 20, "end": 20, "days": "day1" } } },
 					{ "id": "keeper", "title": "Keeper", "role": "homemaker" },
-					{ "id": "sick", "title": "Sick", "role": "infirm", "player": false, "business": { "wealth": "low" } }
+					{ "id": "sick", "title": "Sick", "role": "infirm", "availableTo": [ "resident" ], "business": { "wealth": "low" } }
 				]
 				"""),
 		};
@@ -600,7 +508,7 @@ public sealed class GameDataTests
 		var families = Read<FamilySettings>("""
 			{
 				"head": { "femaleChance": 101, "femaleMinWealth": "low", "age": { "minimum": 50, "maximum": 20, "shape": { "peak": "middle", "mostWithin": 9 } } },
-				"wife": { "chance": 80, "ageDifference": { "minimum": 4, "maximum": -10, "shape": { "peak": "middle", "mostWithin": 3 } } },
+				"spouse": { "chance": { "male": 80, "female": 101 }, "ageDifference": { "minimum": 4, "maximum": -10, "shape": { "peak": "middle", "mostWithin": 3 } } },
 				"children": { "count": { "minimum": 0, "maximum": 2 }, "age": { "peak": "middle", "mostWithin": 5 }, "siblingAgeSpread": 0, "sonChance": 5, "homemakerChance": 50 },
 				"elder": { "chance": -1, "femaleChance": 70, "ageGap": { "peak": "low", "mostWithin": 0 }, "minAge": { "male": -1, "female": 50 }, "infirmChance": { "age_old": 150 }, "homemakerChance": 50 },
 				"parentAge": { "minimum": 18, "maxMother": 17, "maxFather": 55 },
@@ -617,7 +525,7 @@ public sealed class GameDataTests
 			{
 				"score": { "minimum": -5, "maximum": 120, "shape": { "peak": "middle", "mostWithin": 10 } }, "familyBonus": -1, "spouseBonus": -2, "elderBonus": 5, "elderInLawBonus": 5, "neighborBonus": 5, "friendScore": 101,
 				"levels": [ { "minimum": 10, "title": "Cold" }, { "minimum": 5, "title": "" } ],
-				"playerRelations": [ { "when": { "values": { "gender": "male" } }, "title": " " } ]
+				"playerRelations": [ { "when": { "self": { "values": { "gender": "male" } } }, "title": " " } ]
 			}
 			""");
 
@@ -633,12 +541,13 @@ public sealed class GameDataTests
 			OurResources.RelationshipLevelOutOfOrder.FormatCurrentCulture("relationships.levels[1]", 5),
 			OurResources.DataValueMissing.FormatCurrentCulture("relationships.playerRelations[0].title"),
 			OurResources.IntegerRangeInvalid.FormatCurrentCulture("families.head.age", 20, 50),
-			OurResources.IntegerRangeInvalid.FormatCurrentCulture("families.wife.ageDifference", -10, 4),
+			OurResources.IntegerRangeInvalid.FormatCurrentCulture("families.spouse.ageDifference", -10, 4),
 			OurResources.ShapeMostWithinInvalid.FormatCurrentCulture("families.elder.ageGap.mostWithin", 0),
 			OurResources.DataNumberTooSmall.FormatCurrentCulture("families.elder.minAge.male", -1, 0),
 			OurResources.DataNumberNotPositive.FormatCurrentCulture("families.children.siblingAgeSpread", 0),
 			OurResources.DataNumberTooSmall.FormatCurrentCulture("families.parentAge.maxMother", 17, 18),
 			OurResources.DataChanceInvalid.FormatCurrentCulture("families.head.femaleChance", 101),
+			OurResources.DataChanceInvalid.FormatCurrentCulture("families.spouse.chance.female", 101),
 			OurResources.DataChanceInvalid.FormatCurrentCulture("families.elder.chance", -1),
 			OurResources.DataChanceInvalid.FormatCurrentCulture("families.elder.infirmChance.age_old", 150),
 			OurResources.DataFractionInvalid.FormatCurrentCulture("families.wealth.helper", 1.5),
@@ -653,7 +562,7 @@ public sealed class GameDataTests
 	{
 		CopyShippedData();
 		ModifyShipped("Professions.json", x => x
-			.Replace("\"wealth\": \"high-\",\n\t\t\t\t\"maxBusinesses\": 1", "\"wealth\": \"high-\", \"forHouseholdElders\": true, \"helperWhen\": { \"values\": { \"nothing\": [ \"nothing\" ] } }", StringComparison.Ordinal));
+			.Replace("\"wealth\": \"high-\",\n\t\t\t\t\"maxBusinesses\": 1", "\"wealth\": \"high-\", \"forHouseholdElders\": true, \"helperWhen\": { \"self\": { \"values\": { \"nothing\": [ \"nothing\" ] } } }", StringComparison.Ordinal));
 
 		var result = GameData.Load(m_directory);
 
@@ -661,25 +570,25 @@ public sealed class GameDataTests
 		Assert.That(result.Errors.Where(x => Path.GetFileName(x.FilePath) == "Professions.json").Select(x => x.Message), Is.EquivalentTo(new[]
 		{
 			OurResources.ProfessionElderTradeNotFromHome.FormatCurrentCulture("profession_smith"),
-			OurResources.ConditionPropertyWithoutValues.FormatCurrentCulture("professions[profession_smith].business.helperWhen.values", "nothing"),
+			OurResources.ConditionValueIdUnknown.FormatCurrentCulture("professions[profession_smith].business.helperWhen.self.values", "nothing"),
 		}));
 	}
 
 	[Test]
-	public void WhoCanOnlySayMemberOrOtherForFamily()
+	public void WhoCanOnlyUseTheOtherCharactersValuesAndRelations()
 	{
 		CopyShippedData();
 		ModifyShipped("Professions.json", x => x
-			.Replace("\"who\": { \"values\": { \"gender\": [ \"gender_female\" ], \"age\": [ \"age_young\", \"age_adult\" ] }, \"notValues\": { \"family\": [ \"member\" ] } }", "\"who\": { \"values\": { \"family\": [ \"other\" ] }, \"notValues\": { \"family\": [ \"cousin\" ] } }", StringComparison.Ordinal));
+			.Replace("\"who\": { \"other\": { \"values\": { \"gender\": [ \"gender_female\" ], \"age\": [ \"age_young\", \"age_adult\" ] }, \"flags\": { \"household\": false } } }", "\"who\": { \"other\": { \"flags\": { \"household\": true, \"cousin\": true } } }", StringComparison.Ordinal));
 
 		var result = GameData.Load(m_directory);
 
-		// "other" is fine, and family isn't a property, so a condition only on family has nothing to check against them.
+		// "household" is a relation the other character can have, but "cousin" isn't.
 		const string path = "professions[profession_midwife].business.steps[1].steps[0].options[1]";
 		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
 		{
-			OurResources.StepWhoFamilyInvalid.FormatCurrentCulture($"{path}.steps[0].who.notValues.family", "cousin"),
-			OurResources.StepWhoFamilyInvalid.FormatCurrentCulture($"{path}.steps[1].who.notValues.family", "cousin"),
+			OurResources.ConditionValueIdUnknown.FormatCurrentCulture($"{path}.steps[0].who.other.flags", "cousin"),
+			OurResources.ConditionValueIdUnknown.FormatCurrentCulture($"{path}.steps[1].who.other.flags", "cousin"),
 		}));
 	}
 
@@ -689,7 +598,7 @@ public sealed class GameDataTests
 		CopyShippedData();
 		ModifyShipped("Professions.json", x => x
 			.Replace("\"title\": \"Blacksmith\",", "\"title\": \"Smith of Smiths\",", StringComparison.Ordinal)
-			.Replace("\"id\": \"profession_barber\",", "\"id\": \"profession_barber\", \"player\": false,", StringComparison.Ordinal));
+			.Replace("\"id\": \"profession_barber\",", "\"id\": \"profession_barber\", \"availableTo\": [ \"resident\" ],", StringComparison.Ordinal));
 
 		var result = GameData.Load(m_directory);
 
@@ -700,9 +609,9 @@ public sealed class GameDataTests
 		Assert.That(gameData.Professions.Select(x => x.Id), Does.Not.Contain("profession_homemaker").And.Not.Contain("profession_infirm"));
 
 		// Only businesses the player is allowed are offered to the player.
-		var playerOptions = profession.GetOptions(CharacterRole.Player).Select(x => x.Id).ToList();
+		var playerOptions = profession.GetOptions(CharacterKind.Player).Select(x => x.Id).ToList();
 		Assert.That(playerOptions, Does.Not.Contain("profession_barber").And.Not.Contain("profession_homemaker").And.Contain("profession_smith"));
-		Assert.That(profession.GetOptions(CharacterRole.Npc).Select(x => x.Id), Does.Contain("profession_barber"));
+		Assert.That(profession.GetOptions(CharacterKind.Npc).Select(x => x.Id), Does.Contain("profession_barber"));
 	}
 
 	[Test]
@@ -734,7 +643,7 @@ public sealed class GameDataTests
 
 		// A profession without last names of its own uses the other last names.
 		Assert.That(result.Errors, Is.Empty);
-		var defaults = result.Value!.CharacterProperties.Get(result.Value.Families.Roles.Properties.LastName).GetDefaults(CharacterRole.Npc)!;
+		var defaults = result.Value!.CharacterProperties.Get(result.Value.Families.Roles.Properties.LastName).GetDefaults(CharacterKind.Npc)!;
 		Assert.That(defaults.GetValues("profession_smith")!.Select(x => x.Value), Is.EqualTo(new[] { "Smith" }));
 		Assert.That(defaults.GetValues("profession_homemaker"), Is.SameAs(defaults.OtherValues));
 	}
@@ -744,8 +653,8 @@ public sealed class GameDataTests
 	{
 		CopyShippedData();
 		ModifyShipped("Professions.json", x => x
-			.Replace("\"title\": \"Blacksmith\",", "\"title\": \"Blacksmith\", \"frequencyWhen\": [ { \"when\": { \"values\": { \"age\": [ \"age_veryOld\" ] } }, \"frequency\": \"veryRare\" } ],", StringComparison.Ordinal)
-			.Replace("\"title\": \"Barber\",", "\"title\": \"Barber\", \"frequencyWhen\": [ { \"when\": { \"values\": { \"nothing\": [ \"x\" ] } }, \"frequency\": \"rare\" } ],", StringComparison.Ordinal));
+			.Replace("\"title\": \"Baker\",", "\"title\": \"Baker\", \"frequencyWhen\": [ { \"when\": { \"self\": { \"values\": { \"age\": [ \"age_veryOld\" ] } } }, \"frequency\": \"veryRare\" } ],", StringComparison.Ordinal)
+			.Replace("\"title\": \"Chandler\",", "\"title\": \"Chandler\", \"frequencyWhen\": [ { \"when\": { \"self\": { \"values\": { \"nothing\": [ \"x\" ] } } }, \"frequency\": \"rare\" } ],", StringComparison.Ordinal));
 
 		var invalid = GameData.Load(m_directory);
 
@@ -753,15 +662,15 @@ public sealed class GameDataTests
 		Assert.That(invalid.Errors.Select(x => x.Message), Has.Some.Contains("\"nothing\""));
 
 		ModifyShipped("Professions.json", x => x
-			.Replace(" \"frequencyWhen\": [ { \"when\": { \"values\": { \"nothing\": [ \"x\" ] } }, \"frequency\": \"rare\" } ],", "", StringComparison.Ordinal));
+			.Replace(" \"frequencyWhen\": [ { \"when\": { \"self\": { \"values\": { \"nothing\": [ \"x\" ] } } }, \"frequency\": \"rare\" } ],", "", StringComparison.Ordinal));
 
 		var result = GameData.Load(m_directory);
 
 		Assert.That(result.Errors, Is.Empty);
 		var property = result.Value!.CharacterProperties.Get(result.Value.Families.Roles.Properties.Profession);
-		var smith = property.Values!.Single(x => x.Id == "profession_smith");
-		Assert.That(smith.GetFrequency(x => x == "age" ? "age_veryOld" : null), Is.EqualTo(new FrequencyLevel(Frequency.VeryRare)));
-		Assert.That(smith.GetFrequency(x => x == "age" ? "age_adult" : null), Is.EqualTo(new FrequencyLevel(Frequency.Common)));
+		var baker = property.Values!.Single(x => x.Id == "profession_baker");
+		Assert.That(baker.GetFrequency(new ConditionSubject(x => x == "age" ? "age_veryOld" : null)), Is.EqualTo(new FrequencyLevel(Frequency.VeryRare)));
+		Assert.That(baker.GetFrequency(new ConditionSubject(x => x == "age" ? "age_adult" : null)), Is.EqualTo(new FrequencyLevel(Frequency.Common)));
 		Assert.That(CharacterDependencies.GetDependencyIds(property), Does.Contain("age"));
 	}
 
@@ -773,8 +682,8 @@ public sealed class GameDataTests
 		var fat = build.Values!.Single(x => x.Id == "build_fat");
 
 		// The group stands for every profession in it.
-		Assert.That(fat.GetFrequency(x => x == "profession" ? "profession_baker" : null), Is.EqualTo(new FrequencyLevel(Frequency.Uncommon)));
-		Assert.That(fat.GetFrequency(x => x == "profession" ? "profession_smith" : null), Is.EqualTo(new FrequencyLevel(Frequency.Rare, 1)));
+		Assert.That(fat.GetFrequency(new ConditionSubject(x => x == "profession" ? "profession_baker" : null)), Is.EqualTo(new FrequencyLevel(Frequency.Uncommon)));
+		Assert.That(fat.GetFrequency(new ConditionSubject(x => x == "profession" ? "profession_smith" : null)), Is.EqualTo(new FrequencyLevel(Frequency.Rare, 1)));
 	}
 
 	[Test]
@@ -860,7 +769,7 @@ public sealed class GameDataTests
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		var age = gameData.CharacterProperties.Get(gameData.Families.Roles.Properties.Age);
 
-		var range = gameData.GetRange(age, CharacterRole.Player);
+		var range = gameData.GetRange(age, CharacterKind.Player);
 
 		Assert.That(range.Minimum, Is.EqualTo(36));
 		Assert.That(range.Maximum, Is.EqualTo(gameData.Families.Head.Age.Maximum));

@@ -8,6 +8,7 @@
 	<Geometry x:Key="WardrobeIcon">M10 6 a2 2 0 1 1 2 2 V10 L3 17 H21 L12 10</Geometry>
 	<Geometry x:Key="InventoryIcon">M6 8 H18 L17 21 H7 Z M9 8 V6.5 a3 3 0 0 1 6 0 V8</Geometry>
 	<Geometry x:Key="StatusIcon">M3 12 H7 L10 5 L14 19 L17 12 H21</Geometry>
+	<Geometry x:Key="EventsIcon">M6 21 V4 M6 4 H18 L15 8 L18 12 H6</Geometry>
 	<Geometry x:Key="MenuIcon">M5 7 H19 M5 12 H19 M5 17 H19</Geometry>
 	<Geometry x:Key="ChevronDownIcon">M7 10 L12 15 L17 10</Geometry>
 	<Geometry x:Key="ChevronUpIcon">M7 14 L12 9 L17 14</Geometry>

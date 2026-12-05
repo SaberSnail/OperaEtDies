@@ -16,7 +16,7 @@ public sealed class PreviewCharacterViewModel : ViewModelBase
 {
 	public PreviewCharacterViewModel(GameData gameData, Random random, PreviewSettings? settings)
 	{
-		m_character = new CharacterRandomizer(gameData, random, CharacterRole.Npc);
+		m_character = new CharacterRandomizer(gameData, random, CharacterKind.Npc);
 		m_gameData = gameData;
 		m_clothingSeed = random.Next();
 		var families = gameData.Families;
@@ -29,7 +29,7 @@ public sealed class PreviewCharacterViewModel : ViewModelBase
 		// The game sets whether a character is at work from where they are, so it's set from the place instead.
 		var properties = CharacterDependencies.GetOrder(m_character.Properties);
 		Properties = properties
-			.Where(x => x.Id != m_atWorkPropertyId && CharacterData.CanHaveValue(m_character.Properties, x, CharacterRole.Npc))
+			.Where(x => x.Id != m_atWorkPropertyId && CharacterData.CanHaveValue(m_character.Properties, x, CharacterKind.Npc))
 			.Select(CreateEditor)
 			.ToList();
 

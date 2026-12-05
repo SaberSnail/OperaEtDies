@@ -1,4 +1,5 @@
 using GoldenAnvil.Utility;
+using OperaEtDies.Data;
 using OperaEtDies.GameState;
 using OperaEtDies.Town;
 
@@ -7,7 +8,8 @@ namespace OperaEtDies.Controls.Locations;
 /// <summary>
 /// A location the player can travel to from their current location. A path to another quarter says which way it goes
 /// and what it's called. The player's home, the place they work, and their next appointment's place are marked with
-/// icons, and so is the way to their destination, which also offers walking all the way there.
+/// icons, and so is the way to their destination, which also offers walking all the way there. A place the player can't
+/// go into can't be chosen, and its tooltip says why.
 /// </summary>
 public sealed class LocationConnectionViewModel : ViewModelBase
 {
@@ -48,13 +50,19 @@ public sealed class LocationConnectionViewModel : ViewModelBase
 	public ExitMarker? DestinationMarker
 	{
 		get => VerifyAccess(m_destinationMarker);
-		private set => SetPropertyField([nameof(DestinationMarker), nameof(Markers)], value, ref m_destinationMarker);
+		private set => SetPropertyField([nameof(DestinationMarker), nameof(Markers), nameof(UiPartId)], value, ref m_destinationMarker);
 	}
 
 	/// <summary>
 	/// The icons on the button, from the left: the place's marker, then the destination's.
 	/// </summary>
 	public IReadOnlyList<ExitMarker> Markers => new[] { PlaceMarker, DestinationMarker }.OfType<ExitMarker>().ToList();
+
+	/// <summary>
+	/// The id of the part of the interface this exit is while it's the way to the player's destination (see
+	/// <see cref="UiParts.Way"/>), so hints can point at it, or null otherwise.
+	/// </summary>
+	public string? UiPartId => DestinationMarker is null ? null : UiParts.Way;
 
 	/// <summary>
 	/// The button: going there, with its markers explained in its tooltip, and for the way to the destination (but not the
@@ -91,7 +99,8 @@ public sealed class LocationConnectionViewModel : ViewModelBase
 	public void Travel()
 	{
 		VerifyAccess();
-		m_travel(Location);
+		if (CanTravel)
+			m_travel(Location);
 	}
 
 	/// <summary>
@@ -109,6 +118,24 @@ public sealed class LocationConnectionViewModel : ViewModelBase
 	}
 
 	/// <summary>
+	/// Sets why the player can't go into the place, or null if they can.
+	/// </summary>
+	public void SetRefused(string? refused)
+	{
+		VerifyAccess();
+		if (refused != m_refused)
+		{
+			m_refused = refused;
+			Action = CreateAction();
+		}
+	}
+
+	/// <summary>
+	/// Whether the player can go there.
+	/// </summary>
+	public bool CanTravel => m_refused is null;
+
+	/// <summary>
 	/// Explains what an exit's icon means, such as "Your home".
 	/// </summary>
 	internal static string DescribeMarker(ExitMarker marker, string? destinationTitle) => marker switch
@@ -122,11 +149,12 @@ public sealed class LocationConnectionViewModel : ViewModelBase
 
 	private SplitActionViewModel CreateAction()
 	{
-		var toolTip = Markers.Count == 0 ? null : string.Join(Environment.NewLine, Markers.Select(x => DescribeMarker(x, m_destinationTitle)));
-		var alternatives = DestinationMarker == ExitMarker.TowardDestination && m_walkAll is { } walkAll
+		var lines = Markers.Select(x => DescribeMarker(x, m_destinationTitle)).Prepend(m_refused).OfType<string>().ToList();
+		var toolTip = lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
+		var alternatives = DestinationMarker == ExitMarker.TowardDestination && m_walkAll is { } walkAll && CanTravel
 			? new[] { new MenuActionViewModel(OurResources.WalkAllTheWay.FormatCurrentCulture(m_destinationTitle ?? "", m_walkTime ?? ""), walkAll) }
 			: [];
-		return new SplitActionViewModel(Title, Travel, alternatives: alternatives, toolTip: toolTip) { Badge = Badge };
+		return new SplitActionViewModel(Title, Travel, canDo: () => CanTravel, alternatives: alternatives, toolTip: toolTip) { Badge = Badge };
 	}
 
 	private readonly Action<Location> m_travel;
@@ -135,6 +163,7 @@ public sealed class LocationConnectionViewModel : ViewModelBase
 	private string? m_destinationTitle;
 	private string? m_walkTime;
 	private Action? m_walkAll;
+	private string? m_refused;
 }
 
 /// <summary>

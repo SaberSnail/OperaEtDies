@@ -29,7 +29,7 @@ internal sealed class FamilyGenerator
 		m_male = gender.Values!.First(x => x.Id == m_settings.Roles.Male);
 		m_female = gender.Values!.First(x => x.Id == m_settings.Roles.Female);
 		m_age = gameData.CharacterProperties.Get(properties.Age);
-		m_ageRange = m_age.GetRange(CharacterRole.Npc);
+		m_ageRange = m_age.GetRange(CharacterKind.Npc);
 		m_profession = gameData.CharacterProperties.Get(properties.Profession);
 		var workRole = gameData.CharacterProperties.Get(properties.WorkRole);
 		m_independent = workRole.Values!.First(x => x.Id == m_settings.Roles.Independent);
@@ -42,7 +42,7 @@ internal sealed class FamilyGenerator
 		m_married = married.Values!.First(x => x.Id == m_settings.Roles.Married);
 		m_unmarried = married.Values!.First(x => x.Id == m_settings.Roles.Unmarried);
 		m_inheritedProperties = m_settings.InheritedProperties.Select(x => (x, gameData.CharacterProperties.Get(x.Property))).ToList();
-		m_otherLastNames = gameData.CharacterProperties.Get(properties.LastName).GetDefaults(CharacterRole.Npc)!.OtherValues!;
+		m_otherLastNames = gameData.CharacterProperties.Get(properties.LastName).GetDefaults(CharacterKind.Npc)!.OtherValues!;
 
 		m_households = [];
 		m_businesses = [];
@@ -60,7 +60,7 @@ internal sealed class FamilyGenerator
 
 	/// <summary>
 	/// Creates the player's household, with the player at its head. It's created like any other household, except
-	/// that a man always has a wife and at least one child if their ages allow it. The player can have any
+	/// that the player always has a spouse and at least one child if their ages allow it. The player can have any
 	/// profession, even if it has no room for more businesses.
 	/// </summary>
 	public Household AddPlayerHousehold(CharacterTraits player)
@@ -68,7 +68,7 @@ internal sealed class FamilyGenerator
 		var properties = m_settings.Roles.Properties;
 		var isFemale = player.GetValueId(properties.Gender) == m_settings.Roles.Female;
 		var age = player.GetInteger(properties.Age);
-		var wifeAge = isFemale ? null : ChooseWifeAge(age, needsChild: true);
+		var spouseAge = ChooseSpouseAge(isFemale, age, needsChild: true);
 
 		// The game sets the player's roles, like everyone else's.
 		var fullName = player.GetFullName(m_gameData.CharacterTemplates);
@@ -77,7 +77,7 @@ internal sealed class FamilyGenerator
 		values[properties.HouseholdRole] = m_head;
 		values[properties.HeadRelation] = GetHeadRelation(m_settings.Roles.HeadRelations.Self);
 		values[properties.HeadName] = fullName;
-		values[properties.Married] = wifeAge is not null ? m_married : m_unmarried;
+		values[properties.Married] = spouseAge is not null ? m_married : m_unmarried;
 		player = new CharacterTraits(values);
 
 		var household = new Household(player.GetString(properties.LastName));
@@ -89,23 +89,24 @@ internal sealed class FamilyGenerator
 		if (player.Values.GetValueOrDefault(properties.Profession) is CharacterPropertyOption profession && m_gameData.Professions.Find(profession.Id) is not null)
 			StartBusiness(head, profession);
 
-		AddRelatives(household, isFemale, age, wifeAge, isPlayer: true);
+		AddRelatives(household, isFemale, age, spouseAge, isPlayer: true);
 		return FinishHousehold(household);
 	}
 
 	/// <summary>
-	/// Creates a household for a non-player character and their family. A woman at the head of a household only has
-	/// professions that pay well enough to support it. Whether a man has a wife is decided first, so his profession can
-	/// depend on whether he's married.
+	/// Creates a household for a non-player character and their family. An unmarried woman at the head of a household
+	/// only has professions that pay well enough to support it. Whether the head has a spouse is decided first, so their
+	/// profession can depend on whether they're married.
 	/// </summary>
 	public Household AddHousehold()
 	{
 		var isFemale = m_random.NextChance(m_settings.Head.FemaleChance);
 		var age = m_random.NextInRange(m_settings.Head.Age);
-		var wifeAge = !isFemale && m_random.NextChance(m_settings.Wife.Chance) ? ChooseWifeAge(age, needsChild: false) : null;
-		var character = StartCharacter(isFemale, age, isMarried: wifeAge is not null);
+		var spouseChance = isFemale ? m_settings.Spouse.Chance.Female : m_settings.Spouse.Chance.Male;
+		var spouseAge = m_random.NextChance(spouseChance) ? ChooseSpouseAge(isFemale, age, needsChild: false) : null;
+		var character = StartCharacter(isFemale, age, isMarried: spouseAge is not null);
 
-		var profession = ChooseOwnProfession(character, minWealth: isFemale ? m_settings.Head.FemaleMinWealth : null);
+		var profession = ChooseOwnProfession(character, minWealth: isFemale && spouseAge is null ? m_settings.Head.FemaleMinWealth : null);
 		if (profession is not null)
 			character[m_profession.Id].Lock(profession);
 
@@ -116,51 +117,111 @@ internal sealed class FamilyGenerator
 		if (profession is not null)
 			StartBusiness(head, profession);
 
-		AddRelatives(household, isFemale, age, wifeAge, isPlayer: false);
+		AddRelatives(household, isFemale, age, spouseAge, isPlayer: false);
 		return FinishHousehold(household);
 	}
 
 	/// <summary>
-	/// Adds the head's wife (if the head has one), the children, and a household elder, as the dice allow. A woman at the
-	/// head of a household is a widow, and lives with no adult men.
+	/// Creates a household from the data, with the members of each of its categories in turn, the first being the head.
+	/// Each member is given their category's values, and an age in its range, and everything else is chosen at random.
+	/// They have no businesses.
 	/// </summary>
-	private void AddRelatives(Household household, bool isFemaleHead, int headAge, int? wifeAge, bool isPlayer)
+	public Household AddDataHousehold(HouseholdTemplate template)
 	{
-		if (wifeAge is { } wifeAgeValue)
-			AddMember(household, FamilyRole.Wife, isFemale: true, wifeAgeValue, household.LastName);
+		var properties = m_settings.Roles.Properties;
+		var household = new Household("", template);
+		var order = CharacterDependencies.GetOrder(m_gameData.CharacterProperties).Select((x, index) => (x.Id, index)).ToDictionary(x => x.Id, x => x.index, StringComparer.Ordinal);
+		foreach (var member in template.Members)
+		{
+			for (var count = 0; count < member.Count; count++)
+			{
+				var isHead = household.Members.Count == 0;
+				var character = new CharacterRandomizer(m_gameData, m_random, CharacterKind.Npc);
 
-		List<(bool IsFemale, int Age)> parents = [(isFemaleHead, headAge)];
-		if (wifeAge is { } motherAge)
-			parents.Add((true, motherAge));
+				// Values are given in the order properties depend on each other, so each one's conditions are met as it's given.
+				var values = (member.Values ?? new Dictionary<string, string>()).Select(x => (Property: m_gameData.CharacterProperties.Get(x.Key), ValueId: x.Value))
+					.Select(x => (x.Property, Value: (object) x.Property.Values!.First(value => value.Id == x.ValueId)))
+					.Concat((member.Flags ?? new Dictionary<string, bool>()).Select(x => (Property: m_gameData.CharacterProperties.Get(x.Key), Value: (object) x.Value)))
+					.Append((Property: m_age, Value: (object) m_random.NextInRange(member.Age)))
+					.OrderBy(x => order.GetValueOrDefault(x.Property.Id));
+				foreach (var (property, value) in values)
+					character[property.Id].Lock(value);
 
-		// The oldest children are added first, so they have the first chance to help in the head's business.
-		foreach (var age in ChooseChildAges(parents, isPlayer))
-			AddMember(household, FamilyRole.Child, isFemaleHead || !m_random.NextChance(m_settings.Children.SonChance), age, household.LastName);
+				character[properties.WorkRole].Lock(m_independent);
+				character[properties.HouseholdRole].Lock(isHead ? m_head : m_member);
+				if (isHead)
+					character[properties.HeadRelation].Lock(GetHeadRelation(m_settings.Roles.HeadRelations.Self));
+				else
+					character[properties.HeadName].Lock(household.Head.Traits.GetString(properties.HeadName));
 
-		// The household elder is added last, so they only help in the head's business if there's room left.
-		if (m_random.NextChance(m_settings.Elder.Chance))
-			AddHouseholdElder(household, isFemaleHead, headAge, wifeAge);
+				character.RandomizeAll();
+				for (var attempt = 0; attempt < MaxNameAttempts && m_fullNames.Contains(character.GetTraits().GetFullName(m_gameData.CharacterTemplates)); attempt++)
+					character.RandomizeAll();
+
+				var fullName = character.GetTraits().GetFullName(m_gameData.CharacterTemplates);
+				if (isHead)
+				{
+					character[properties.HeadName].Lock(fullName);
+					household.LastName = character.GetTraits().GetString(properties.LastName);
+				}
+
+				m_fullNames.Add(fullName);
+				household.AddMember(new TownPerson(character.GetTraits(), household, isHead ? FamilyRole.Head : FamilyRole.Member, isPlayer: false) { Member = member.Id });
+
+			}
+		}
+
+		household.WealthLevel = template.Wealth;
+		m_households.Add(household);
+		return household;
 	}
 
 	/// <summary>
-	/// Adds a parent of the head or the wife, if their age would be old enough to be a household elder. Someone younger
-	/// would head their own household instead.
+	/// Adds the head's spouse (if the head has one), the children, and a household elder, as the dice allow. A widow at
+	/// the head of a household lives with no adult men.
 	/// </summary>
-	private void AddHouseholdElder(Household household, bool isFemaleHead, int headAge, int? wifeAge)
+	private void AddRelatives(Household household, bool isFemaleHead, int headAge, int? spouseAge, bool isPlayer)
 	{
-		// A widow's parent could be her own, or her late husband's, who would share her married name.
-		var isWifeParent = wifeAge is not null && m_random.Next(2) == 0;
-		var childAge = isWifeParent ? wifeAge!.Value : headAge;
-		var sharesLastName = !isWifeParent && (!isFemaleHead || m_random.Next(2) == 0);
+		if (spouseAge is { } spouseAgeValue)
+			AddMember(household, FamilyRole.Spouse, isFemale: !isFemaleHead, spouseAgeValue, household.LastName);
 
-		var isFemale = isFemaleHead || m_random.NextChance(m_settings.Elder.FemaleChance);
+		List<(bool IsFemale, int Age)> parents = [(isFemaleHead, headAge)];
+		if (spouseAge is { } otherParentAge)
+			parents.Add((!isFemaleHead, otherParentAge));
+
+		// The oldest children are added first, so they have the first chance to help in the head's business.
+		var isWidow = isFemaleHead && spouseAge is null;
+		foreach (var age in ChooseChildAges(parents, isPlayer))
+			AddMember(household, FamilyRole.Child, isWidow || !m_random.NextChance(m_settings.Children.SonChance), age, household.LastName);
+
+		// The household elder is added last, so they only help in the head's business if there's room left.
+		if (m_random.NextChance(m_settings.Elder.Chance))
+			AddHouseholdElder(household, isFemaleHead, headAge, spouseAge);
+	}
+
+	/// <summary>
+	/// Adds a parent of the head or the spouse, if their age would be old enough to be a household elder. Someone
+	/// younger would head their own household instead.
+	/// </summary>
+	private void AddHouseholdElder(Household household, bool isFemaleHead, int headAge, int? spouseAge)
+	{
+		// The household's name is the head's: a wife takes her husband's name, and a husband takes his wife's when she
+		// heads the household, so only the head's own parent shares it. A widow took her late husband's name, so it's his
+		// parent who shares it, not her own.
+		var isWidow = isFemaleHead && spouseAge is null;
+		var isInLaw = (spouseAge is not null || isWidow) && m_random.Next(2) == 0;
+		var isSpouseParent = isInLaw && spouseAge is not null;
+		var childAge = isSpouseParent ? spouseAge!.Value : headAge;
+		var sharesLastName = isWidow ? isInLaw : !isInLaw;
+
+		var isFemale = isWidow || m_random.NextChance(m_settings.Elder.FemaleChance);
 		var gap = m_random.NextShaped(m_settings.Elder.AgeGap, m_settings.ParentAge.Minimum, m_settings.GetMaxParentAge(isFemale), _ => true);
 		if (gap is { } ageGap && childAge + ageGap <= m_ageRange.Maximum && childAge + ageGap >= Math.Max(m_ageRange.Minimum, m_settings.GetHouseholdElderMinAge(isFemale)))
 		{
 			var age = childAge + ageGap;
 			// A household elder is widowed.
 			var character = StartCharacter(isFemale, age, isMarried: false);
-			Inherit(character, [isWifeParent ? household.Members.First(x => x.Role == FamilyRole.Wife) : household.Head]);
+			Inherit(character, [isSpouseParent ? household.Members.First(x => x.Role == FamilyRole.Spouse) : household.Head]);
 
 			// A man only lives in his child's household if he's too frail to work. A woman helps in a household business if
 			// she can. Otherwise she keeps house, or takes up one of the few trades open to household elders.
@@ -169,9 +230,8 @@ internal sealed class FamilyGenerator
 			var trade = isInfirm || helped is not null || m_random.NextChance(m_settings.Elder.HomemakerChance) ? null : ChooseHouseholdElderTrade(character);
 			character[m_profession.Id].Lock(trade ?? GetProfessionValue(helped?.Profession.Id ?? (isInfirm ? m_settings.Roles.Infirm : m_settings.Roles.Homemaker)));
 
-			// A widow who shares her household elder's last name is the elder's daughter-in-law.
 			var relations = m_settings.Roles.HeadRelations;
-			var relation = isFemaleHead ? (sharesLastName ? relations.DaughterInLaw : relations.Daughter) : (isWifeParent ? relations.SonInLaw : relations.Son);
+			var relation = isFemaleHead ? (isInLaw ? relations.DaughterInLaw : relations.Daughter) : (isInLaw ? relations.SonInLaw : relations.Son);
 			var person = FinishCharacter(character, household, FamilyRole.HouseholdElder, relation, sharesLastName ? household.LastName : ChooseOtherLastName(), helped);
 			if (trade is not null)
 			{
@@ -180,16 +240,23 @@ internal sealed class FamilyGenerator
 		}
 	}
 
-	private int? ChooseWifeAge(int husbandAge, bool needsChild)
+	/// <summary>
+	/// Chooses the age of the head's spouse, from the age difference between a wife and her husband. Returns null if no
+	/// age is allowed.
+	/// </summary>
+	private int? ChooseSpouseAge(bool isFemaleHead, int headAge, bool needsChild)
 	{
-		var range = m_settings.Wife.AgeDifference;
+		// The difference is the wife's age minus her husband's.
+		int GetSpouseAge(int difference) => isFemaleHead ? headAge - difference : headAge + difference;
+
+		var range = m_settings.Spouse.AgeDifference;
 		var difference = m_random.NextInRange(range, x =>
-			IsAllowedAge(husbandAge + x) && (!needsChild || GetPossibleChildAges([(false, husbandAge), (true, husbandAge + x)]).Count != 0));
+			IsAllowedAge(GetSpouseAge(x)) && (!needsChild || GetPossibleChildAges([(isFemaleHead, headAge), (!isFemaleHead, GetSpouseAge(x))]).Count != 0));
 
 		if (difference is null && needsChild)
-			Log.Warn($"The player is {husbandAge}, which doesn't allow a wife who can be the mother of an adult child.");
+			Log.Warn($"The player is {headAge}, which doesn't allow a spouse who can be the other parent of an adult child.");
 
-		return husbandAge + difference;
+		return difference is { } value ? GetSpouseAge(value) : null;
 	}
 
 	/// <summary>
@@ -235,29 +302,30 @@ internal sealed class FamilyGenerator
 	private bool IsAllowedAge(int age) => age >= m_ageRange.Minimum && age <= m_ageRange.Maximum;
 
 	/// <summary>
-	/// Adds the wife or a child. They help in a household business if they can and want to. Otherwise they stay at home:
-	/// a daughter may keep house, and anyone else works from home. Someone who wanted a business with a place of its own
-	/// would have moved out.
+	/// Adds the spouse or a child. They help in a household business if they can and want to. Otherwise a husband has a
+	/// business of his own, and anyone else stays at home: a daughter may keep house, and anyone else works from home. A
+	/// child who wanted a business with a place of its own would have moved out.
 	/// </summary>
 	private void AddMember(Household household, FamilyRole role, bool isFemale, int age, string lastName)
 	{
-		// The wife is married to the head. Children living with their parents are unmarried.
-		var character = StartCharacter(isFemale, age, isMarried: role == FamilyRole.Wife);
+		// The spouse is married to the head. Children living with their parents are unmarried.
+		var character = StartCharacter(isFemale, age, isMarried: role == FamilyRole.Spouse);
 		if (role == FamilyRole.Child)
-			Inherit(character, household.Members.Where(x => x.Role is FamilyRole.Head or FamilyRole.Wife).ToList());
+			Inherit(character, household.Members.Where(x => x.Role is FamilyRole.Head or FamilyRole.Spouse).ToList());
 
 		var helped = ChooseBusinessToHelp(household, character);
 		var keepsHouse = helped is null && role == FamilyRole.Child && isFemale && m_random.NextChance(m_settings.Children.HomemakerChance);
+		var isHusband = role == FamilyRole.Spouse && !isFemale;
 
 		var profession = helped is not null ? GetProfessionValue(helped.Profession.Id)
 			: keepsHouse ? GetProfessionValue(m_settings.Roles.Homemaker)
-			: ChooseOwnProfession(character, worksFromHomeOnly: true);
+			: ChooseOwnProfession(character, worksFromHomeOnly: !isHusband);
 		if (profession is not null)
 			character[m_profession.Id].Lock(profession);
 
 		var relations = m_settings.Roles.HeadRelations;
 		var isFemaleHead = household.Head.Traits.GetValueId(m_settings.Roles.Properties.Gender) == m_settings.Roles.Female;
-		var relation = role == FamilyRole.Wife ? relations.Husband : isFemaleHead ? relations.Mother : relations.Father;
+		var relation = role == FamilyRole.Spouse ? relations.Spouse : isFemaleHead ? relations.Mother : relations.Father;
 		var person = FinishCharacter(character, household, role, relation, lastName, helped);
 		if (helped is null && !keepsHouse && profession is not null)
 		{
@@ -267,12 +335,12 @@ internal sealed class FamilyGenerator
 
 	/// <summary>
 	/// Chooses the household business the character helps in: the head's if it has room for them and they're allowed to
-	/// help, or else the wife's. Returns null if neither will have them, or if they choose not to help.
+	/// help, or else the spouse's. Returns null if neither will have them, or if they choose not to help.
 	/// </summary>
 	private TownBusiness? ChooseBusinessToHelp(Household household, CharacterRandomizer character)
 	{
 		var business = household.Members
-			.Where(x => x.Role is FamilyRole.Head or FamilyRole.Wife && x.IsBusinessOwner)
+			.Where(x => x.Role is FamilyRole.Head or FamilyRole.Spouse && x.IsBusinessOwner)
 			.Select(x => x.Business!)
 			.FirstOrDefault(x => x.HasRoomForHelper && CanHelp(character, x.Profession));
 		return business is not null && m_random.NextChance(m_settings.HelperChance) ? business : null;
@@ -282,7 +350,7 @@ internal sealed class FamilyGenerator
 
 	private CharacterPropertyOption GetHeadRelation(string id) => m_headRelation.Values!.First(x => x.Id == id);
 
-	private static bool CanHelp(CharacterRandomizer character, Profession profession) => CharacterCondition.IsMet(profession.HelperWhen, character.GetValueId);
+	private static bool CanHelp(CharacterRandomizer character, Profession profession) => Condition.IsMet(profession.HelperWhen, character);
 
 	/// <summary>
 	/// Chooses a business the character can have, among those with room for another business, and optionally only those
@@ -305,7 +373,7 @@ internal sealed class FamilyGenerator
 
 			if (options.Count != 0)
 			{
-				var chances = m_profession.GetChances(options, m_gameData.FrequencyChances, character.GetValueId);
+				var chances = m_profession.GetChances(options, m_gameData.FrequencyChances, character);
 				profession = options[m_random.NextWeighted(Enumerable.Range(0, options.Count).ToList(), x => chances[x])];
 			}
 		}
@@ -327,7 +395,7 @@ internal sealed class FamilyGenerator
 				.ToList();
 			if (options.Count != 0)
 			{
-				var chances = m_profession.GetChances(options, m_gameData.FrequencyChances, character.GetValueId);
+				var chances = m_profession.GetChances(options, m_gameData.FrequencyChances, character);
 				profession = options[m_random.NextWeighted(Enumerable.Range(0, options.Count).ToList(), x => chances[x])];
 			}
 		}
@@ -449,7 +517,7 @@ internal sealed class FamilyGenerator
 	private CharacterRandomizer StartCharacter(bool isFemale, int? age, bool isMarried)
 	{
 		var properties = m_settings.Roles.Properties;
-		var character = new CharacterRandomizer(m_gameData, m_random, CharacterRole.Npc);
+		var character = new CharacterRandomizer(m_gameData, m_random, CharacterKind.Npc);
 		character[properties.Gender].Lock(isFemale ? m_female : m_male);
 		character[properties.Married].Lock(isMarried ? m_married : m_unmarried);
 

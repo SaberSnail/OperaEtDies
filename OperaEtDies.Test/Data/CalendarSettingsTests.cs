@@ -1,4 +1,5 @@
 using OperaEtDies.Data;
+using OperaEtDies.Time;
 
 namespace OperaEtDies.Test.Data;
 
@@ -73,6 +74,28 @@ public sealed class CalendarSettingsTests
 		Assert.That(settings.Validate(), Has.Exactly(1).Contains("startYear"));
 	}
 
+	[Test]
+	public void StartSeasonAndWeekMustBeInTheCalendar()
+	{
+		var settings = TestData.CreateCalendarSettings();
+		var known = With(startSeason: settings.Seasons[1].Id, startWeek: settings.Weeks[0].Id);
+		Assert.That(known.Validate(), Is.Empty);
+
+		var errors = With(startSeason: "monsoon", startWeek: "first").Validate().ToList();
+		Assert.That(errors, Has.Count.EqualTo(2));
+		Assert.That(errors, Has.Exactly(1).Contains("startSeason").And.Contains("\"monsoon\""));
+		Assert.That(errors, Has.Exactly(1).Contains("startWeek").And.Contains("\"first\""));
+	}
+
+	[Test]
+	public void ACalendarCanStartNewGamesInASeasonAndWeek()
+	{
+		var settings = TestData.CreateCalendarSettings();
+		var calendar = new GameCalendar(With(startSeason: settings.Seasons[2].Id, startWeek: settings.Weeks[1].Id));
+		Assert.That((calendar.StartSeason, calendar.StartWeek), Is.EqualTo(((int?) 3, (int?) 2)));
+		Assert.That((new GameCalendar(settings).StartSeason, new GameCalendar(settings).StartWeek), Is.EqualTo(((int?) null, (int?) null)));
+	}
+
 	[TestCase("")]
 	[TestCase("CR")]
 	[TestCase("{0} CR")]
@@ -121,7 +144,7 @@ public sealed class CalendarSettingsTests
 
 	private static CalendarDayPart DayPart(string id, int start) => new() { Id = id, Title = id, Start = start };
 
-	private static CalendarSettings With(IReadOnlyList<CalendarDayPart>? dayParts = null, IReadOnlyList<CalendarSpecialDay>? specialDays = null, int? startYear = null, string? yearFormat = null, IReadOnlyList<CalendarSky>? skies = null, int sunrise = 6, int sunset = 18)
+	private static CalendarSettings With(IReadOnlyList<CalendarDayPart>? dayParts = null, IReadOnlyList<CalendarSpecialDay>? specialDays = null, int? startYear = null, string? yearFormat = null, string? startSeason = null, string? startWeek = null, IReadOnlyList<CalendarSky>? skies = null, int sunrise = 6, int sunset = 18)
 	{
 		var settings = TestData.CreateCalendarSettings();
 		return new CalendarSettings
@@ -135,6 +158,8 @@ public sealed class CalendarSettingsTests
 			Sunrise = sunrise,
 			Sunset = sunset,
 			StartYear = startYear ?? settings.StartYear,
+			StartSeason = startSeason,
+			StartWeek = startWeek,
 			YearFormat = yearFormat ?? settings.YearFormat,
 		};
 	}

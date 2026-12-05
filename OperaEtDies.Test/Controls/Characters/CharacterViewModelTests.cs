@@ -117,13 +117,13 @@ public sealed class CharacterViewModelTests
 	{
 		var relations = TestData.CreateGameData().Families.Roles.HeadRelations;
 
-		Assert.That(relations.GetFamilyTie("self", "husband"), Is.EqualTo(FamilyTie.Spouse));
+		Assert.That(relations.GetFamilyTie("self", "spouse"), Is.EqualTo(FamilyTie.Spouse));
 		Assert.That(relations.GetFamilyTie("son", "son"), Is.EqualTo(FamilyTie.Spouse));
 		Assert.That(relations.GetFamilyTie("self", "son"), Is.EqualTo(FamilyTie.Elder));
-		Assert.That(relations.GetFamilyTie("sonInLaw", "husband"), Is.EqualTo(FamilyTie.Elder));
+		Assert.That(relations.GetFamilyTie("sonInLaw", "spouse"), Is.EqualTo(FamilyTie.Elder));
 		Assert.That(relations.GetFamilyTie("father", "daughterInLaw"), Is.EqualTo(FamilyTie.Elder));
 		Assert.That(relations.GetFamilyTie("self", "sonInLaw"), Is.EqualTo(FamilyTie.ElderInLaw));
-		Assert.That(relations.GetFamilyTie("husband", "daughter"), Is.EqualTo(FamilyTie.ElderInLaw));
+		Assert.That(relations.GetFamilyTie("spouse", "daughter"), Is.EqualTo(FamilyTie.ElderInLaw));
 		Assert.That(relations.GetFamilyTie("self", "father"), Is.EqualTo(FamilyTie.Other));
 		Assert.That(relations.GetFamilyTie("mother", "mother"), Is.EqualTo(FamilyTie.Other));
 	}

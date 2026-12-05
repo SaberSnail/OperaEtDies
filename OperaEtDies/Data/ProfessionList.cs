@@ -47,7 +47,7 @@ public sealed class ProfessionList
 		var path = $"professions[{profession.Id}]";
 
 		// The player always heads a household, and every head runs a business.
-		if (profession.Player && !profession.IsBusiness)
+		if (profession.IsPlayerAllowed && !profession.IsBusiness)
 			yield return OurResources.ProfessionPlayerNotBusiness.FormatCurrentCulture(profession.Id);
 
 		foreach (var group in profession.Groups ?? [])

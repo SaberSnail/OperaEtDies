@@ -9,13 +9,20 @@ OperaEtDies.exe accepts these options. Options are matched ignoring case, can co
 | `--mod <folder>` | Loads the mod in the folder instead of the mods in the mod list. Can be given more than once. |
 | `--developer` | Shows extra information and controls for developing the game. |
 | `--reset-settings` | Forgets the settings chosen on the settings screen, so the game starts with the defaults. |
+| `--new-game` | Starts a new game at once with a random player, skipping the main menu and creating a character. |
+| `--seed <number>` | The random seed of a new game, or with `--generate-villages`, of the first village. |
+| `--skip-tutorial` | Starts new games with the tutorial skipped. |
+| `--pass <event>` | Passes an event in new games, as skipping the tutorial does. Can be given more than once. |
+| `--set <target.property[=value]>` | Sets a flag or value in new games, on `world`, `player`, or a part in the cast. Can be given more than once. |
+| `--advance <day@time>` | Runs new games with no one playing until a day and time. |
+| `--fire <event>` | Fires an event at once in new games. Can be given more than once. |
 | `--generate-villages <count>` | Generates villages, writes them to standard output, and exits without showing the game. |
-| `--seed <number>` | With `--generate-villages`, the random seed of the first village. |
 | `--portraits <folder>` | With `--generate-villages`, also saves each person's portrait to the folder as a PNG file. |
 | `--portraits-at-work` | With `--generate-villages`, draws everyone's portrait at work in their own workplace, instead of where they start the game. |
 | `--portraits-sky <sky>` | With `--generate-villages`, draws everyone's portrait under the sky with this id, instead of the sky at the time. |
 | `--through-save` | With `--generate-villages`, saves each village and loads it again before writing it, to check that saving keeps everything. |
 | `--simulate-days <days>` | With `--generate-villages`, runs each village for this many days after it's created, writing what people do. |
+| `--play-tutorial` | With `--generate-villages`, plays the tutorial with a stand-in player who follows every hint, instead of skipping it. |
 
 If more than one is given, `--help` wins over `--generate-villages`, which wins over starting the game.
 
@@ -52,7 +59,8 @@ Turns on developer UI. Every piece of developer UI has a solid blue border with 
 * The main menu shows "Developer Mode" in its bottom-left corner.
 * The villagers view shows each family's wealth level, and a button with the name of the family's house that closes the view and goes to the house.
 * On the map of the town, which everyone can open from the sidebar, clicking a quarter goes there.
-* On the new game screen, the player's gender has a second choice that allows any gender, even ones the player isn't usually allowed. Choosing one keeps it when randomizing. The properties that only apply with such a gender, such as a beard for a gender that grows one, are added to the screen, and are only shown while they apply.
+* The toolbar has a button that opens the events sheet, showing the story's state and ways to change it (see [UI.md](UI.md)).
+* Each person's character sheet lists their flags and values, with a way to change each.
 
 ## --reset-settings
 
@@ -61,6 +69,52 @@ Forgets the settings chosen on the settings screen (the text size, full screen, 
 ```powershell
 OperaEtDies.exe --reset-settings
 ```
+
+## Starting a game for testing
+
+`--new-game`, `--seed`, `--skip-tutorial`, `--pass`, `--set`, `--advance`, and `--fire` set up a new game for testing, such as to start partway through the introduction. They're building blocks that work for any event, rather than points in the introduction, and they rebuild the state from the data as it is now, so they keep working as events are written and their steps renumbered (a saved game in the middle of an event doesn't). They apply to every new game started while the game runs (from `--new-game`, or from creating a character), and to each village of `--generate-villages`.
+
+Once the world is created (when the player wakes), they're applied in this order, whatever order they're given in, each going through the same code as play, with events checked after each:
+
+1. `--skip-tutorial` skips the tutorial, as a `skipTutorial` step does.
+2. Each `--pass` passes an event, as skipping the tutorial passes a tutorial event: it ends if it's running (without its `finally` steps), and unless it has finished, its `onSkip` steps are carried out and it's marked as finished. It's disarmed as firing it would be, so it doesn't fire later. It works for any event, so passing the lessons before the one being tested reveals the interface they would have. Every `--pass` is applied before any event can fire, so a lesson one of them lets start isn't caught up in passing the others.
+3. Each `--set` sets a flag or value, as a `set` step does.
+4. `--advance` runs the world until a time with no one playing, the player living their day like everyone else, then hands it to the player. Unless the tutorial is skipped, a stand-in player follows every hint meanwhile (see `--play-tutorial`).
+5. Each `--fire` fires an event at once, whatever its trigger and whether it's armed, for the player (or the world, for an event for the world), as long as it isn't running already and its roles can all be filled.
+
+A problem applying one (an event or property that isn't in the data, a value that doesn't fit, a time that's already past) is logged as an error, or written as a `log` record by `--generate-villages`, and the rest are still applied. An option that can't be read (such as `--pass` with no id) is an invalid option: the game logs it and uses none of the start options, and `--generate-villages` exits with code 2.
+
+```bash
+OperaEtDies/bin/Debug/net9.0-windows/OperaEtDies.exe --no-mods --developer --new-game --seed 7 --pass event_wake --set world.knightArrived --advance day_sevenday@11:00
+```
+
+### --new-game
+
+Starts a new game as soon as the data has loaded, with a random player, without showing the main menu or creating a character. It isn't started if the data has errors. Leaving the game shows the main menu as usual.
+
+### --skip-tutorial
+
+Starts new games with the tutorial skipped, so every part of the interface is shown and tutorial events don't fire.
+
+### --pass
+
+Followed by an event's id. Passes the event (see above).
+
+### --set
+
+Followed by `target.property` or `target.property=value`. The target is `world` (a world property), `player`, or the id of a part in the cast, such as `spouse` or `visitor` (a character property of whoever fills it). A flag is set by its name alone, or to `true` or `false`; an integer takes a whole number; a value list takes the id of one of its values; and a string takes any text.
+
+```bash
+--set world.knightArrived --set spouse.noChores=false --set player.takenToKeep=true
+```
+
+### --advance
+
+Followed by `day@time`: the day is the number of the game's day (1 is the first, when the game starts) or the id of a day of the week (the first such day of the game), and the time is hours and minutes, such as `7@11:00` or `day_sevenday@11:00`. A time the game has already passed (the world is created when the player wakes) is a problem, and time doesn't pass.
+
+### --fire
+
+Followed by an event's id. Fires the event at once (see above).
 
 ## --generate-villages
 
@@ -93,16 +147,21 @@ Each line is one record, and its first field is the record type. The output star
 | `location` | Quarter, house, and business location: its template, its connections, whether it's a landmark, and for a quarter, its position and size on the map, and the map features it borders, each with its direction. |
 | `exit` | Direction of each path between quarters: where it starts and ends, its compass direction, what the path is called, and whether it crosses the river. Each path has two, one for each end. |
 | `feature` | Map feature, such as the river or a forest: its type, its position and size on the map, and how many quarters border it. |
+| `eventRun` | Event running: its id, who it's for (`household-member`, or empty for the world), its roles (`name=household-member`, separated by spaces), its group roles (`name=household-member,household-member`, separated by spaces), when it fired, the index of the step it's on, whether it's the current steps of the one it's for, when its `gate` step's delay or timeout ends, the indexes of the `hint` steps being given, and the steps its `direct` steps gave roles (`household-member:event/step@step`). |
+| `eventStatus` | Event that has fired or been passed: whether it fired and finished, who it fired for (for one that fires once for each person), and for one that fires again, when it last fired for each subject (`household-member` or `world`, then `@` and the time, and `!` if its trigger has stopped being met since). |
+| `interface` | Village (one record): whether the tutorial was skipped (it always is, since no one plays), whether every part of the interface was revealed, and the ids of the parts events revealed. |
+| `property` | Location or world property with a value: whose it is (`world` or `location`, with the location's id), the property's id, and its value. |
+| `eventStep` | Something that happened to an event, written as it happens, from when the world is created: when, what (`kind`: `fired`, `step` when its steps or the steps it gave someone reach a step, `ended`, `failed` when its steps were given up after a step failed, `skipped` when skipping or passing ended it, or `passed` when it was passed and its `onSkip` steps carried out), the event's id, who it's for (`subject`, as `household-member`, empty for the world), and for a step, who's carrying it out (`person`, empty for the event's own track), the index of the `direct` step that gave them the steps (`directed`, empty for the event's own steps), the step's index, and its kind (`stepKind`). Together they're a timeline of events, for tuning their pacing. |
 | `activity` | Task someone starts while `--simulate-days` runs: when (the time, and the id of the day of the week), who (their household and member numbers, as in the `person` record), the id of the need they're trying to meet (empty if idle), the index of the step of it they're on (`step`, empty if none), the task (`travel`, `retreat` (heading home to cover up), `busy`, `talk`, `wait`, `follow`, `meet`, `privacy` (waiting for others to leave before changing), `changeClothes`, `changeBack`, `coverUp` and `coverUpBack` (changing into or out of an outfit to cover up), `startWork`, or `stopWork`), how many minutes it takes, where they are, and for `travel`, where they're going. |
-| `failure` | Step that fails while `--simulate-days` runs: when, who (their household and member numbers, as in the `person` record), the id of the need, the index of the step and its kind, why it failed (`cause`: `no`, `nobody`, `unreachable`, `missing`, `left`, `interrupted`, `hours`, `noShow`, or `noOption`), and where they are. |
+| `failure` | Step that fails while `--simulate-days` runs: when, who (their household and member numbers, as in the `person` record), the id of the need (or event), the index of the step and its kind, why it failed (`cause`: `no`, `nobody`, `unreachable`, `missing`, `left`, `interrupted`, `hours`, `noShow`, or `noOption`), and where they are. |
 | `log` | Warning or error logged while loading or generating, such as a location template being used twice. |
 
 
-Everything is written as of the time the game starts, when the player wakes up, or after `--simulate-days` if it's given.
+Everything is written as of the time the game starts, when the player wakes up, or after the start options and `--simulate-days` if they're given. Each village starts with the tutorial skipped, since its events wait for the player to use the interface, so story events still run, unless `--play-tutorial` is given. The start options (see above) are applied to each village before it's simulated.
 
 ## --seed
 
-Sets the random seed of the first village generated by `--generate-villages`. Village `i` (counting from 0) uses the seed plus `i`, so any village can be generated again from the `seed` column of its `village` record: `--generate-villages 1 --seed <that seed>`. The seed must be a whole number. Without it, the first seed is random.
+Sets the random seed of a new game (the player, the village, and the game's random numbers), so a test can be repeated. With `--generate-villages`, it sets the random seed of the first village generated instead. Village `i` (counting from 0) uses the seed plus `i`, so any village can be generated again from the `seed` column of its `village` record: `--generate-villages 1 --seed <that seed>`. The seed must be a whole number. Without it, the first seed is random.
 
 ## --portraits
 
@@ -119,6 +178,15 @@ With `--generate-villages`, draws everyone's portrait under the sky with the giv
 ## --simulate-days
 
 With `--generate-villages`, runs each village for the given number of days after it's created, with the player deciding what to do like everyone else, and writes an `activity` record each time someone starts walking a path or spending time somewhere. The other records are written once it's done. The number must be a whole number of at least 0, and 0 runs nothing. Each day of 50 villages takes about a second. With `--through-save`, the village is saved and loaded after it runs.
+
+## --play-tutorial
+
+With `--generate-villages`, plays the tutorial instead of skipping it, with a stand-in player who follows each hint at once: whenever an event gives the player a hint, the parts of the interface it's about are reported as used, so a `gate` waiting for them passes. Everything else the player does, they do as everyone else does, so a gate waiting for a state (such as water fetched today) passes once their own needs get it done. A hint the player doesn't close about a need or chore asks them to click it, so the stand-in starts it. A hint whose text names a quarter, or about Head there for someone, has the stand-in make that quarter, or that person's home, their destination, and a hint about the way then has them walk there, giving up the steps they're in the middle of and waiting there a while. The stand-in does these at once, stopping what they're doing, unless an event's steps are keeping them busy, in which case they do them once those let them go. A need or chore is only started if it can be started then, and an event cutting in puts the player's steps on hold, as it would for a player, rather than making them fail. A hint the player closes is closed at once. A hint about a part of the interface that hasn't been revealed yet, which a player couldn't see, is written as a warning in a `log` record. Narration goes on by itself, and choices are chosen by frequency, as for story events, except that the stand-in never chooses an option that skips the tutorial. The `eventStep` records show how far the tutorial gets and how long each part takes, and an `eventRun` record shows where it's stuck, if it is.
+
+```bash
+OperaEtDies/bin/Debug/net9.0-windows/OperaEtDies.exe --no-mods --generate-villages 20 --seed 0 --play-tutorial --simulate-days 2 > tutorial.tsv
+awk -F'\t' '$1=="eventStep" && $4!="step"' tutorial.tsv
+```
 
 ## --through-save
 

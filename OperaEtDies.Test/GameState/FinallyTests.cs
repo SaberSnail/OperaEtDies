@@ -94,7 +94,7 @@ public sealed class FinallyTests
 			Assert.That((person.Sequences.Contains(sequence), sequence.Step, sequence.KeptSince), Is.EqualTo((true, 3, (GoldenAnvil.Utility.Calendar.TimePoint?) world.Time)));
 			Assert.That(world.GetPlayerStopOptions(sequence).Kept, Is.SameAs(sequence.Bundles["water"]));
 			Assert.That(world.IsPlayerCarryingTooLong(sequence), Is.False);
-			Assert.That(SaveAndLoad(world).Player.Sequences.Single(x => x.Need.Id == need.Id).KeptSince, Is.EqualTo(sequence.KeptSince));
+			Assert.That(SaveAndLoad(world).Player.Sequences.Single(x => x.Need == need).KeptSince, Is.EqualTo(sequence.KeptSince));
 		}
 		else
 		{

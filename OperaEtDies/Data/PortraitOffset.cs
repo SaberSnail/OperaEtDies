@@ -30,7 +30,7 @@ public sealed class PortraitOffset : IIdentified
 /// </summary>
 public sealed class PortraitOffsetVariant
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	/// <summary>
 	/// How far shapes are moved right. Defaults to 0.

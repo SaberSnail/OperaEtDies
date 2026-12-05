@@ -11,8 +11,9 @@ namespace OperaEtDies.Data;
 /// </summary>
 public sealed class GameData
 {
-	public GameData(CharacterData characters, LocationList locations, ProfessionList professions, FamilySettings families, RelationshipSettings relationships, CalendarSettings calendar, FrequencyChances? frequencyChances = null, PortraitData? portraits = null, ScheduleSettings? schedules = null, ClothingData? clothing = null, ThemeSettings? theme = null, IReadOnlyList<GameIcon>? icons = null)
+	public GameData(CharacterData characters, LocationList locations, ProfessionList professions, FamilySettings families, RelationshipSettings relationships, CalendarSettings calendar, FrequencyChances? frequencyChances = null, PortraitData? portraits = null, ScheduleSettings? schedules = null, ClothingData? clothing = null, ThemeSettings? theme = null, IReadOnlyList<GameIcon>? icons = null, IReadOnlyList<HouseholdTemplate>? households = null)
 	{
+		Households = new DataCatalog<HouseholdTemplate>(households ?? []);
 		Icons = new DataCatalog<GameIcon>(icons ?? []);
 		Theme = theme;
 		Schedules = schedules ?? ScheduleSettings.None;
@@ -28,11 +29,14 @@ public sealed class GameData
 		Outfits = new DataCatalog<Outfit>(clothingData.Outfits);
 		FrequencyChances = frequencyChances ?? new FrequencyChances();
 		Calendar = new GameCalendar(calendar);
+		CalendarSettings = calendar;
 
 		// The properties and values the family generator depends on are found by their roles.
 		families.Roles = characters.GetFamilyRoles();
 
 		CharacterProperties = new DataCatalog<CharacterProperty>(characters.Properties);
+		LocationProperties = new DataCatalog<CharacterProperty>(characters.OtherProperties.Where(x => x.On == PropertyOwner.Location));
+		WorldProperties = new DataCatalog<CharacterProperty>(characters.OtherProperties.Where(x => x.On == PropertyOwner.World));
 		PortraitRenderer = portraits is null ? null : new PortraitRenderer(portraits, CharacterProperties);
 
 		// The character data is validated on load, so the templates are always valid.
@@ -73,7 +77,7 @@ public sealed class GameData
 	/// Gets the youngest age at which the player can have an adult child: the youngest age a non-player character can be,
 	/// plus the youngest age at which someone can have a child.
 	/// </summary>
-	internal static int GetMinPlayerAge(CharacterProperty age, FamilySettings families) => age.GetRange(CharacterRole.Npc).Minimum + families.ParentAge.Minimum;
+	internal static int GetMinPlayerAge(CharacterProperty age, FamilySettings families) => age.GetRange(CharacterKind.Npc).Minimum + families.ParentAge.Minimum;
 
 	/// <summary>
 	/// Loads all of the game content from the data folder, with the files from the mod folders applied in order. The
@@ -124,14 +128,14 @@ public sealed class GameData
 			Modesty = Section<ModestySettings>(ModestySettings.SectionName, isRequired: false) ?? ModestySettings.None,
 			Settings = Section<ClothingSettings>(ClothingSettings.SectionName, isRequired: false) ?? ClothingSettings.None,
 		};
-		var properties = List<CharacterProperty>("properties");
-		var bulks = clothing.Bulks.Where(x => !string.IsNullOrWhiteSpace(x?.Id)).GroupBy(x => x.Id, StringComparer.Ordinal).ToDictionary(x => x.Key, x => x.First(), StringComparer.Ordinal);
+		// Location and world properties are kept apart from the character properties, which are chosen for characters.
+		var allProperties = List<CharacterProperty>("properties");
+		var properties = allProperties.Where(x => x is null || x.On == PropertyOwner.Character).ToList();
 		var characters = new CharacterData
 		{
 			Properties = properties,
+			OtherProperties = allProperties.Where(x => x is not null && x.On != PropertyOwner.Character).ToList(),
 			Templates = List<CharacterTemplate>("templates"),
-			// Templates are checked with every property hidden as strongly as all the clothing together could hide it.
-			Obscurers = [CharacterObscuring.GetStrengths(properties.OfType<CharacterProperty>(), clothing.Items.OfType<ClothingItem>().Where(x => x.Coverage is not null), bulks.GetValueOrDefault)],
 			LowChanceWarning = game?.LowChanceWarning,
 		}.WithProfessions(professions.Professions);
 
@@ -156,6 +160,9 @@ public sealed class GameData
 		var travelTimeFactors = List<TravelTimeFactor>("travelTimeFactors");
 		var urgencyFactors = List<UrgencyFactor>("urgencyFactors");
 		var stepLists = List<StepList>("stepLists");
+		var events = List<GameEvent>(GameEvent.SectionName);
+		var households = List<HouseholdTemplate>(HouseholdTemplate.SectionName);
+		var cast = List<CastPart>(CastPart.SectionName);
 		var icons = List<GameIcon>(GameIcon.SectionName);
 		var theme = Section<ThemeSettings>(ThemeSettings.SectionName, isRequired: false);
 
@@ -176,18 +183,21 @@ public sealed class GameData
 			return Fail(errors);
 
 		var locations = new LocationList { Village = village, QuarterKinds = quarterKinds, Layouts = layouts, Features = features, Quarters = quarters, Houses = houses, Businesses = businesses };
-		var calendar = new CalendarSettings { Days = days, Weeks = weeks, Seasons = seasons, DayParts = dayParts, SpecialDays = specialDays, Skies = skies, Sunrise = calendarSection.Sunrise, Sunset = calendarSection.Sunset, StartYear = calendarSection.StartYear, YearFormat = calendarSection.YearFormat };
+		var calendar = new CalendarSettings { Days = days, Weeks = weeks, Seasons = seasons, DayParts = dayParts, SpecialDays = specialDays, Skies = skies, Sunrise = calendarSection.Sunrise, Sunset = calendarSection.Sunset, StartYear = calendarSection.StartYear, StartSeason = calendarSection.StartSeason, StartWeek = calendarSection.StartWeek, YearFormat = calendarSection.YearFormat };
 		schedules.Needs = needs;
 		schedules.TravelTimeFactors = travelTimeFactors;
 		schedules.UrgencyFactors = urgencyFactors;
 		schedules.StepLists = stepLists;
+		schedules.Events = events;
+		schedules.Cast = cast;
+
 		schedules.ProfessionSteps = professions.Professions.Where(x => x?.Business?.Steps is not null && !string.IsNullOrWhiteSpace(x.Id)).GroupBy(x => x.Id, StringComparer.Ordinal)
 			.ToDictionary(x => x.Key, x => x.First().Business!.Steps!, StringComparer.Ordinal);
 		schedules.ProfessionActivities = professions.Professions.Where(x => x?.Business?.Activity is not null && !string.IsNullOrWhiteSpace(x.Id)).GroupBy(x => x.Id, StringComparer.Ordinal)
 			.ToDictionary(x => x.Key, x => x.First().Business!.Activity!, StringComparer.Ordinal);
 
 		// Conditions can name groups of values, which stand for every value in the group.
-		ResolveGroups(characters, professions, relationships, schedules, portraits, clothing);
+		ResolveGroups(characters, professions, relationships, schedules, portraits, clothing, quarters.Cast<LocationTemplate>().Concat(houses).Concat(businesses));
 
 		var messages = new List<string>();
 		messages.AddRange(characters.Validate());
@@ -208,11 +218,11 @@ public sealed class GameData
 
 		// Each part is fine on its own, so check that they agree with each other.
 		if (messages.Count == 0)
-			messages.AddRange(GameDataValidation.Validate(characters, locations, professions, families, relationships, calendar, schedules, portraits, clothing));
+			messages.AddRange(GameDataValidation.Validate(characters, locations, professions, families, relationships, calendar, schedules, portraits, clothing, households));
 		if (messages.Count != 0)
 			return Fail(messages.Distinct(StringComparer.Ordinal).Select(document.CreateError).ToList());
 
-		var gameData = new GameData(characters, locations, professions, families, relationships, calendar, game.FrequencyChances, portraits, schedules, clothing, theme, icons);
+		var gameData = new GameData(characters, locations, professions, families, relationships, calendar, game.FrequencyChances, portraits, schedules, clothing, theme, icons, households);
 		foreach (var warning in gameData.GetLowChanceWarnings().Concat(schedules.GetWarnings()))
 			Log.Warn(warning);
 
@@ -242,7 +252,7 @@ public sealed class GameData
 	/// <summary>
 	/// Replaces the group ids in every condition with the ids of the values in each group.
 	/// </summary>
-	private static void ResolveGroups(CharacterData characters, ProfessionList professions, RelationshipSettings relationships, ScheduleSettings schedules, PortraitData? portraits, ClothingData clothing)
+	private static void ResolveGroups(CharacterData characters, ProfessionList professions, RelationshipSettings relationships, ScheduleSettings schedules, PortraitData? portraits, ClothingData clothing, IEnumerable<LocationTemplate> locations)
 	{
 		var properties = new Dictionary<string, CharacterProperty>(StringComparer.Ordinal);
 		foreach (var property in characters.Properties.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
@@ -255,8 +265,9 @@ public sealed class GameData
 			.Concat(relationships.PlayerRelations.Select(x => x?.When))
 			.Concat(schedules.GetConditions().Select(x => x.Condition))
 			.Concat(portraits?.GetConditions().Select(x => x.Condition) ?? [])
-			.Concat(clothing.GetConditions().Select(x => x.Condition));
-		foreach (var condition in conditions.OfType<CharacterCondition>().Distinct())
+			.Concat(clothing.GetConditions().Select(x => x.Condition))
+			.Concat(locations.Where(x => x is not null).Select(x => x.Enter?.When));
+		foreach (var condition in conditions.OfType<Condition>().Distinct())
 			condition.ResolveGroups(GetGroupValues);
 	}
 
@@ -267,10 +278,9 @@ public sealed class GameData
 	/// </summary>
 	public IReadOnlyList<string> ValidatePortraits(PortraitData portraits)
 	{
-		var properties = CharacterProperties.ToDictionary(x => x.Id, StringComparer.Ordinal);
+		var ids = ConditionIds.Create(CharacterProperties.Concat(LocationProperties).Concat(WorldProperties), CalendarSettings);
 		var quarterKinds = QuarterKinds.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-		var skies = Calendar.Skies.Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-		return GameDataValidation.ValidatePortraits(portraits, properties, quarterKinds, skies, CharacterProperties.Find(Families.Roles.Properties.Profession), new ClothingData { Slots = ClothingSlots, Items = Clothing }).ToList();
+		return GameDataValidation.ValidatePortraits(portraits, ids, quarterKinds, CharacterProperties.Find(Families.Roles.Properties.Profession), new ClothingData { Slots = ClothingSlots, Items = Clothing }).ToList();
 	}
 
 	/// <summary>
@@ -299,6 +309,11 @@ public sealed class GameData
 	public GameCalendar Calendar { get; }
 
 	/// <summary>
+	/// The calendar's settings from the data.
+	/// </summary>
+	public CalendarSettings CalendarSettings { get; }
+
+	/// <summary>
 	/// How people decide what to do, and the needs that drive them.
 	/// </summary>
 	public ScheduleSettings Schedules { get; }
@@ -307,6 +322,16 @@ public sealed class GameData
 	/// The properties that describe a character, in the order they were defined.
 	/// </summary>
 	public DataCatalog<CharacterProperty> CharacterProperties { get; }
+
+	/// <summary>
+	/// The properties each location has.
+	/// </summary>
+	public DataCatalog<CharacterProperty> LocationProperties { get; }
+
+	/// <summary>
+	/// The properties the world has.
+	/// </summary>
+	public DataCatalog<CharacterProperty> WorldProperties { get; }
 
 	/// <summary>
 	/// Draws character portraits, or null if there's no portrait data.
@@ -400,6 +425,11 @@ public sealed class GameData
 	public DataCatalog<MapFeature> MapFeatures { get; }
 
 	/// <summary>
+	/// The households from the data, generated with the village alongside its families.
+	/// </summary>
+	public DataCatalog<HouseholdTemplate> Households { get; }
+
+	/// <summary>
 	/// How many map features a town has.
 	/// </summary>
 	public IntegerRange FeatureCount { get; }
@@ -428,8 +458,8 @@ public sealed class GameData
 	/// <summary>
 	/// Gets the range of an integer property for a role. The player's age comes from the head ages in Families.json.
 	/// </summary>
-	public IntegerRange GetRange(CharacterProperty property, CharacterRole role) =>
-		role == CharacterRole.Player && property == m_ageProperty && m_playerAgeRange is { } playerAgeRange ? playerAgeRange : property.GetRange(role);
+	public IntegerRange GetRange(CharacterProperty property, CharacterKind role) =>
+		role == CharacterKind.Player && property == m_ageProperty && m_playerAgeRange is { } playerAgeRange ? playerAgeRange : property.GetRange(role);
 
 	/// <summary>
 	/// The places businesses can be run from.

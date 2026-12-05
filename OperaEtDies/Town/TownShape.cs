@@ -177,7 +177,7 @@ internal abstract class TownShape
 		var shuffled = village.ToList();
 		Random.Shuffle(shuffled);
 		return shuffled
-			.Select(x => (Quarter: x, Rank: x.Template.Wealth is not { } wealth || Random.NextChance(WealthExceptionChance) ? Random.NextDouble() * 3 : 3 - (int) wealth + Random.NextDouble()))
+			.Select(x => (Quarter: x, Rank: x.Kind.Core ? -1 : x.Template.Wealth is not { } wealth || Random.NextChance(WealthExceptionChance) ? Random.NextDouble() * 3 : 3 - (int) wealth + Random.NextDouble()))
 			.OrderBy(x => x.Rank)
 			.Select(x => x.Quarter)
 			.ToList();

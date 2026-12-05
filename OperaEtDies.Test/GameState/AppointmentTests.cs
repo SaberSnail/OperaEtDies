@@ -356,7 +356,7 @@ public sealed class AppointmentTests
 		var need = Errand([
 			new Step { Kind = StepKind.Ask, With = StepTarget.Anyone, Name = "agreed", Player = new StepPlayer { Title = "Ask" }, Minutes = Amount(5), Chance = new StepChance { Base = 100 } },
 			Do(Amount(5)),
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { AnsweredYes = "agreed" } },
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Steps = new StepsCheck { AnsweredYes = "agreed" } } },
 		]);
 		var (world, player, client) = CreateWorld(need, isPlayer: true);
 		var sequence = Scheduler.StartSequence(player, need, 0, null, [], null);
@@ -481,6 +481,32 @@ public sealed class AppointmentTests
 	}
 
 	[Test]
+	public async Task EventsSeeThePlayerAskedToStartAsync()
+	{
+		var need = Errand([Asking(Do(Amount(30)))]);
+		var setFlag = new Step { Kind = StepKind.Set, Set = new StepSet { World = new PropertyChanges { Flags = new Dictionary<string, bool> { ["knightArrived"] = true } } } };
+		GameEvent OnAsked(PlayerAskKind kind) => new() { Id = kind.ToString(), Trigger = new EventTrigger { On = new EventHappening { Asked = kind } }, Steps = [setFlag] };
+		static bool HasFired(GameWorld world, string id) => world.State.Events.TryGetValue(id, out var status) && status.HasFired;
+		var (world, worker, player) = CreateWorld(need, isPlayerClient: true, events: [OnAsked(PlayerAskKind.Question), OnAsked(PlayerAskKind.Appointment)]);
+		var calendar = world.GameData.Calendar;
+
+		// Being asked to make the appointment is a question, and being asked to start it is seen before the player answers.
+		worker.SetPlan(need, [], startStep: 0);
+		await world.AdvanceTimeAsync(calendar.CreateTimeOffset(0, 5, 0));
+		Assume.That(player.AskRequest, Is.SameAs(worker));
+		Assert.That((HasFired(world, "Question"), HasFired(world, "Appointment")), Is.EqualTo((true, false)));
+		var appointment = (await world.AnswerAskAsync(isYes: true))!;
+		for (var count = 0; count < 5 && world.GetPlayerSetOffSequence() is null; count++)
+			await world.AdvanceTimeAsync(calendar.CreateTimeOffset(1, 0, 0));
+		await world.AnswerSetOffAsync(isSettingOff: true);
+		await world.MovePlayerAsync(appointment.Place);
+		for (var count = 0; count < 10 && player.StartRequest is null && world.Appointments.Contains(appointment); count++)
+			await world.WaitForPeopleAsync(player.Location);
+		Assert.That(player.StartRequest, Is.SameAs(appointment));
+		Assert.That(HasFired(world, "Appointment"), Is.True);
+	}
+
+	[Test]
 	public async Task ThePlayerSaysTheyAreReadyAfterSayingNoAsync()
 	{
 		var need = Errand([Asking(Do(Amount(30)))]);
@@ -578,7 +604,7 @@ public sealed class AppointmentTests
 	/// <summary>
 	/// Who a step looks for or asks when it leaves out the household of the one taking it.
 	/// </summary>
-	private static StepWho NotFamily => new() { NotValues = new Dictionary<string, IReadOnlyList<string>> { [StepWho.FamilyKey] = [StepWho.FamilyMember] } };
+	private static Condition NotFamily => InHousehold(false);
 
 	/// <summary>
 	/// Checks the world saves and loads as it is, with its appointments.
@@ -590,8 +616,8 @@ public sealed class AppointmentTests
 		var loaded = SaveFile.Deserialize(json).Load(world.GameData, settings.GameTitle, new Random(0));
 
 		Assert.That(SaveFile.Create(loaded, settings, DateTimeOffset.UnixEpoch).Serialize(), Is.EqualTo(json));
-		Assert.That(loaded.Appointments.Select(x => (x.Id, x.Worker.Id, x.Client.Id, x.Need.Id, x.Step, x.Place.Id, x.Time, x.IsOnTheWay(x.Worker), x.IsOnTheWay(x.Client), x.IsStarted, x.DeclinedBy?.Id, x.DeclinedAt)),
-			Is.EqualTo(world.Appointments.Select(x => (x.Id, x.Worker.Id, x.Client.Id, x.Need.Id, x.Step, x.Place.Id, x.Time, x.IsOnTheWay(x.Worker), x.IsOnTheWay(x.Client), x.IsStarted, x.DeclinedBy?.Id, x.DeclinedAt))));
+		Assert.That(loaded.Appointments.Select(x => (x.Id, x.Worker.Id, x.Client.Id, x.Need!.Id, x.Step, x.Place.Id, x.Time, x.IsOnTheWay(x.Worker), x.IsOnTheWay(x.Client), x.IsStarted, x.DeclinedBy?.Id, x.DeclinedAt)),
+			Is.EqualTo(world.Appointments.Select(x => (x.Id, x.Worker.Id, x.Client.Id, x.Need!.Id, x.Step, x.Place.Id, x.Time, x.IsOnTheWay(x.Worker), x.IsOnTheWay(x.Client), x.IsStarted, x.DeclinedBy?.Id, x.DeclinedAt))));
 		Assert.That(loaded.Player.StartRequest?.Id, Is.EqualTo(world.Player.StartRequest?.Id));
 		Assert.That(loaded.People.SelectMany(x => x.Sequences).Select(x => (x.SetOff, x.Appointment?.Id)), Is.EqualTo(world.People.SelectMany(x => x.Sequences).Select(x => (x.SetOff, x.Appointment?.Id))));
 		Assert.That(loaded.Player.Current?.Appointment?.Id, Is.EqualTo(world.Player.Current?.Appointment?.Id));
@@ -633,9 +659,10 @@ public sealed class AppointmentTests
 	/// family (the player, or someone else), who has every need met and nothing to do, and no one else. Without the player
 	/// as either, the game decides for everyone.
 	/// </summary>
-	private static (GameWorld World, Person Worker, Person Client) CreateWorld(Need need, bool isPlayer = false, bool isPlayerClient = false)
+	private static (GameWorld World, Person Worker, Person Client) CreateWorld(Need need, bool isPlayer = false, bool isPlayerClient = false, IReadOnlyList<GameEvent>? events = null)
 	{
 		var gameData = CreateGameData(withSchedules: true);
+		gameData.Schedules.Events = events ?? [];
 		gameData.Schedules.StepLists = [];
 		gameData.Schedules.Needs = [.. gameData.Schedules.Needs, need];
 		var random = new Random(0);

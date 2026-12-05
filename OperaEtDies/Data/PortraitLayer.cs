@@ -12,7 +12,7 @@ public sealed class PortraitLayer : IIdentified
 	/// <summary>
 	/// A condition on the character's properties, and the sky, that must be met for the layer to be drawn.
 	/// </summary>
-	public PortraitCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The places the layer is drawn in, or null to draw it anywhere.
@@ -76,8 +76,8 @@ public sealed class PortraitLayer : IIdentified
 	/// Whether the layer is drawn for a character in a place wearing clothing, given a function that gets the value id
 	/// of a value list property. A null place only draws the layers that are drawn anywhere.
 	/// </summary>
-	public bool IsDrawn(Func<string, string?> getValueId, PortraitPlace? place, PortraitClothing clothing) =>
-		IsPlaceMet(place) && IsConditionMet(getValueId, place) && IsClothingMet(clothing);
+	public bool IsDrawn(IConditionSubject character, PortraitPlace? place, PortraitClothing clothing) =>
+		IsPlaceMet(place) && IsConditionMet(character, place) && IsClothingMet(clothing);
 
 	/// <summary>
 	/// Whether the layer is drawn in the place: it's one of the layer's places, if it has any.
@@ -88,7 +88,8 @@ public sealed class PortraitLayer : IIdentified
 	/// Whether the layer's condition is met for a character, given a function that gets the value id of a value list
 	/// property, under the sky of the place.
 	/// </summary>
-	public bool IsConditionMet(Func<string, string?> getValueId, PortraitPlace? place) => PortraitCondition.IsMet(When, getValueId, place?.Sky);
+	public bool IsConditionMet(IConditionSubject character, PortraitPlace? place) =>
+		Condition.IsMet(When, new ConditionContext { Self = character, World = new ConditionSubject(id => id == Condition.SkyValue ? place?.Sky : null) });
 
 	/// <summary>
 	/// Whether the clothing allows the layer to be drawn: one of the layer's articles of clothing is worn, if it has
@@ -139,7 +140,7 @@ public sealed class PortraitShape
 	/// <summary>
 	/// A condition on the character's properties that must be met for the shape to be drawn.
 	/// </summary>
-	public CharacterCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The color the shape is filled with: a hex color, or the id of a portrait color.

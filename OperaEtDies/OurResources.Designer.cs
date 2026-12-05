@@ -29,7 +29,7 @@ namespace OperaEtDies {
         private static global::System.Globalization.CultureInfo resourceCulture;
         
         [global::System.Diagnostics.CodeAnalysis.SuppressMessageAttribute("Microsoft.Performance", "CA1811:AvoidUncalledPrivateCode")]
-        internal OurResources() {
+        public OurResources() {
         }
         
         /// <summary>
@@ -142,7 +142,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0}'s home.
+        ///   Looks up a localized string similar to {0}&apos;s home.
         /// </summary>
         public static string AppointmentPlaceNamedHome {
             get {
@@ -169,7 +169,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} says they're ready to start now..
+        ///   Looks up a localized string similar to {0} says they&apos;re ready to start now..
         /// </summary>
         public static string AppointmentReadyAsked {
             get {
@@ -178,7 +178,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Say you're ready to start.
+        ///   Looks up a localized string similar to Say you&apos;re ready to start.
         /// </summary>
         public static string AppointmentReadyTitle {
             get {
@@ -187,7 +187,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to It's time to set off for your appointment with {0} at {1} ({2})..
+        ///   Looks up a localized string similar to It&apos;s time to set off for your appointment with {0} at {1} ({2})..
         /// </summary>
         public static string AppointmentReminder {
             get {
@@ -205,7 +205,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} asks whether you're ready to start..
+        ///   Looks up a localized string similar to {0} asks whether you&apos;re ready to start..
         /// </summary>
         public static string AppointmentStartAsked {
             get {
@@ -214,7 +214,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Ask whether they're ready to start.
+        ///   Looks up a localized string similar to Ask whether they&apos;re ready to start.
         /// </summary>
         public static string AppointmentStartTitle {
             get {
@@ -250,7 +250,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You wouldn't be comfortable undressing for that, so you can only say no..
+        ///   Looks up a localized string similar to You wouldn&apos;t be comfortable undressing for that, so you can only say no..
         /// </summary>
         public static string AskRequestShy {
             get {
@@ -259,7 +259,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} asks: "{1}".
+        ///   Looks up a localized string similar to {0} asks: &quot;{1}&quot;.
         /// </summary>
         public static string AskRequestText {
             get {
@@ -277,7 +277,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to If you say yes, you won't have seen to {0} by then..
+        ///   Looks up a localized string similar to If you say yes, you won&apos;t have seen to {0} by then..
         /// </summary>
         public static string AskRequestWarning {
             get {
@@ -322,7 +322,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location "{0}" is for the profession "{1}", which isn't a business in "professions"..
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; is for the profession &quot;{1}&quot;, which isn&apos;t a business in &quot;professions&quot;..
         /// </summary>
         public static string BusinessProfessionUnknown {
             get {
@@ -331,7 +331,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location "{0}" can't be placed, because no quarter of its kinds has room for businesses..
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; can&apos;t be placed, because no quarter of its kinds has room for businesses..
         /// </summary>
         public static string BusinessQuarterMissing {
             get {
@@ -340,7 +340,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The part of the day "{0}" starts at {1}, but it must be from 0 to 23, and after the start of the part before it..
+        ///   Looks up a localized string similar to The part of the day &quot;{0}&quot; starts at {1}, but it must be from 0 to 23, and after the start of the part before it..
         /// </summary>
         public static string CalendarDayPartStartOutOfOrder {
             get {
@@ -349,7 +349,25 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The special day "{0}" has the {1} "{2}", but it isn't in the "{3}" list..
+        ///   Looks up a localized string similar to The sky &quot;{0}&quot; starts {1} minutes from sunrise or sunset, but it must be less than a day..
+        /// </summary>
+        public static string CalendarSkyMinutesOutOfRange {
+            get {
+                return ResourceManager.GetString("CalendarSkyMinutesOutOfRange", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The sky &quot;{0}&quot; starts at the same time as &quot;{1}&quot;..
+        /// </summary>
+        public static string CalendarSkySameStart {
+            get {
+                return ResourceManager.GetString("CalendarSkySameStart", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The special day &quot;{0}&quot; has the {1} &quot;{2}&quot;, but it isn&apos;t in the &quot;{3}&quot; list..
         /// </summary>
         public static string CalendarSpecialDayUnknownPart {
             get {
@@ -358,7 +376,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "yearFormat" must include "{0}" where the year's number goes..
+        ///   Looks up a localized string similar to The sun rises at {0} and sets at {1}, but sunrise must be from 0 to 23, and sunset after it and no later than 24..
+        /// </summary>
+        public static string CalendarSunTimesInvalid {
+            get {
+                return ResourceManager.GetString("CalendarSunTimesInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;yearFormat&quot; must include &quot;{0}&quot; where the year&apos;s number goes..
         /// </summary>
         public static string CalendarYearFormatInvalid {
             get {
@@ -376,6 +403,24 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The part &quot;{0}&quot; in &quot;cast&quot; can&apos;t have that id, since events use it for something else..
+        /// </summary>
+        public static string CastIdReserved {
+            get {
+                return ResourceManager.GetString("CastIdReserved", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed for this part of the cast..
+        /// </summary>
+        public static string CastSettingNotAllowed {
+            get {
+                return ResourceManager.GetString("CastSettingNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0}: {1}.
         /// </summary>
         public static string CharacterBoldness {
@@ -385,7 +430,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" can't be the id of a character property or template, since templates use it for the clothing being worn..
+        ///   Looks up a localized string similar to &quot;{0}&quot; can&apos;t be the id of a character property or template, since templates use it for the clothing being worn..
         /// </summary>
         public static string CharacterIdReserved {
             get {
@@ -394,7 +439,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The value "{0}" of the property "{1}" has blank "{2}" text..
+        ///   Looks up a localized string similar to The value &quot;{0}&quot; of the property &quot;{1}&quot; has blank &quot;{2}&quot; text..
         /// </summary>
         public static string CharacterOptionTextBlank {
             get {
@@ -403,7 +448,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" needs a "{1}" setting..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; needs a &quot;{1}&quot; setting..
         /// </summary>
         public static string CharacterSettingMissing {
             get {
@@ -412,7 +457,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" has a "{1}" setting, but its type can't use it..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; has a &quot;{1}&quot; setting, but its type can&apos;t use it..
         /// </summary>
         public static string CharacterSettingNotAllowed {
             get {
@@ -475,7 +520,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it must be a color written as #RRGGBB..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it must be a color written as #RRGGBB..
         /// </summary>
         public static string ClothingColorInvalid {
             get {
@@ -484,7 +529,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" uses "{1}", but the clothing has no color with that name..
+        ///   Looks up a localized string similar to Clothing has &quot;colors&quot;, so at least one clothing color in &quot;clothingColors&quot; must have &quot;random&quot; true..
+        /// </summary>
+        public static string ClothingColorsNoneRandom {
+            get {
+                return ResourceManager.GetString("ClothingColorsNoneRandom", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; uses &quot;{1}&quot;, but the clothing has no color with that name..
         /// </summary>
         public static string ClothingDescriptionColorUnknown {
             get {
@@ -493,7 +547,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" uses "{1}.{2}", but the only field a color has is "{3}"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; uses &quot;{1}.{2}&quot;, but the only field a color has is &quot;{3}&quot;..
         /// </summary>
         public static string ClothingDescriptionFieldUnknown {
             get {
@@ -610,11 +664,29 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Run new games with no one playing until a day (its number, or a day of the week&apos;s id) and time..
+        /// </summary>
+        public static string CommandLineAdvance {
+            get {
+                return ResourceManager.GetString("CommandLineAdvance", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Show extra information and controls for developing the game..
         /// </summary>
         public static string CommandLineDeveloper {
             get {
                 return ResourceManager.GetString("CommandLineDeveloper", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fire an event at once in new games. Can be given more than once..
+        /// </summary>
+        public static string CommandLineFire {
+            get {
+                return ResourceManager.GetString("CommandLineFire", resourceCulture);
             }
         }
         
@@ -655,6 +727,15 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Start a new game at once with a random player, skipping the main menu and creating a character..
+        /// </summary>
+        public static string CommandLineNewGame {
+            get {
+                return ResourceManager.GetString("CommandLineNewGame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Start without loading mods..
         /// </summary>
         public static string CommandLineNoMods {
@@ -673,6 +754,24 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Pass an event in new games, as skipping the tutorial does. Can be given more than once..
+        /// </summary>
+        public static string CommandLinePass {
+            get {
+                return ResourceManager.GetString("CommandLinePass", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to With --generate-villages, play the tutorial with a stand-in player who follows every hint, instead of skipping it..
+        /// </summary>
+        public static string CommandLinePlayTutorial {
+            get {
+                return ResourceManager.GetString("CommandLinePlayTutorial", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to With --generate-villages, also write a portrait of each person to this folder as a PNG file..
         /// </summary>
         public static string CommandLinePortraits {
@@ -682,7 +781,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to With --generate-villages, draw everyone's portrait at work in their own workplace, instead of where they start the game..
+        ///   Looks up a localized string similar to With --generate-villages, draw everyone&apos;s portrait at work in their own workplace, instead of where they start the game..
         /// </summary>
         public static string CommandLinePortraitsAtWork {
             get {
@@ -691,7 +790,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to With --generate-villages, draw everyone's portrait under the sky with this id, instead of the sky at the time..
+        ///   Looks up a localized string similar to With --generate-villages, draw everyone&apos;s portrait under the sky with this id, instead of the sky at the time..
         /// </summary>
         public static string CommandLinePortraitsSky {
             get {
@@ -709,7 +808,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The random seed for the first generated village..
+        ///   Looks up a localized string similar to The random seed of a new game, or of the first generated village..
         /// </summary>
         public static string CommandLineSeed {
             get {
@@ -718,11 +817,29 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to With --generate-villages, runs each village for this many days after it's created, writing an activity record each time someone starts a task..
+        ///   Looks up a localized string similar to Set a flag or value on world, player, or a part in the cast in new games. Can be given more than once..
+        /// </summary>
+        public static string CommandLineSet {
+            get {
+                return ResourceManager.GetString("CommandLineSet", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to With --generate-villages, runs each village for this many days after it&apos;s created, writing an activity record each time someone starts a task..
         /// </summary>
         public static string CommandLineSimulateDays {
             get {
                 return ResourceManager.GetString("CommandLineSimulateDays", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Start new games with the tutorial skipped..
+        /// </summary>
+        public static string CommandLineSkipTutorial {
+            get {
+                return ResourceManager.GetString("CommandLineSkipTutorial", resourceCulture);
             }
         }
         
@@ -817,7 +934,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Head for this appointment's place.
+        ///   Looks up a localized string similar to Head for this appointment&apos;s place.
         /// </summary>
         public static string ConcernsAppointmentDestinationToolTip {
             get {
@@ -826,7 +943,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Today's appointments.
+        ///   Looks up a localized string similar to Today&apos;s appointments.
         /// </summary>
         public static string ConcernsAppointmentsHeader {
             get {
@@ -849,33 +966,6 @@ namespace OperaEtDies {
         public static string ConcernsChoreToolTip {
             get {
                 return ResourceManager.GetString("ConcernsChoreToolTip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Go to.
-        /// </summary>
-        public static string ConcernsGoTo {
-            get {
-                return ResourceManager.GetString("ConcernsGoTo", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to You&apos;re here.
-        /// </summary>
-        public static string ConcernsGoToHereToolTip {
-            get {
-                return ResourceManager.GetString("ConcernsGoToHereToolTip", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Choose a place to head for.
-        /// </summary>
-        public static string ConcernsGoToToolTip {
-            get {
-                return ResourceManager.GetString("ConcernsGoToToolTip", resourceCulture);
             }
         }
         
@@ -934,11 +1024,29 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Work.
+        ///   Looks up a localized string similar to Go to.
         /// </summary>
-        public static string ConcernsWorkHeader {
+        public static string ConcernsGoTo {
             get {
-                return ResourceManager.GetString("ConcernsWorkHeader", resourceCulture);
+                return ResourceManager.GetString("ConcernsGoTo", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to You&apos;re here.
+        /// </summary>
+        public static string ConcernsGoToHereToolTip {
+            get {
+                return ResourceManager.GetString("ConcernsGoToHereToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Choose a place to head for.
+        /// </summary>
+        public static string ConcernsGoToToolTip {
+            get {
+                return ResourceManager.GetString("ConcernsGoToToolTip", resourceCulture);
             }
         }
         
@@ -970,6 +1078,33 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Work.
+        /// </summary>
+        public static string ConcernsWorkHeader {
+            get {
+                return ResourceManager.GetString("ConcernsWorkHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; can&apos;t check &quot;cast&quot; here, since the characters aren&apos;t people in the world..
+        /// </summary>
+        public static string ConditionCastNotAllowed {
+            get {
+                return ResourceManager.GetString("ConditionCastNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; check must have at least one of &quot;values&quot;, &quot;notValues&quot;, &quot;flags&quot;, &quot;numbers&quot;, or &quot;hidden&quot;..
+        /// </summary>
+        public static string ConditionCheckEmpty {
+            get {
+                return ResourceManager.GetString("ConditionCheckEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} is hidden.
         /// </summary>
         public static string ConditionCombinationHidden {
@@ -988,25 +1123,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Checking that the property "{0}" always has a value takes more than {2} combinations of values for the "{1}" role, which is too many to check. It combines the values of: {3}..
-        /// </summary>
-        public static string ConditionCombinationsTooManyForProperty {
-            get {
-                return ResourceManager.GetString("ConditionCombinationsTooManyForProperty", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Checking the template "{0}" takes more than {2} combinations of values for the "{1}" role, which is too many to check. It combines the values of: {3}..
-        /// </summary>
-        public static string ConditionCombinationsTooManyForTemplate {
-            get {
-                return ResourceManager.GetString("ConditionCombinationsTooManyForTemplate", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} is "{1}".
+        ///   Looks up a localized string similar to {0} is &quot;{1}&quot;.
         /// </summary>
         public static string ConditionCombinationValue {
             get {
@@ -1015,7 +1132,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" condition must use at least one property..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; condition must check something..
         /// </summary>
         public static string ConditionEmpty {
             get {
@@ -1024,7 +1141,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" condition uses "hidden", but only template conditions can..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a flag..
+        /// </summary>
+        public static string ConditionFlagIdNotFlag {
+            get {
+                return ResourceManager.GetString("ConditionFlagIdNotFlag", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; condition uses &quot;hidden&quot;, but only template conditions can..
         /// </summary>
         public static string ConditionHiddenNotAllowed {
             get {
@@ -1033,34 +1159,79 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" condition uses "{1}", but that isn't a value list property..
+        ///   Looks up a localized string similar to &quot;{0}&quot; checks a quota need, so it can only have &quot;done&quot; and &quot;met&quot;..
         /// </summary>
-        public static string ConditionPropertyInvalid {
+        public static string ConditionNeedNotLevel {
             get {
-                return ResourceManager.GetString("ConditionPropertyInvalid", resourceCulture);
+                return ResourceManager.GetString("ConditionNeedNotLevel", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" has no values whose conditions are met for the "{1}" role when {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; checks a level need, so it can only have &quot;levels&quot; and &quot;value&quot;..
         /// </summary>
-        public static string ConditionPropertyNoValues {
+        public static string ConditionNeedNotQuota {
             get {
-                return ResourceManager.GetString("ConditionPropertyNoValues", resourceCulture);
+                return ResourceManager.GetString("ConditionNeedNotQuota", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" condition uses "{1}", but that isn't a value list property or an integer property with groups..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; condition checks needs, but conditions there aren&apos;t about people in the world..
         /// </summary>
-        public static string ConditionPropertyWithoutValues {
+        public static string ConditionNeedsNotAllowed {
             get {
-                return ResourceManager.GetString("ConditionPropertyWithoutValues", resourceCulture);
+                return ResourceManager.GetString("ConditionNeedsNotAllowed", resourceCulture);
             }
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list includes "{1}", but the property "{2}" has no value with that id..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a number..
+        /// </summary>
+        public static string ConditionNumberIdNotNumber {
+            get {
+                return ResourceManager.GetString("ConditionNumberIdNotNumber", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; condition checks the people there, but conditions there aren&apos;t about people in the world..
+        /// </summary>
+        public static string ConditionPeopleNotAllowed {
+            get {
+                return ResourceManager.GetString("ConditionPeopleNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; condition checks &quot;{1}&quot;, which conditions there can&apos;t check..
+        /// </summary>
+        public static string ConditionSubjectNotAllowed {
+            get {
+                return ResourceManager.GetString("ConditionSubjectNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a value list (or, outside templates, an integer property with groups)..
+        /// </summary>
+        public static string ConditionValueIdNotValues {
+            get {
+                return ResourceManager.GetString("ConditionValueIdNotValues", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but there is no such value to check..
+        /// </summary>
+        public static string ConditionValueIdUnknown {
+            get {
+                return ResourceManager.GetString("ConditionValueIdUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list includes &quot;{1}&quot;, but the property &quot;{2}&quot; has no value with that id..
         /// </summary>
         public static string ConditionValueUnknown {
             get {
@@ -1141,7 +1312,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You ask {0} whether they've seen {1}..
+        ///   Looks up a localized string similar to You ask {0} whether they&apos;ve seen {1}..
         /// </summary>
         public static string ConversationAskedAbout {
             get {
@@ -1150,7 +1321,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You ask {0} what they're doing..
+        ///   Looks up a localized string similar to You ask {0} what they&apos;re doing..
         /// </summary>
         public static string ConversationAskedDoing {
             get {
@@ -1168,7 +1339,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You told {0} you're calling it off..
+        ///   Looks up a localized string similar to You told {0} you&apos;re calling it off..
         /// </summary>
         public static string ConversationCalledOff {
             get {
@@ -1186,7 +1357,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Tell them you're calling off what you're doing together. They carry on without you..
+        ///   Looks up a localized string similar to Tell them you&apos;re calling off what you&apos;re doing together. They carry on without you..
         /// </summary>
         public static string ConversationCallOffToolTip {
             get {
@@ -1195,7 +1366,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} isn't here anymore..
+        ///   Looks up a localized string similar to End conversation.
+        /// </summary>
+        public static string ConversationEnd {
+            get {
+                return ResourceManager.GetString("ConversationEnd", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} isn&apos;t here anymore..
         /// </summary>
         public static string ConversationNotHere {
             get {
@@ -1240,7 +1420,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be a percentage from 0 to 100..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be a percentage from 0 to 100..
         /// </summary>
         public static string DataChanceInvalid {
             get {
@@ -1249,7 +1429,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be text..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be text..
         /// </summary>
         public static string DataFileCommentsInvalid {
             get {
@@ -1312,7 +1492,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The data folder "{0}" doesn't exist..
+        ///   Looks up a localized string similar to The data folder &quot;{0}&quot; doesn&apos;t exist..
         /// </summary>
         public static string DataFolderNotFound {
             get {
@@ -1321,7 +1501,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be from 0 to 1..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be from 0 to 1..
         /// </summary>
         public static string DataFractionInvalid {
             get {
@@ -1339,7 +1519,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is already the id of an item in "{1}", in {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is already the id of an item in &quot;{1}&quot;, in {2}..
         /// </summary>
         public static string DataIdDefinedTwice {
             get {
@@ -1348,7 +1528,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "{1}", but it isn't in the "{2}" list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot;, but it isn&apos;t in the &quot;{2}&quot; list..
         /// </summary>
         public static string DataIdUnknown {
             get {
@@ -1357,7 +1537,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list must have at least one item..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list must have at least one item..
         /// </summary>
         public static string DataListEmpty {
             get {
@@ -1366,7 +1546,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list has an item that isn't filled in..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list has an item that isn&apos;t filled in..
         /// </summary>
         public static string DataListItemBlank {
             get {
@@ -1375,7 +1555,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list has an empty item..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list has an empty item..
         /// </summary>
         public static string DataListItemEmpty {
             get {
@@ -1384,7 +1564,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The id "{0}" is used more than once in the "{1}" list..
+        ///   Looks up a localized string similar to The id &quot;{0}&quot; is used more than once in the &quot;{1}&quot; list..
         /// </summary>
         public static string DataListItemIdDuplicate {
             get {
@@ -1393,7 +1573,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An item in the "{0}" list is missing an id..
+        ///   Looks up a localized string similar to An item in the &quot;{0}&quot; list is missing an id..
         /// </summary>
         public static string DataListItemIdMissing {
             get {
@@ -1402,7 +1582,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The item "{0}" in the "{1}" list is missing a title..
+        ///   Looks up a localized string similar to The item &quot;{0}&quot; in the &quot;{1}&quot; list is missing a title..
         /// </summary>
         public static string DataListItemTitleMissing {
             get {
@@ -1411,7 +1591,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is listed more than once in the "{1}" list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is listed more than once in the &quot;{1}&quot; list..
         /// </summary>
         public static string DataListValueDuplicate {
             get {
@@ -1420,7 +1600,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to mod "{0}".
+        ///   Looks up a localized string similar to mod &quot;{0}&quot;.
         /// </summary>
         public static string DataLoadErrorModSource {
             get {
@@ -1447,7 +1627,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be more than 0..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be more than 0..
         /// </summary>
         public static string DataNumberNotPositive {
             get {
@@ -1456,7 +1636,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be a whole number..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be a whole number..
         /// </summary>
         public static string DataNumberNotWhole {
             get {
@@ -1465,7 +1645,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be at most {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be at most {2}..
         /// </summary>
         public static string DataNumberTooLarge {
             get {
@@ -1474,7 +1654,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be at least {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be at least {2}..
         /// </summary>
         public static string DataNumberTooSmall {
             get {
@@ -1483,7 +1663,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be a list or an object..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be a list or an object..
         /// </summary>
         public static string DataSectionInvalid {
             get {
@@ -1492,7 +1672,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a list in one file and an object in another..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a list in one file and an object in another..
         /// </summary>
         public static string DataSectionKindMismatch {
             get {
@@ -1501,7 +1681,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The data has no "{0}" section..
+        ///   Looks up a localized string similar to The data has no &quot;{0}&quot; section..
         /// </summary>
         public static string DataSectionMissing {
             get {
@@ -1510,7 +1690,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is already set in {1}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is already set in {1}..
         /// </summary>
         public static string DataSettingDefinedTwice {
             get {
@@ -1528,7 +1708,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be filled in..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be filled in..
         /// </summary>
         public static string DataValueMissing {
             get {
@@ -1555,7 +1735,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Delete the save for {0} ({1})? This can't be undone..
+        ///   Looks up a localized string similar to Delete the save for {0} ({1})? This can&apos;t be undone..
         /// </summary>
         public static string DeleteSaveConfirmation {
             get {
@@ -1564,11 +1744,20 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save couldn't be deleted: {0}.
+        ///   Looks up a localized string similar to The save couldn&apos;t be deleted: {0}.
         /// </summary>
         public static string DeleteSaveFailed {
             get {
                 return ResourceManager.GetString("DeleteSaveFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to All Events.
+        /// </summary>
+        public static string DeveloperAllEventsHeader {
+            get {
+                return ResourceManager.GetString("DeveloperAllEventsHeader", resourceCulture);
             }
         }
         
@@ -1587,6 +1776,132 @@ namespace OperaEtDies {
         public static string DeveloperCoverageSlot {
             get {
                 return ResourceManager.GetString("DeveloperCoverageSlot", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to End.
+        /// </summary>
+        public static string DeveloperEndRun {
+            get {
+                return ResourceManager.GetString("DeveloperEndRun", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting to be armed again: {0}..
+        /// </summary>
+        public static string DeveloperEventCooldowns {
+            get {
+                return ResourceManager.GetString("DeveloperEventCooldowns", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Armed: {0}. Trigger&apos;s condition met: {1}. Roles can be filled: {2}..
+        /// </summary>
+        public static string DeveloperEventDiagnosis {
+            get {
+                return ResourceManager.GetString("DeveloperEventDiagnosis", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fired for: {0}..
+        /// </summary>
+        public static string DeveloperEventFiredFor {
+            get {
+                return ResourceManager.GetString("DeveloperEventFiredFor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Running..
+        /// </summary>
+        public static string DeveloperEventRunning {
+            get {
+                return ResourceManager.GetString("DeveloperEventRunning", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fired: {0}. Finished: {1}..
+        /// </summary>
+        public static string DeveloperEventStatus {
+            get {
+                return ResourceManager.GetString("DeveloperEventStatus", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Events.
+        /// </summary>
+        public static string DeveloperEventsTitle {
+            get {
+                return ResourceManager.GetString("DeveloperEventsTitle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Events, flags, and values (developers).
+        /// </summary>
+        public static string DeveloperEventsToolTip {
+            get {
+                return ResourceManager.GetString("DeveloperEventsToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} ({1}, for {2}, {3}).
+        /// </summary>
+        public static string DeveloperEventSummary {
+            get {
+                return ResourceManager.GetString("DeveloperEventSummary", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Also waits for {0}..
+        /// </summary>
+        public static string DeveloperEventWaitsFor {
+            get {
+                return ResourceManager.GetString("DeveloperEventWaitsFor", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to the world.
+        /// </summary>
+        public static string DeveloperEventWorld {
+            get {
+                return ResourceManager.GetString("DeveloperEventWorld", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Fire.
+        /// </summary>
+        public static string DeveloperFireEvent {
+            get {
+                return ResourceManager.GetString("DeveloperFireEvent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to its condition.
+        /// </summary>
+        public static string DeveloperGateCondition {
+            get {
+                return ResourceManager.GetString("DeveloperGateCondition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to until {0}.
+        /// </summary>
+        public static string DeveloperGateUntil {
+            get {
+                return ResourceManager.GetString("DeveloperGateUntil", resourceCulture);
             }
         }
         
@@ -1663,11 +1978,29 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to {0} people.
+        /// </summary>
+        public static string DeveloperGroupCount {
+            get {
+                return ResourceManager.GetString("DeveloperGroupCount", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Idle at {0}.
         /// </summary>
         public static string DeveloperIdle {
             get {
                 return ResourceManager.GetString("DeveloperIdle", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Here: {0}.
+        /// </summary>
+        public static string DeveloperLocationProperties {
+            get {
+                return ResourceManager.GetString("DeveloperLocationProperties", resourceCulture);
             }
         }
         
@@ -1708,7 +2041,43 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Their plan wasn't chosen from their needs..
+        ///   Looks up a localized string similar to Events are next checked at {0}, unless something happens sooner..
+        /// </summary>
+        public static string DeveloperNextEventCheck {
+            get {
+                return ResourceManager.GetString("DeveloperNextEventCheck", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to no.
+        /// </summary>
+        public static string DeveloperNo {
+            get {
+                return ResourceManager.GetString("DeveloperNo", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Nothing is waiting for a time to check events..
+        /// </summary>
+        public static string DeveloperNoEventCheck {
+            get {
+                return ResourceManager.GetString("DeveloperNoEventCheck", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to There are no events in the data..
+        /// </summary>
+        public static string DeveloperNoEvents {
+            get {
+                return ResourceManager.GetString("DeveloperNoEvents", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Their plan wasn&apos;t chosen from their needs..
         /// </summary>
         public static string DeveloperNoGoalChoice {
             get {
@@ -1726,11 +2095,146 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to No events are running..
+        /// </summary>
+        public static string DeveloperNoRuns {
+            get {
+                return ResourceManager.GetString("DeveloperNoRuns", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to none.
         /// </summary>
         public static string DeveloperNoUrgencies {
             get {
                 return ResourceManager.GetString("DeveloperNoUrgencies", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass.
+        /// </summary>
+        public static string DeveloperPassEvent {
+            get {
+                return ResourceManager.GetString("DeveloperPassEvent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Pass Gate.
+        /// </summary>
+        public static string DeveloperPassGate {
+            get {
+                return ResourceManager.GetString("DeveloperPassGate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Flags and Values.
+        /// </summary>
+        public static string DeveloperPersonPropertiesHeader {
+            get {
+                return ResourceManager.GetString("DeveloperPersonPropertiesHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to (none).
+        /// </summary>
+        public static string DeveloperPropertyNone {
+            get {
+                return ResourceManager.GetString("DeveloperPropertyNone", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Arm Again.
+        /// </summary>
+        public static string DeveloperRearmEvent {
+            get {
+                return ResourceManager.GetString("DeveloperRearmEvent", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Reveal Everything.
+        /// </summary>
+        public static string DeveloperRevealAll {
+            get {
+                return ResourceManager.GetString("DeveloperRevealAll", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to everything.
+        /// </summary>
+        public static string DeveloperRevealedAll {
+            get {
+                return ResourceManager.GetString("DeveloperRevealedAll", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} is at step {1} of the steps from step {2}..
+        /// </summary>
+        public static string DeveloperRunDirected {
+            get {
+                return ResourceManager.GetString("DeveloperRunDirected", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Waiting at a gate for {0}..
+        /// </summary>
+        public static string DeveloperRunGate {
+            get {
+                return ResourceManager.GetString("DeveloperRunGate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Giving hints from steps {0}..
+        /// </summary>
+        public static string DeveloperRunHints {
+            get {
+                return ResourceManager.GetString("DeveloperRunHints", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Running.
+        /// </summary>
+        public static string DeveloperRunningHeader {
+            get {
+                return ResourceManager.GetString("DeveloperRunningHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Its steps are being carried out by the one it&apos;s for..
+        /// </summary>
+        public static string DeveloperRunOnSubject {
+            get {
+                return ResourceManager.GetString("DeveloperRunOnSubject", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Roles: {0}..
+        /// </summary>
+        public static string DeveloperRunRoles {
+            get {
+                return ResourceManager.GetString("DeveloperRunRoles", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} for {1}, at step {2} ({3}).
+        /// </summary>
+        public static string DeveloperRunSummary {
+            get {
+                return ResourceManager.GetString("DeveloperRunSummary", resourceCulture);
             }
         }
         
@@ -1789,6 +2293,24 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Skip Tutorial.
+        /// </summary>
+        public static string DeveloperSkipTutorial {
+            get {
+                return ResourceManager.GetString("DeveloperSkipTutorial", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Tutorial skipped: {0}. Revealed: {1}..
+        /// </summary>
+        public static string DeveloperTutorialState {
+            get {
+                return ResourceManager.GetString("DeveloperTutorialState", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to {0} {1:0} ({2:0%}).
         /// </summary>
         public static string DeveloperUrgency {
@@ -1825,6 +2347,24 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to World.
+        /// </summary>
+        public static string DeveloperWorldPropertiesHeader {
+            get {
+                return ResourceManager.GetString("DeveloperWorldPropertiesHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to yes.
+        /// </summary>
+        public static string DeveloperYes {
+            get {
+                return ResourceManager.GetString("DeveloperYes", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Full screen.
         /// </summary>
         public static string DisplayFullScreen {
@@ -1843,7 +2383,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Don't Save.
+        ///   Looks up a localized string similar to Don&apos;t Save.
         /// </summary>
         public static string DontSave {
             get {
@@ -1852,7 +2392,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A length of time must be a whole number of minutes, or text with hours and minutes ("1:30") or days, hours, and minutes ("2:15:35")..
+        ///   Looks up a localized string similar to A length of time must be a whole number of minutes, or text with hours and minutes (&quot;1:30&quot;) or days, hours, and minutes (&quot;2:15:35&quot;)..
         /// </summary>
         public static string DurationInvalid {
             get {
@@ -1870,6 +2410,78 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; gives the part to &quot;{1}&quot;, but that&apos;s a group role, which can&apos;t be given a part in the cast..
+        /// </summary>
+        public static string EventGroupRoleCast {
+            get {
+                return ResourceManager.GetString("EventGroupRoleCast", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a group role, so it can&apos;t have the name of the part in the cast &quot;{1}&quot;..
+        /// </summary>
+        public static string EventGroupRoleIsCast {
+            get {
+                return ResourceManager.GetString("EventGroupRoleIsCast", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have exactly one of &quot;started&quot;, &quot;finished&quot;, &quot;failed&quot;, &quot;reached&quot;, &quot;usedUi&quot;, &quot;eventFinished&quot;, and &quot;asked&quot;..
+        /// </summary>
+        public static string EventHappeningInvalid {
+            get {
+                return ResourceManager.GetString("EventHappeningInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed with &quot;reached&quot;..
+        /// </summary>
+        public static string EventHappeningNeedWithoutReached {
+            get {
+                return ResourceManager.GetString("EventHappeningNeedWithoutReached", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, which only events have, so it can&apos;t be waited for..
+        /// </summary>
+        public static string EventHappeningReachedInvalid {
+            get {
+                return ResourceManager.GetString("EventHappeningReachedInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed in an event&apos;s &quot;gate&quot; step, since an event&apos;s roles are chosen when it fires..
+        /// </summary>
+        public static string EventHappeningRoleNotInGate {
+            get {
+                return ResourceManager.GetString("EventHappeningRoleNotInGate", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed with &quot;usedUi&quot;..
+        /// </summary>
+        public static string EventHappeningRoleWithoutUsedUi {
+            get {
+                return ResourceManager.GetString("EventHappeningRoleWithoutUsedUi", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; names the group role &quot;{1}&quot;. A hint can only point at one person&apos;s controls..
+        /// </summary>
+        public static string EventHintRoleGroup {
+            get {
+                return ResourceManager.GetString("EventHintRoleGroup", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to What you saw.
         /// </summary>
         public static string EventLogHeader {
@@ -1879,11 +2491,128 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Log.
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;perPerson&quot;, which is only allowed for an event for &quot;trigger&quot;..
         /// </summary>
-        public static string LogCollapsedHeader {
+        public static string EventPerPersonNotTrigger {
             get {
-                return ResourceManager.GetString("LogCollapsedHeader", resourceCulture);
+                return ResourceManager.GetString("EventPerPersonNotTrigger", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;jobSite&quot;, which events can&apos;t go to, since they aren&apos;t for a need..
+        /// </summary>
+        public static string EventPlaceInvalid {
+            get {
+                return ResourceManager.GetString("EventPlaceInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; roles include &quot;{1}&quot;, which can&apos;t be the name of a role..
+        /// </summary>
+        public static string EventRoleNameReserved {
+            get {
+                return ResourceManager.GetString("EventRoleNameReserved", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; names &quot;{1}&quot;, which isn&apos;t one of the event&apos;s roles..
+        /// </summary>
+        public static string EventRoleUnknown {
+            get {
+                return ResourceManager.GetString("EventRoleUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed for this event..
+        /// </summary>
+        public static string EventSettingNotAllowed {
+            get {
+                return ResourceManager.GetString("EventSettingNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed where no one carries out the steps..
+        /// </summary>
+        public static string EventSetWithoutPerson {
+            get {
+                return ResourceManager.GetString("EventSetWithoutPerson", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Busy.
+        /// </summary>
+        public static string EventStepsActivity {
+            get {
+                return ResourceManager.GetString("EventStepsActivity", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed in an event, since events aren&apos;t for a need..
+        /// </summary>
+        public static string EventStepsCheckInvalid {
+            get {
+                return ResourceManager.GetString("EventStepsCheckInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to What&apos;s happening.
+        /// </summary>
+        public static string EventStepsName {
+            get {
+                return ResourceManager.GetString("EventStepsName", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; text uses &quot;{1}&quot;, but that&apos;s a group role, which text can&apos;t name..
+        /// </summary>
+        public static string EventTextGroupRole {
+            get {
+                return ResourceManager.GetString("EventTextGroupRole", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; text uses &quot;{1}&quot;, but the only placeholders it can use are &quot;other&quot;, for the other person, the event&apos;s roles, and in a hint, &quot;quarter&quot;..
+        /// </summary>
+        public static string EventTextPlaceholderUnknown {
+            get {
+                return ResourceManager.GetString("EventTextPlaceholderUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; text uses &quot;quarter.{1}&quot;, but there&apos;s no kind of quarter &quot;{1}&quot;..
+        /// </summary>
+        public static string EventTextQuarterUnknown {
+            get {
+                return ResourceManager.GetString("EventTextQuarterUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; trigger must have at least one of &quot;when&quot; and &quot;on&quot;..
+        /// </summary>
+        public static string EventTriggerEmpty {
+            get {
+                return ResourceManager.GetString("EventTriggerEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed in an event&apos;s trigger, since nothing has been carried out for the event before it fires..
+        /// </summary>
+        public static string EventTriggerStepsCheckInvalid {
+            get {
+                return ResourceManager.GetString("EventTriggerStepsCheckInvalid", resourceCulture);
             }
         }
         
@@ -1978,7 +2707,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to it's outside its hours.
+        ///   Looks up a localized string similar to it&apos;s outside its hours.
         /// </summary>
         public static string FailCauseHours {
             get {
@@ -2014,7 +2743,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to what it needed wasn't at hand.
+        ///   Looks up a localized string similar to what it needed wasn&apos;t at hand.
         /// </summary>
         public static string FailCauseMissing {
             get {
@@ -2095,7 +2824,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to someone wasn't comfortable undressing.
+        ///   Looks up a localized string similar to someone wasn&apos;t comfortable undressing.
         /// </summary>
         public static string FailCauseShy {
             get {
@@ -2104,7 +2833,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} wasn't comfortable undressing.
+        ///   Looks up a localized string similar to {0} wasn&apos;t comfortable undressing.
         /// </summary>
         public static string FailCauseShyNamed {
             get {
@@ -2113,11 +2842,20 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to you weren't comfortable undressing.
+        ///   Looks up a localized string similar to you weren&apos;t comfortable undressing.
         /// </summary>
         public static string FailCauseShyYou {
             get {
                 return ResourceManager.GetString("FailCauseShyYou", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to it waited too long.
+        /// </summary>
+        public static string FailCauseTimeout {
+            get {
+                return ResourceManager.GetString("FailCauseTimeout", resourceCulture);
             }
         }
         
@@ -2131,7 +2869,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the key "{1}", but the character property "{2}" has no group with that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the key &quot;{1}&quot;, but the character property &quot;{2}&quot; has no group with that id..
         /// </summary>
         public static string FamilyAgeGroupUnknown {
             get {
@@ -2140,7 +2878,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The character property "{0}" can't have a player range, since the player's age comes from "headAge" in Families.json..
+        ///   Looks up a localized string similar to The character property &quot;{0}&quot; can&apos;t have a player range, since the player&apos;s age comes from &quot;headAge&quot; in Families.json..
         /// </summary>
         public static string FamilyAgePlayerRangeNotAllowed {
             get {
@@ -2149,7 +2887,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Expected a number, or an object with "base", "perMember", or both..
+        ///   Looks up a localized string similar to Expected a number, or an object with &quot;base&quot;, &quot;perMember&quot;, or both..
         /// </summary>
         public static string FamilyAmountInvalid {
             get {
@@ -2158,7 +2896,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Expected a number of minutes or a duration ("1:30"), or an object with "base", "perMember", or both..
+        ///   Looks up a localized string similar to Expected a number of minutes or a duration (&quot;1:30&quot;), or an object with &quot;base&quot;, &quot;perMember&quot;, or both..
         /// </summary>
         public static string FamilyDurationInvalid {
             get {
@@ -2167,7 +2905,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "headAge" goes from {0} to {1}, which isn't within the range of the character property "{2}" for non-player characters ({3} to {4})..
+        ///   Looks up a localized string similar to &quot;headAge&quot; goes from {0} to {1}, which isn&apos;t within the range of the character property &quot;{2}&quot; for non-player characters ({3} to {4})..
         /// </summary>
         public static string FamilyHeadAgeOutOfRange {
             get {
@@ -2176,7 +2914,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "headAge" must go up to at least {0}, so the player can be old enough to have an adult child..
+        ///   Looks up a localized string similar to &quot;headAge&quot; must go up to at least {0}, so the player can be old enough to have an adult child..
         /// </summary>
         public static string FamilyHeadAgeTooYoung {
             get {
@@ -2185,7 +2923,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", which is one of the properties in "properties", so it can't be inherited..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, which is one of the properties in &quot;properties&quot;, so it can&apos;t be inherited..
         /// </summary>
         public static string FamilyInheritedPropertyNotAllowed {
             get {
@@ -2194,7 +2932,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The last name property "{0}" must have "otherValues" in its non-player defaults..
+        ///   Looks up a localized string similar to The last name property &quot;{0}&quot; must have &quot;otherValues&quot; in its non-player defaults..
         /// </summary>
         public static string FamilyLastNameOtherValuesMissing {
             get {
@@ -2203,7 +2941,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but there is no {2} character property with that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but there is no {2} character property with that id..
         /// </summary>
         public static string FamilyPropertyInvalid {
             get {
@@ -2212,7 +2950,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" must have "setByGame", since the family generator sets it..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; must have &quot;setByGame&quot;, since the family generator sets it..
         /// </summary>
         public static string FamilyPropertyNotSetByGame {
             get {
@@ -2230,7 +2968,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but the character property "{2}" has no value with that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but the character property &quot;{2}&quot; has no value with that id..
         /// </summary>
         public static string FamilyValueUnknown {
             get {
@@ -2239,7 +2977,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The map feature "{0}" needs "{1}", since it's a {2}..
+        ///   Looks up a localized string similar to The map feature &quot;{0}&quot; needs &quot;{1}&quot;, since it&apos;s a {2}..
         /// </summary>
         public static string FeatureSettingMissing {
             get {
@@ -2248,7 +2986,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The map feature "{0}" can't have "{1}", since it's a {2}..
+        ///   Looks up a localized string similar to The map feature &quot;{0}&quot; can&apos;t have &quot;{1}&quot;, since it&apos;s a {2}..
         /// </summary>
         public static string FeatureSettingNotAllowed {
             get {
@@ -2257,7 +2995,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the text "{1}", but it must be filled in, and its only placeholder can be {{direction}}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the text &quot;{1}&quot;, but it must be filled in, and its only placeholder can be {{direction}}..
         /// </summary>
         public static string FeatureTextInvalid {
             get {
@@ -2266,11 +3004,20 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but there is no map feature with that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but there is no map feature with that id..
         /// </summary>
         public static string FeatureUnknown {
             get {
                 return ResourceManager.GetString("FeatureUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; is a flag, so it must have &quot;setByGame&quot;..
+        /// </summary>
+        public static string FlagPropertyNotSetByGame {
+            get {
+                return ResourceManager.GetString("FlagPropertyNotSetByGame", resourceCulture);
             }
         }
         
@@ -2284,7 +3031,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" chance is {1}, but it must be at least 0..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; chance is {1}, but it must be at least 0..
         /// </summary>
         public static string FrequencyChanceInvalid {
             get {
@@ -2293,7 +3040,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" uncommon, rare, and very rare chances add up to {1}, but they must add up to less than 100..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; uncommon, rare, and very rare chances add up to {1}, but they must add up to less than 100..
         /// </summary>
         public static string FrequencyChancesTooHigh {
             get {
@@ -2302,7 +3049,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A frequency must be "common", "uncommon", "rare", or "veryRare", optionally followed by "+", "++", "-", or "--"..
+        ///   Looks up a localized string similar to A frequency must be &quot;common&quot;, &quot;uncommon&quot;, &quot;rare&quot;, or &quot;veryRare&quot;, optionally followed by &quot;+&quot;, &quot;++&quot;, &quot;-&quot;, or &quot;--&quot;..
         /// </summary>
         public static string FrequencyLevelInvalid {
             get {
@@ -2311,7 +3058,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting is {1}, but it must be at least 1..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting is {1}, but it must be at least 1..
         /// </summary>
         public static string FrequencyStepMultiplierInvalid {
             get {
@@ -2338,15 +3085,6 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} {1}, {2}.
-        /// </summary>
-        public static string GameSeasonAndYear {
-            get {
-                return ResourceManager.GetString("GameSeasonAndYear", resourceCulture);
-            }
-        }
-        
-        /// <summary>
         ///   Looks up a localized string similar to A game description is required..
         /// </summary>
         public static string GameInfoDescriptionMissing {
@@ -2356,7 +3094,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The icon "{0}" must be a file path relative to the data folder..
+        ///   Looks up a localized string similar to The icon &quot;{0}&quot; must be a file path relative to the data folder..
         /// </summary>
         public static string GameInfoIconInvalid {
             get {
@@ -2509,11 +3247,20 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The game couldn't be saved: {0}.
+        ///   Looks up a localized string similar to The game couldn&apos;t be saved: {0}.
         /// </summary>
         public static string GameSaveFailed {
             get {
                 return ResourceManager.GetString("GameSaveFailed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} {1}, {2}.
+        /// </summary>
+        public static string GameSeasonAndYear {
+            get {
+                return ResourceManager.GetString("GameSeasonAndYear", resourceCulture);
             }
         }
         
@@ -2545,6 +3292,15 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Dismiss this hint..
+        /// </summary>
+        public static string HintDismissToolTip {
+            get {
+                return ResourceManager.GetString("HintDismissToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Esc.
         /// </summary>
         public static string HotkeyEscape {
@@ -2563,7 +3319,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" runs from hour {1} to hour {2}, but it must start at an hour from 0 to 23 and end at a different hour from 1 to 24. Ending before it starts means running past midnight..
+        ///   Looks up a localized string similar to &quot;{0}&quot; runs from hour {1} to hour {2}, but it must start at an hour from 0 to 23 and end at a different hour from 1 to 24. Ending before it starts means running past midnight..
         /// </summary>
         public static string HoursInvalid {
             get {
@@ -2572,11 +3328,29 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't allowed here. Only "start" and "end" are..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed here. Only &quot;start&quot; and &quot;end&quot; are..
         /// </summary>
         public static string HoursSettingNotAllowed {
             get {
                 return ResourceManager.GetString("HoursSettingNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be within the age property&apos;s range for non-player characters, from {1} to {2}..
+        /// </summary>
+        public static string HouseholdAgeOutOfRange {
+            get {
+                return ResourceManager.GetString("HouseholdAgeOutOfRange", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be 1, since the first category is the head of the household..
+        /// </summary>
+        public static string HouseholdHeadCount {
+            get {
+                return ResourceManager.GetString("HouseholdHeadCount", resourceCulture);
             }
         }
         
@@ -2590,7 +3364,70 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The house "{0}" can't have a title. Houses are named by "houseTitle"..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map must include &quot;{1}&quot;, since only the head of the household is related to the head as themselves..
+        /// </summary>
+        public static string HouseholdHeadRelationMissing {
+            get {
+                return ResourceManager.GetString("HouseholdHeadRelationMissing", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The house &quot;{0}&quot; is hidden, but it isn&apos;t the home of any household in &quot;households&quot;..
+        /// </summary>
+        public static string HouseholdHouseHiddenUnused {
+            get {
+                return ResourceManager.GetString("HouseholdHouseHiddenUnused", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is true, but no quarter kind is beyond the village with a &quot;count&quot; &quot;min&quot; of at least 1, so there&apos;s nowhere for its members to be..
+        /// </summary>
+        public static string HouseholdNoBeyond {
+            get {
+                return ResourceManager.GetString("HouseholdNoBeyond", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, which is beyond the village, so a household can&apos;t have its home there..
+        /// </summary>
+        public static string HouseholdQuarterKindBeyond {
+            get {
+                return ResourceManager.GetString("HouseholdQuarterKindBeyond", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but no quarter in &quot;quarters&quot; is of that kind..
+        /// </summary>
+        public static string HouseholdQuarterKindNoQuarters {
+            get {
+                return ResourceManager.GetString("HouseholdQuarterKindNoQuarters", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but it isn&apos;t a value list property..
+        /// </summary>
+        public static string HouseholdValueNotValueList {
+            get {
+                return ResourceManager.GetString("HouseholdValueNotValueList", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but the game sets that property itself..
+        /// </summary>
+        public static string HouseholdValueSetByGame {
+            get {
+                return ResourceManager.GetString("HouseholdValueSetByGame", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The house &quot;{0}&quot; can&apos;t have a title. Houses are named by &quot;houseTitle&quot;..
         /// </summary>
         public static string HouseTitleNotAllowed {
             get {
@@ -2599,7 +3436,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There must be at least one house with a "wealth" of "{0}"..
+        ///   Looks up a localized string similar to There must be at least one house with a &quot;wealth&quot; of &quot;{0}&quot;..
         /// </summary>
         public static string HouseWealthMissing {
             get {
@@ -2608,7 +3445,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The groups "{0}" and "{1}" of the property "{2}" overlap..
+        ///   Looks up a localized string similar to The groups &quot;{0}&quot; and &quot;{1}&quot; of the property &quot;{2}&quot; overlap..
         /// </summary>
         public static string IntegerGroupsOverlap {
             get {
@@ -2617,7 +3454,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" maximum is {1}, but it must be at least the minimum ({2})..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; maximum is {1}, but it must be at least the minimum ({2})..
         /// </summary>
         public static string IntegerRangeInvalid {
             get {
@@ -2635,7 +3472,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There must be at least one landmark quarter (a quarter with no houses or businesses), since "landmarkCount" can be more than 0..
+        ///   Looks up a localized string similar to There must be at least one landmark quarter (a quarter with no houses or businesses), since &quot;landmarkCount&quot; can be more than 0..
         /// </summary>
         public static string LandmarkQuartersMissing {
             get {
@@ -2644,7 +3481,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" layout is built around "{1}", but that isn't a village quarter kind that every town has exactly one of..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; layout is built around &quot;{1}&quot;, but that isn&apos;t a village quarter kind that every town has exactly one of..
         /// </summary>
         public static string LayoutCenterInvalid {
             get {
@@ -2725,7 +3562,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location "{0}" is missing its {1}..
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; has a &quot;when&quot; on the first sentence of its medium description, which is always shown..
+        /// </summary>
+        public static string LocationDescriptionFirstConditional {
+            get {
+                return ResourceManager.GetString("LocationDescriptionFirstConditional", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; is missing its {1}..
         /// </summary>
         public static string LocationDescriptionMissing {
             get {
@@ -2734,7 +3580,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location "{0}" has a blank paragraph in its long description..
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; has blank text in its {1}..
         /// </summary>
         public static string LocationDescriptionParagraphBlank {
             get {
@@ -2743,7 +3589,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location id "{0}" is used more than once..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is on a quarter, but only houses and businesses can have it, since paths lead through quarters..
+        /// </summary>
+        public static string LocationEnterOnQuarter {
+            get {
+                return ResourceManager.GetString("LocationEnterOnQuarter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The location id &quot;{0}&quot; is used more than once..
         /// </summary>
         public static string LocationIdDuplicate {
             get {
@@ -2788,6 +3643,24 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to You chose: {0}..
+        /// </summary>
+        public static string LogChose {
+            get {
+                return ResourceManager.GetString("LogChose", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Log.
+        /// </summary>
+        public static string LogCollapsedHeader {
+            get {
+                return ResourceManager.GetString("LogCollapsedHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Hide the log.
         /// </summary>
         public static string LogCollapseToolTip {
@@ -2815,7 +3688,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} couldn't finish {1}: {2}..
+        ///   Looks up a localized string similar to {0} couldn&apos;t finish {1}: {2}..
         /// </summary>
         public static string LogFailed {
             get {
@@ -2923,7 +3796,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The default "{0}" of the property "{1}" has a {2}% chance for the "{3}" role{4}, which is at or below the {5}% warning threshold..
+        ///   Looks up a localized string similar to The default &quot;{0}&quot; of the property &quot;{1}&quot; has a {2}% chance for the &quot;{3}&quot; role{4}, which is at or below the {5}% warning threshold..
         /// </summary>
         public static string LowChanceDefault {
             get {
@@ -2932,7 +3805,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to For the "{0}" role, {1} values of the property "{2}" have a chance at or below the {3}% warning threshold. The lowest is {4}, with a {5}% chance..
+        ///   Looks up a localized string similar to For the &quot;{0}&quot; role, {1} values of the property &quot;{2}&quot; have a chance at or below the {3}% warning threshold. The lowest is {4}, with a {5}% chance..
         /// </summary>
         public static string LowChanceIntegers {
             get {
@@ -2941,7 +3814,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The value "{0}" of the property "{1}" has a {2}% chance for the "{3}" role{4}, which is at or below the {5}% warning threshold..
+        ///   Looks up a localized string similar to The value &quot;{0}&quot; of the property &quot;{1}&quot; has a {2}% chance for the &quot;{3}&quot; role{4}, which is at or below the {5}% warning threshold..
         /// </summary>
         public static string LowChanceValue {
             get {
@@ -2950,7 +3823,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "lowChanceWarning" setting is {0}, but it must be at least 0 and less than 100..
+        ///   Looks up a localized string similar to The &quot;lowChanceWarning&quot; setting is {0}, but it must be at least 0 and less than 100..
         /// </summary>
         public static string LowChanceWarningInvalid {
             get {
@@ -3103,7 +3976,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Only "copy" can use "changes"..
+        ///   Looks up a localized string similar to Only &quot;copy&quot; can use &quot;changes&quot;..
         /// </summary>
         public static string ModChangesNotCopy {
             get {
@@ -3112,7 +3985,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "changes" must be a list..
+        ///   Looks up a localized string similar to &quot;changes&quot; must be a list..
         /// </summary>
         public static string ModChangesNotList {
             get {
@@ -3121,7 +3994,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The copy has the id "{0}", which is already used in the list. Use "changes" to give it a new id..
+        ///   Looks up a localized string similar to The copy has the id &quot;{0}&quot;, which is already used in the list. Use &quot;changes&quot; to give it a new id..
         /// </summary>
         public static string ModCopyIdUsed {
             get {
@@ -3130,7 +4003,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has comfort {1} after {2}, but each comfort must be more than the one before it..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has comfort {1} after {2}, but each comfort must be more than the one before it..
         /// </summary>
         public static string ModestyComfortOutOfOrder {
             get {
@@ -3139,7 +4012,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You aren't dressed enough for that. Cover more of your {0} first..
+        ///   Looks up a localized string similar to You aren&apos;t dressed enough for that. Cover more of your {0} first..
         /// </summary>
         public static string ModestyNotCovered {
             get {
@@ -3148,7 +4021,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You aren't dressed enough. Cover more of your {0}..
+        ///   Looks up a localized string similar to You aren&apos;t dressed enough. Cover more of your {0}..
         /// </summary>
         public static string ModestyNotCoveredHere {
             get {
@@ -3175,7 +4048,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The mod folder "{0}" could not be found..
+        ///   Looks up a localized string similar to The mod folder &quot;{0}&quot; could not be found..
         /// </summary>
         public static string ModFolderNotFound {
             get {
@@ -3184,7 +4057,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Group {0}: "{1}" must be text..
+        ///   Looks up a localized string similar to Group {0}: &quot;{1}&quot; must be text..
         /// </summary>
         public static string ModGroupCommentsInvalid {
             get {
@@ -3202,7 +4075,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Group {0}: "{1}" must be a list of operations..
+        ///   Looks up a localized string similar to Group {0}: &quot;{1}&quot; must be a list of operations..
         /// </summary>
         public static string ModGroupOperationsInvalid {
             get {
@@ -3211,7 +4084,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Group {0}: a group can only have "comments" and "operations", not "{1}"..
+        ///   Looks up a localized string similar to Group {0}: a group can only have &quot;comments&quot; and &quot;operations&quot;, not &quot;{1}&quot;..
         /// </summary>
         public static string ModGroupPropertyInvalid {
             get {
@@ -3229,7 +4102,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The operation needs a "value" or "values"..
+        ///   Looks up a localized string similar to The operation needs a &quot;value&quot; or &quot;values&quot;..
         /// </summary>
         public static string ModInsertValueMissing {
             get {
@@ -3238,7 +4111,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An item can't be moved before or after itself..
+        ///   Looks up a localized string similar to An item can&apos;t be moved before or after itself..
         /// </summary>
         public static string ModMoveRelativeToSelf {
             get {
@@ -3247,7 +4120,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't an item in a list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t an item in a list..
         /// </summary>
         public static string ModNotListItem {
             get {
@@ -3256,7 +4129,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0}: "{1}" must be text..
+        ///   Looks up a localized string similar to Operation {0}: &quot;{1}&quot; must be text..
         /// </summary>
         public static string ModOperationCommentsInvalid {
             get {
@@ -3265,7 +4138,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0} ({1} "{2}"): {3}.
+        ///   Looks up a localized string similar to Operation {0} ({1} &quot;{2}&quot;): {3}.
         /// </summary>
         public static string ModOperationFailed {
             get {
@@ -3274,7 +4147,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0} isn't an object..
+        ///   Looks up a localized string similar to Operation {0} isn&apos;t an object..
         /// </summary>
         public static string ModOperationNotObject {
             get {
@@ -3283,7 +4156,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0} needs a "path"..
+        ///   Looks up a localized string similar to Operation {0} needs a &quot;path&quot;..
         /// </summary>
         public static string ModOperationPathMissing {
             get {
@@ -3292,7 +4165,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0} has the op "{1}", but it must be "insert", "replace", "set", "remove", "move", or "copy"..
+        ///   Looks up a localized string similar to Operation {0} has the op &quot;{1}&quot;, but it must be &quot;insert&quot;, &quot;replace&quot;, &quot;set&quot;, &quot;remove&quot;, &quot;move&quot;, or &quot;copy&quot;..
         /// </summary>
         public static string ModOperationTypeInvalid {
             get {
@@ -3301,7 +4174,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Operation {0} needs an "op"..
+        ///   Looks up a localized string similar to Operation {0} needs an &quot;op&quot;..
         /// </summary>
         public static string ModOperationTypeMissing {
             get {
@@ -3319,7 +4192,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The path isn't valid at character {0}..
+        ///   Looks up a localized string similar to The path isn&apos;t valid at character {0}..
         /// </summary>
         public static string ModPathMalformed {
             get {
@@ -3328,7 +4201,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a list, so it must be followed by [id] or [index]..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a list, so it must be followed by [id] or [index]..
         /// </summary>
         public static string ModPathNameOnList {
             get {
@@ -3337,7 +4210,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't an object or a list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t an object or a list..
         /// </summary>
         public static string ModPathNotContainer {
             get {
@@ -3346,7 +4219,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" doesn't exist..
+        ///   Looks up a localized string similar to &quot;{0}&quot; doesn&apos;t exist..
         /// </summary>
         public static string ModPathNotFound {
             get {
@@ -3355,7 +4228,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Mods can't change "{0}"..
+        ///   Looks up a localized string similar to Mods can&apos;t change &quot;{0}&quot;..
         /// </summary>
         public static string ModPathProtected {
             get {
@@ -3364,7 +4237,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Only one of "index", "before", and "after" can be given..
+        ///   Looks up a localized string similar to Only one of &quot;index&quot;, &quot;before&quot;, and &quot;after&quot; can be given..
         /// </summary>
         public static string ModPositionConflict {
             get {
@@ -3373,7 +4246,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be a filled-in id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be a filled-in id..
         /// </summary>
         public static string ModPositionIdInvalid {
             get {
@@ -3382,7 +4255,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The list has no item with the id "{0}"..
+        ///   Looks up a localized string similar to The list has no item with the id &quot;{0}&quot;..
         /// </summary>
         public static string ModPositionIdUnknown {
             get {
@@ -3391,7 +4264,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The operation needs an "index", "before", or "after"..
+        ///   Looks up a localized string similar to The operation needs an &quot;index&quot;, &quot;before&quot;, or &quot;after&quot;..
         /// </summary>
         public static string ModPositionMissing {
             get {
@@ -3400,7 +4273,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Mods are turned off by the --no-mods command line argument, so these folders won't be loaded..
+        ///   Looks up a localized string similar to Mods are turned off by the --no-mods command line argument, so these folders won&apos;t be loaded..
         /// </summary>
         public static string ModsDisabled {
             get {
@@ -3409,7 +4282,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Only properties of objects can be set. Use "replace" or "insert" for list items..
+        ///   Looks up a localized string similar to Only properties of objects can be set. Use &quot;replace&quot; or &quot;insert&quot; for list items..
         /// </summary>
         public static string ModSetNotProperty {
             get {
@@ -3427,7 +4300,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Mods were chosen by the --mod command line argument, so these folders won't be loaded this time..
+        ///   Looks up a localized string similar to Mods were chosen by the --mod command line argument, so these folders won&apos;t be loaded this time..
         /// </summary>
         public static string ModsOverridden {
             get {
@@ -3436,7 +4309,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't a list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t a list..
         /// </summary>
         public static string ModTargetNotList {
             get {
@@ -3445,7 +4318,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Only one of "value" and "values" can be given..
+        ///   Looks up a localized string similar to Only one of &quot;value&quot; and &quot;values&quot; can be given..
         /// </summary>
         public static string ModValueConflict {
             get {
@@ -3454,7 +4327,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The operation needs a "value"..
+        ///   Looks up a localized string similar to The operation needs a &quot;value&quot;..
         /// </summary>
         public static string ModValueMissing {
             get {
@@ -3463,7 +4336,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Only "insert" can use "values"..
+        ///   Looks up a localized string similar to Only &quot;insert&quot; can use &quot;values&quot;..
         /// </summary>
         public static string ModValuesNotInsert {
             get {
@@ -3472,7 +4345,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "values" must be a list..
+        ///   Looks up a localized string similar to &quot;values&quot; must be a list..
         /// </summary>
         public static string ModValuesNotList {
             get {
@@ -3499,7 +4372,34 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" has a "countRun" step, but its quota isn't measured in runs..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, so it must be a quota need..
+        /// </summary>
+        public static string NeedCategoryNotQuota {
+            get {
+                return ResourceManager.GetString("NeedCategoryNotQuota", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have exactly one of &quot;level&quot;, &quot;value&quot;, and &quot;done&quot;..
+        /// </summary>
+        public static string NeedChangeInvalid {
+            get {
+                return ResourceManager.GetString("NeedChangeInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; changes needs, but only characters have needs..
+        /// </summary>
+        public static string NeedChangeNotCharacter {
+            get {
+                return ResourceManager.GetString("NeedChangeNotCharacter", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; has a &quot;countRun&quot; step, but its quota isn&apos;t measured in runs..
         /// </summary>
         public static string NeedCountRunNotRuns {
             get {
@@ -3508,7 +4408,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" has "finally", but only a need with "steps" can..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; has &quot;finally&quot;, but only a need with &quot;steps&quot; can..
         /// </summary>
         public static string NeedFinallyWithoutSteps {
             get {
@@ -3517,7 +4417,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" must have exactly one of "level" and "quota"..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; must have exactly one of &quot;level&quot; and &quot;quota&quot;..
         /// </summary>
         public static string NeedKindInvalid {
             get {
@@ -3526,7 +4426,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be from 0 to {1}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be from 0 to {1}..
         /// </summary>
         public static string NeedLevelOutOfRange {
             get {
@@ -3535,7 +4435,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Each of the levels of "{0}" must have a minimum from 0 to {1} that's higher than the level before it..
+        ///   Looks up a localized string similar to Each of the levels of &quot;{0}&quot; must have a minimum from 0 to {1} that&apos;s higher than the level before it..
         /// </summary>
         public static string NeedLevelsOutOfOrder {
             get {
@@ -3544,7 +4444,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" takes {1} minutes, but its hours only have {2}..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; takes {1} minutes, but its hours only have {2}..
         /// </summary>
         public static string NeedMinutesTooLong {
             get {
@@ -3553,7 +4453,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" has "quota.overdueUrgency", but only quota needs with a "period" of "week" and "hours.days" can have it..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; has &quot;quota.overdueUrgency&quot;, but only quota needs with a &quot;period&quot; of &quot;week&quot; and &quot;hours.days&quot; can have it..
         /// </summary>
         public static string NeedOverdueNotAllowed {
             get {
@@ -3562,7 +4462,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" has an amount for each family member, but it isn't shared by the family..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; has an amount for each family member, but it isn&apos;t shared by the family..
         /// </summary>
         public static string NeedPerMemberNotShared {
             get {
@@ -3571,7 +4471,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" must have exactly one of "place" and "steps"..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; must have exactly one of &quot;place&quot; and &quot;steps&quot;..
         /// </summary>
         public static string NeedPlaceOrSteps {
             get {
@@ -3580,7 +4480,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quota of the need "{0}" must have exactly one of "time" and "runs"..
+        ///   Looks up a localized string similar to The quota of the need &quot;{0}&quot; must have exactly one of &quot;time&quot; and &quot;runs&quot;..
         /// </summary>
         public static string NeedQuotaMeasureInvalid {
             get {
@@ -3589,7 +4489,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quota of the need "{0}" is measured in runs, so the "do" steps of each run must take at least a minute for one person..
+        ///   Looks up a localized string similar to The quota of the need &quot;{0}&quot; is measured in runs, so the &quot;do&quot; steps of each run must take at least a minute for one person..
         /// </summary>
         public static string NeedRunMinutesNotPositive {
             get {
@@ -3598,7 +4498,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quota of the need "{0}" is measured in runs, so its steps must have a "countRun" step..
+        ///   Looks up a localized string similar to The quota of the need &quot;{0}&quot; is measured in runs, so its steps must have a &quot;countRun&quot; step..
         /// </summary>
         public static string NeedRunsWithoutCountRun {
             get {
@@ -3607,7 +4507,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The need "{0}" needs "{1}", since it's a {2} need..
+        ///   Looks up a localized string similar to The need &quot;{0}&quot; needs &quot;{1}&quot;, since it&apos;s a {2} need..
         /// </summary>
         public static string NeedSettingMissing {
             get {
@@ -3706,7 +4606,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The steps of the need "{0}" must have at least one "do", "wander", or "seek" step..
+        ///   Looks up a localized string similar to The steps of the need &quot;{0}&quot; must have at least one &quot;do&quot;, &quot;wander&quot;, or &quot;seek&quot; step..
         /// </summary>
         public static string NeedStepsWithoutDo {
             get {
@@ -3715,7 +4615,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quota of the need "{0}" is measured in time, so at least one of its "do" steps must have "meetsQuota"..
+        ///   Looks up a localized string similar to The quota of the need &quot;{0}&quot; is measured in time, so at least one of its &quot;do&quot; steps must have &quot;meetsQuota&quot;..
         /// </summary>
         public static string NeedTimeWithoutMeetsQuota {
             get {
@@ -3733,7 +4633,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be at least 0 and less than {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be at least 0 and less than {2}..
         /// </summary>
         public static string NeedUrgentFromOutOfRange {
             get {
@@ -3841,7 +4741,25 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" text uses "{1}", but the only placeholder it can use is "other", for the other person..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; isn&apos;t a character property, so it can&apos;t have &quot;{1}&quot;..
+        /// </summary>
+        public static string OtherPropertySettingNotAllowed {
+            get {
+                return ResourceManager.GetString("OtherPropertySettingNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The value &quot;{0}&quot; in &quot;{1}&quot; belongs to a property that isn&apos;t a character property, so it can only have an id, a title, and text..
+        /// </summary>
+        public static string OtherPropertyValueSettingNotAllowed {
+            get {
+                return ResourceManager.GetString("OtherPropertyValueSettingNotAllowed", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; text uses &quot;{1}&quot;, but the only placeholder it can use is &quot;other&quot;, for the other person..
         /// </summary>
         public static string OtherTextPlaceholderUnknown {
             get {
@@ -3868,7 +4786,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to An outfit's clothing must be a clothing id, or an object with its "options"..
+        ///   Looks up a localized string similar to An outfit&apos;s clothing must be a clothing id, or an object with its &quot;options&quot;..
         /// </summary>
         public static string OutfitClothingInvalid {
             get {
@@ -3877,7 +4795,25 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is set, but only work outfits can be complete..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but the outfit can&apos;t hold that clothing..
+        /// </summary>
+        public static string OutfitColorsClothingNotInOutfit {
+            get {
+                return ResourceManager.GetString("OutfitColorsClothingNotInOutfit", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; map includes &quot;{1}&quot;, but the clothing &quot;{2}&quot; has no color with that name..
+        /// </summary>
+        public static string OutfitColorsNameUnknown {
+            get {
+                return ResourceManager.GetString("OutfitColorsNameUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is set, but only work outfits can be complete..
         /// </summary>
         public static string OutfitCompleteNotWork {
             get {
@@ -3940,7 +4876,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "{1}" and "{2}", which both take the clothing slot "{3}" in the "{4}" layer..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot; and &quot;{2}&quot;, which both take the clothing slot &quot;{3}&quot; in the &quot;{4}&quot; layer..
         /// </summary>
         public static string OutfitSlotTaken {
             get {
@@ -4084,7 +5020,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is only allowed for a step it fits: "title" and "result" for any step but "goTo", and "text" for a "goTo" or "ask" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed for a step it fits: &quot;title&quot; and &quot;result&quot; for any step but &quot;goTo&quot;, and &quot;text&quot; for a &quot;goTo&quot; or &quot;ask&quot; step..
         /// </summary>
         public static string PlayerActionSettingNotAllowed {
             get {
@@ -4165,7 +5101,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Couldn't finish "{0}": {1}..
+        ///   Looks up a localized string similar to Couldn&apos;t finish &quot;{0}&quot;: {1}..
         /// </summary>
         public static string PlayerStepFailed {
             get {
@@ -4282,7 +5218,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Have the step you're on done for you, as anyone else would do it..
+        ///   Looks up a localized string similar to Have the step you&apos;re on done for you, as anyone else would do it..
         /// </summary>
         public static string PlayerStepsAutomaticToolTip {
             get {
@@ -4291,7 +5227,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You've been carrying the {0} since {1}..
+        ///   Looks up a localized string similar to You&apos;ve been carrying the {0} since {1}..
         /// </summary>
         public static string PlayerStepsCarryWarning {
             get {
@@ -4309,7 +5245,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Have all of it done for you, as anyone else would do it. You're still asked whether to keep going..
+        ///   Looks up a localized string similar to Have all of it done for you, as anyone else would do it. You&apos;re still asked whether to keep going..
         /// </summary>
         public static string PlayerStepsDoAllToolTip {
             get {
@@ -4345,7 +5281,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You stopped {0}, once you've taken care of what's left..
+        ///   Looks up a localized string similar to You stopped {0}, once you&apos;ve taken care of what&apos;s left..
         /// </summary>
         public static string PlayerStepsFinishingUp {
             get {
@@ -4359,6 +5295,15 @@ namespace OperaEtDies {
         public static string PlayerStepsGaveUp {
             get {
                 return ResourceManager.GetString("PlayerStepsGaveUp", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Go on with what&apos;s happening..
+        /// </summary>
+        public static string PlayerStepsGoOnToolTip {
+            get {
+                return ResourceManager.GetString("PlayerStepsGoOnToolTip", resourceCulture);
             }
         }
         
@@ -4399,7 +5344,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to You'll finish {0} later..
+        ///   Looks up a localized string similar to You&apos;ll finish {0} later..
         /// </summary>
         public static string PlayerStepsKept {
             get {
@@ -4453,7 +5398,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Stop: give up what you've started. Anything you're carrying for it stays with you until you get home..
+        ///   Looks up a localized string similar to Stop: give up what you&apos;ve started. Anything you&apos;re carrying for it stays with you until you get home..
         /// </summary>
         public static string PlayerStepsStopToolTip {
             get {
@@ -4462,11 +5407,20 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Switch to this, putting what you're doing now on hold..
+        ///   Looks up a localized string similar to Switch to this, putting what you&apos;re doing now on hold..
         /// </summary>
         public static string PlayerStepsSwitchToolTip {
             get {
                 return ResourceManager.GetString("PlayerStepsSwitchToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Do this step yourself, such as by walking where it goes..
+        /// </summary>
+        public static string PlayerStepsYourselfToolTip {
+            get {
+                return ResourceManager.GetString("PlayerStepsYourselfToolTip", resourceCulture);
             }
         }
         
@@ -4552,7 +5506,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must have exactly one of "minutes" and "until"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have exactly one of &quot;minutes&quot; and &quot;until&quot;..
         /// </summary>
         public static string PlayerTimeChoiceInvalid {
             get {
@@ -4561,7 +5515,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "clip", but only shapes that include a shape set can be clipped..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;clip&quot;, but only shapes that include a shape set can be clipped..
         /// </summary>
         public static string PortraitClipWithoutInclude {
             get {
@@ -4570,7 +5524,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it isn't a color of the clothing "{2}", a color of the layer, a portrait color, or a color written as #RRGGBB or #AARRGGBB..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it isn&apos;t a color of the clothing &quot;{2}&quot;, a color of the layer, a portrait color, or a color written as #RRGGBB or #AARRGGBB..
         /// </summary>
         public static string PortraitClothingColorUnknown {
             get {
@@ -4579,7 +5533,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must have both a mix and an amount, or neither..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have both a mix and an amount, or neither..
         /// </summary>
         public static string PortraitColorMixIncomplete {
             get {
@@ -4588,7 +5542,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it must be a color written as #RRGGBB or #AARRGGBB, or the id of a portrait color..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it must be a color written as #RRGGBB or #AARRGGBB, or the id of a portrait color..
         /// </summary>
         public static string PortraitColorUnknown {
             get {
@@ -4597,7 +5551,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has a fillTo color, so it must have a gradient..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has a fillTo color, so it must have a gradient..
         /// </summary>
         public static string PortraitFillToWithoutGradient {
             get {
@@ -4606,7 +5560,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has a gradient, so it must have a fill..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has a gradient, so it must have a fill..
         /// </summary>
         public static string PortraitGradientWithoutFill {
             get {
@@ -4615,7 +5569,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" includes a shape set, so it can only have "include", "when", and "clip"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; includes a shape set, so it can only have &quot;include&quot;, &quot;when&quot;, and &quot;clip&quot;..
         /// </summary>
         public static string PortraitIncludeDrawn {
             get {
@@ -4624,7 +5578,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it isn't the id of a portrait offset..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it isn&apos;t the id of a portrait offset..
         /// </summary>
         public static string PortraitOffsetUnknown {
             get {
@@ -4633,7 +5587,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't valid path data. {1}.
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t valid path data. {1}.
         /// </summary>
         public static string PortraitPathInvalid {
             get {
@@ -4642,7 +5596,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must have "home" set to true, "quarterKinds", or "workplaces"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have &quot;home&quot; set to true, &quot;quarterKinds&quot;, or &quot;workplaces&quot;..
         /// </summary>
         public static string PortraitPlaceEmpty {
             get {
@@ -4651,7 +5605,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "{1}", but it isn't a quarter kind in Locations.json..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot;, but it isn&apos;t a quarter kind in Locations.json..
         /// </summary>
         public static string PortraitQuarterKindUnknown {
             get {
@@ -4660,7 +5614,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it isn't the id of a portrait scale..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it isn&apos;t the id of a portrait scale..
         /// </summary>
         public static string PortraitScaleUnknown {
             get {
@@ -4669,7 +5623,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must have a fill, a stroke, or both..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have a fill, a stroke, or both..
         /// </summary>
         public static string PortraitShapeNotDrawn {
             get {
@@ -4678,7 +5632,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" includes a shape set, but shapes in a shape set can't include shape sets..
+        ///   Looks up a localized string similar to &quot;{0}&quot; includes a shape set, but shapes in a shape set can&apos;t include shape sets..
         /// </summary>
         public static string PortraitShapeSetNested {
             get {
@@ -4687,7 +5641,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "{1}", but it isn't a value of the "{2}" property..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot;, but it isn&apos;t a value of the &quot;{2}&quot; property..
         /// </summary>
         public static string PortraitWorkplaceUnknown {
             get {
@@ -4696,7 +5650,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The profession "{0}" has defaults for "{1}", but that isn't a string property whose defaults are keyed by "{2}" without their own "valuesByKey"..
+        ///   Looks up a localized string similar to The profession &quot;{0}&quot; has defaults for &quot;{1}&quot;, but that isn&apos;t a string property whose defaults are keyed by &quot;{2}&quot; without their own &quot;valuesByKey&quot;..
         /// </summary>
         public static string ProfessionDefaultsPropertyInvalid {
             get {
@@ -4705,7 +5659,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The profession "{0}" is for household elders, who work from home, so it can't have locations in "businesses"..
+        ///   Looks up a localized string similar to The profession &quot;{0}&quot; is for household elders, who work from home, so it can&apos;t have locations in &quot;businesses&quot;..
         /// </summary>
         public static string ProfessionElderTradeNotFromHome {
             get {
@@ -4714,7 +5668,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The profession "{0}" has the "{1}" role, so it can't have "business"..
+        ///   Looks up a localized string similar to The profession &quot;{0}&quot; has the &quot;{1}&quot; role, so it can&apos;t have &quot;business&quot;..
         /// </summary>
         public static string ProfessionNotBusiness {
             get {
@@ -4723,7 +5677,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The profession "{0}" isn't a business, so it must have "player" set to false, since the player always runs a business..
+        ///   Looks up a localized string similar to The profession &quot;{0}&quot; isn&apos;t a business, so its &quot;availableTo&quot; can&apos;t have &quot;player&quot;, since the player always runs a business..
         /// </summary>
         public static string ProfessionPlayerNotBusiness {
             get {
@@ -4732,7 +5686,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" has the profession role, so its values are the professions and it can't have "values"..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; has the profession role, so its values are the professions and it can&apos;t have &quot;values&quot;..
         /// </summary>
         public static string ProfessionPropertyValuesNotAllowed {
             get {
@@ -4741,7 +5695,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The steps of the profession "{0}" must have at least one "do" step..
+        ///   Looks up a localized string similar to The steps of the profession &quot;{0}&quot; must have at least one &quot;do&quot; step..
         /// </summary>
         public static string ProfessionStepsWithoutDo {
             get {
@@ -4750,7 +5704,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The steps of the profession "{0}" replace those of the need "{1}", whose quota is measured in time, so at least one of its "do" or "wander" steps must have "meetsQuota"..
+        ///   Looks up a localized string similar to The steps of the profession &quot;{0}&quot; replace those of the need &quot;{1}&quot;, whose quota is measured in time, so at least one of its &quot;do&quot; or &quot;wander&quot; steps must have &quot;meetsQuota&quot;..
         /// </summary>
         public static string ProfessionStepsWithoutMeetsQuota {
             get {
@@ -4759,7 +5713,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The profession "{0}" has steps, but no need is work (with a step going to "workplace") for them to replace..
+        ///   Looks up a localized string similar to The profession &quot;{0}&quot; has steps, but no need is work (with a step going to &quot;workplace&quot;) for them to replace..
         /// </summary>
         public static string ProfessionStepsWithoutWork {
             get {
@@ -4768,7 +5722,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A profession's wealth must be "veryLow", "low", "medium", or "high", optionally followed by "+", "++", "-", or "--"..
+        ///   Looks up a localized string similar to A profession&apos;s wealth must be &quot;veryLow&quot;, &quot;low&quot;, &quot;medium&quot;, or &quot;high&quot;, optionally followed by &quot;+&quot;, &quot;++&quot;, &quot;-&quot;, or &quot;--&quot;..
         /// </summary>
         public static string ProfessionWealthInvalid {
             get {
@@ -4777,7 +5731,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The item "{0}" in the "{1}" list has a prominence of {2}, but it must be from {3} to {4}..
+        ///   Looks up a localized string similar to The item &quot;{0}&quot; in the &quot;{1}&quot; list has a prominence of {2}, but it must be from {3} to {4}..
         /// </summary>
         public static string ProminenceInvalid {
             get {
@@ -4786,7 +5740,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The item "{0}" in the "{1}" list has a prominence, but the "{2}" property has no regions, so clothing never hides it..
+        ///   Looks up a localized string similar to The item &quot;{0}&quot; in the &quot;{1}&quot; list has a prominence, but the &quot;{2}&quot; property has no regions, so clothing never hides it..
         /// </summary>
         public static string ProminenceWithoutRegions {
             get {
@@ -4795,7 +5749,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The properties {0} depend on each other in a circle, through their conditions or keyed defaults, so their values can't be chosen in order..
+        ///   Looks up a localized string similar to The properties {0} depend on each other in a circle, through their conditions or keyed defaults, so their values can&apos;t be chosen in order..
         /// </summary>
         public static string PropertyDependencyCycle {
             get {
@@ -4804,7 +5758,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to More than one property follows "{0}": {1}..
+        ///   Looks up a localized string similar to More than one property follows &quot;{0}&quot;: {1}..
         /// </summary>
         public static string PropertyFollowedTwice {
             get {
@@ -4813,7 +5767,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" can't follow itself..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; can&apos;t follow itself..
         /// </summary>
         public static string PropertyFollowsItself {
             get {
@@ -4822,7 +5776,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The property "{0}" follows "{1}", but there is no property with that id..
+        ///   Looks up a localized string similar to The property &quot;{0}&quot; follows &quot;{1}&quot;, but there is no property with that id..
         /// </summary>
         public static string PropertyFollowsUnknown {
             get {
@@ -4831,7 +5785,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" names the property "{1}", but it must be an integer property..
+        ///   Looks up a localized string similar to &quot;{0}&quot; can&apos;t be the id of a property, since conditions use it for a value of the world, of the other character, or of every character in the world..
+        /// </summary>
+        public static string PropertyIdReserved {
+            get {
+                return ResourceManager.GetString("PropertyIdReserved", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; names the property &quot;{1}&quot;, but it must be an integer property..
         /// </summary>
         public static string PropertyNotInteger {
             get {
@@ -4840,7 +5803,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quarter kind "{0}" has a minimum count, so it can't border a map feature..
+        ///   Looks up a localized string similar to The quarter kind &quot;{0}&quot; has a minimum count, so it can&apos;t border a map feature..
         /// </summary>
         public static string QuarterKindMinimumBorders {
             get {
@@ -4849,7 +5812,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quarter kind "{0}" has a minimum count, so at least one quarter that doesn't border a map feature must be of that kind..
+        ///   Looks up a localized string similar to The quarter kind &quot;{0}&quot; has a minimum count, so at least one quarter that doesn&apos;t border a map feature must be of that kind..
         /// </summary>
         public static string QuarterKindMinimumMissing {
             get {
@@ -4858,7 +5821,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The quarter kind "{0}" has "optional", but only kinds with a minimum count can be optional..
+        ///   Looks up a localized string similar to The quarter kind &quot;{0}&quot; has &quot;optional&quot;, but only kinds with a minimum count can be optional..
         /// </summary>
         public static string QuarterKindOptionalNoMinimum {
             get {
@@ -4867,7 +5830,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The location "{0}" uses the quarter kind "{1}", but it isn't in the "quarterKinds" list..
+        ///   Looks up a localized string similar to The location &quot;{0}&quot; uses the quarter kind &quot;{1}&quot;, but it isn&apos;t in the &quot;quarterKinds&quot; list..
         /// </summary>
         public static string QuarterKindUnknown {
             get {
@@ -4876,7 +5839,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There must be at least one quarter with houses and a "wealth" of "{0}"..
+        ///   Looks up a localized string similar to There must be at least one quarter with houses and a &quot;wealth&quot; of &quot;{0}&quot;..
         /// </summary>
         public static string QuarterWealthMissing {
             get {
@@ -4885,7 +5848,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Couldn't quick load: {0}.
+        ///   Looks up a localized string similar to Couldn&apos;t quick load: {0}.
         /// </summary>
         public static string QuickLoadFailed {
             get {
@@ -4894,7 +5857,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to There's no quick save to load yet..
+        ///   Looks up a localized string similar to There&apos;s no quick save to load yet..
         /// </summary>
         public static string QuickLoadNone {
             get {
@@ -4912,7 +5875,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Couldn't quick save: {0}.
+        ///   Looks up a localized string similar to Couldn&apos;t quick save: {0}.
         /// </summary>
         public static string QuickSaveFailed {
             get {
@@ -4944,6 +5907,15 @@ namespace OperaEtDies {
         public static string QuotaClosedToolTip {
             get {
                 return ResourceManager.GetString("QuotaClosedToolTip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; can only be used for a quota by the day..
+        /// </summary>
+        public static string QuotaHeldBackNotDaily {
+            get {
+                return ResourceManager.GetString("QuotaHeldBackNotDaily", resourceCulture);
             }
         }
         
@@ -5056,7 +6028,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" starts at {1}, but the first level must start at 0, and each level after it must start after the one before it, at no more than 100..
+        ///   Looks up a localized string similar to &quot;{0}&quot; starts at {1}, but the first level must start at 0, and each level after it must start after the one before it, at no more than 100..
         /// </summary>
         public static string RelationshipLevelOutOfOrder {
             get {
@@ -5070,6 +6042,24 @@ namespace OperaEtDies {
         public static string RelationshipsHeader {
             get {
                 return ResourceManager.GetString("RelationshipsHeader", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to you.
+        /// </summary>
+        public static string RelationYou {
+            get {
+                return ResourceManager.GetString("RelationYou", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to your {0}.
+        /// </summary>
+        public static string RelationYour {
+            get {
+                return ResourceManager.GetString("RelationYour", resourceCulture);
             }
         }
         
@@ -5155,7 +6145,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to More than one item in "{0}" has the role "{1}": {2}..
+        ///   Looks up a localized string similar to More than one item in &quot;{0}&quot; has the role &quot;{1}&quot;: {2}..
         /// </summary>
         public static string RoleDuplicate {
             get {
@@ -5164,7 +6154,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to One item in "{0}" must have the role "{1}"..
+        ///   Looks up a localized string similar to One item in &quot;{0}&quot; must have the role &quot;{1}&quot;..
         /// </summary>
         public static string RoleMissing {
             get {
@@ -5173,16 +6163,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", so it must be a quota need..
-        /// </summary>
-        public static string NeedCategoryNotQuota {
-            get {
-                return ResourceManager.GetString("NeedCategoryNotQuota", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the role "{1}", but it can't have a role..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the role &quot;{1}&quot;, but it can&apos;t have a role..
         /// </summary>
         public static string RoleNotAllowed {
             get {
@@ -5191,7 +6172,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the role "{1}", but the only roles allowed there are {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the role &quot;{1}&quot;, but the only roles allowed there are {2}..
         /// </summary>
         public static string RoleUnknown {
             get {
@@ -5200,7 +6181,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list includes "{1}", but the property has no value with that id..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list includes &quot;{1}&quot;, but the property has no value with that id..
         /// </summary>
         public static string RoleValueUnknown {
             get {
@@ -5209,7 +6190,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the role "{1}", so it must be a {2}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the role &quot;{1}&quot;, so it must be a {2}..
         /// </summary>
         public static string RoleWrongType {
             get {
@@ -5218,7 +6199,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The appointment {0} isn't valid: its need has no "ask" step making appointments at {1}, or its people are the same..
+        ///   Looks up a localized string similar to The appointment {0} isn&apos;t valid: its need has no &quot;ask&quot; step making appointments at {1}, or its people are the same..
         /// </summary>
         public static string SaveAppointmentInvalid {
             get {
@@ -5236,7 +6217,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Clothing {0} in the save doesn't have exactly one color for each of the colors of "{1}" ({2})..
+        ///   Looks up a localized string similar to More than one person in the save has the part &quot;{0}&quot; in the cast..
+        /// </summary>
+        public static string SaveCastInvalid {
+            get {
+                return ResourceManager.GetString("SaveCastInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Clothing {0} in the save doesn&apos;t have exactly one color for each of the colors of &quot;{1}&quot; ({2})..
         /// </summary>
         public static string SaveClothingColorsInvalid {
             get {
@@ -5245,7 +6235,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Person {0} in the save is wearing clothing {1} in a clothing slot that's already taken in its layer..
+        ///   Looks up a localized string similar to Person {0} in the save is wearing clothing {1} in a clothing slot that&apos;s already taken in its layer..
         /// </summary>
         public static string SaveClothingSlotTaken {
             get {
@@ -5263,7 +6253,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save refers to the {0} "{1}", but the game data has no {0} with that id..
+        ///   Looks up a localized string similar to The save refers to the {0} &quot;{1}&quot;, but the game data has no {0} with that id..
         /// </summary>
         public static string SaveDataNotFound {
             get {
@@ -5290,6 +6280,15 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The saved event &quot;{0}&quot; isn&apos;t valid for its event in the data..
+        /// </summary>
+        public static string SaveEventRunInvalid {
+            get {
+                return ResourceManager.GetString("SaveEventRunInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Everyone in the save must be in exactly one family..
         /// </summary>
         public static string SaveFamiliesInvalid {
@@ -5308,7 +6307,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save file couldn't be read: {0}.
+        ///   Looks up a localized string similar to The save file couldn&apos;t be read: {0}.
         /// </summary>
         public static string SaveFileInvalid {
             get {
@@ -5326,7 +6325,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save is for "{0}", not "{1}"..
+        ///   Looks up a localized string similar to The save is for &quot;{0}&quot;, not &quot;{1}&quot;..
         /// </summary>
         public static string SaveGameMismatch {
             get {
@@ -5344,7 +6343,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The job {0} isn't valid: its people are the same, or its minutes aren't positive..
+        ///   Looks up a localized string similar to The job {0} isn&apos;t valid: its people are the same, or its minutes aren&apos;t positive..
         /// </summary>
         public static string SaveJobInvalid {
             get {
@@ -5353,7 +6352,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The event log {0} has an entry at {1} with a step its need doesn't have, or a step without a need..
+        ///   Looks up a localized string similar to The event log {0} has an entry at {1} with a step its need or event doesn&apos;t have, or a step that doesn&apos;t fit what happened..
         /// </summary>
         public static string SaveLogEntryInvalid {
             get {
@@ -5362,7 +6361,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The person {0} has a value for the need "{1}" that it can't have..
+        ///   Looks up a localized string similar to The person {0} has a value for the need &quot;{1}&quot; that it can&apos;t have..
         /// </summary>
         public static string SaveNeedInvalid {
             get {
@@ -5371,7 +6370,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save's next id is {0}, but it has an object with id {1}..
+        ///   Looks up a localized string similar to The save&apos;s next id is {0}, but it has an object with id {1}..
         /// </summary>
         public static string SaveNextIdInvalid {
             get {
@@ -5398,7 +6397,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The save refers to object {0}, but there's no object with that id in it..
+        ///   Looks up a localized string similar to The save refers to object {0}, but there&apos;s no object with that id in it..
         /// </summary>
         public static string SaveObjectNotFound {
             get {
@@ -5407,7 +6406,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Object {0} in the save is a {1}, but it's used as a {2}..
+        ///   Looks up a localized string similar to Object {0} in the save is a {1}, but it&apos;s used as a {2}..
         /// </summary>
         public static string SaveObjectWrongKind {
             get {
@@ -5434,7 +6433,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Anything that has happened since the game was last saved will be lost if it isn't saved now..
+        ///   Looks up a localized string similar to Anything that has happened since the game was last saved will be lost if it isn&apos;t saved now..
         /// </summary>
         public static string SavePromptDetails {
             get {
@@ -5448,6 +6447,15 @@ namespace OperaEtDies {
         public static string SavePromptQuestion {
             get {
                 return ResourceManager.GetString("SavePromptQuestion", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to {0} has the value {1} for the property &quot;{2}&quot;, which isn&apos;t one of its values..
+        /// </summary>
+        public static string SavePropertyValueInvalid {
+            get {
+                return ResourceManager.GetString("SavePropertyValueInvalid", resourceCulture);
             }
         }
         
@@ -5470,7 +6478,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A sequence of the steps of "{0}" is waiting to set off, but isn't for an appointment..
+        ///   Looks up a localized string similar to The saved steps &quot;{0}&quot; must be either a need&apos;s or an event&apos;s..
+        /// </summary>
+        public static string SaveSequenceSourceInvalid {
+            get {
+                return ResourceManager.GetString("SaveSequenceSourceInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to A sequence of the steps of &quot;{0}&quot; is waiting to set off, but isn&apos;t for an appointment..
         /// </summary>
         public static string SaveSetOffWithoutAppointment {
             get {
@@ -5488,7 +6505,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The saved game has step {0} of need "{1}", which has no such step..
+        ///   Looks up a localized string similar to The saved game has step {0} of need &quot;{1}&quot;, which has no such step..
         /// </summary>
         public static string SaveStepInvalid {
             get {
@@ -5497,7 +6514,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The person {0} is partway through the steps of the need "{1}", at a step it doesn't have..
+        ///   Looks up a localized string similar to The person {0} is partway through the steps of the need &quot;{1}&quot;, at a step it doesn&apos;t have..
         /// </summary>
         public static string SaveStepsInvalid {
             get {
@@ -5506,7 +6523,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The saved time "{0}" isn't valid: {1}.
+        ///   Looks up a localized string similar to The saved time &quot;{0}&quot; isn&apos;t valid: {1}.
         /// </summary>
         public static string SaveTimeInvalid {
             get {
@@ -5515,7 +6532,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Person {0} has "{1}" for the character property "{2}", which isn't a valid value..
+        ///   Looks up a localized string similar to Person {0} has &quot;{1}&quot; for the character property &quot;{2}&quot;, which isn&apos;t a valid value..
         /// </summary>
         public static string SaveTraitValueInvalid {
             get {
@@ -5524,7 +6541,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The steps of the need "{0}" were finishing up with steps that aren't "finally" steps of it..
+        ///   Looks up a localized string similar to The steps of the need &quot;{0}&quot; were finishing up with steps that aren&apos;t &quot;finally&quot; steps of it..
         /// </summary>
         public static string SaveUnwindInvalid {
             get {
@@ -5542,7 +6559,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is {1}, but it must be from 0 to {2}..
+        ///   Looks up a localized string similar to The save must hold exactly one world state..
+        /// </summary>
+        public static string SaveWorldStateInvalid {
+            get {
+                return ResourceManager.GetString("SaveWorldStateInvalid", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is {1}, but it must be from 0 to {2}..
         /// </summary>
         public static string ScheduleHourInvalid {
             get {
@@ -5551,7 +6577,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Expected "home", "workplace", "otherHome", "partnerHome", or an object with either "quarterKinds" or "remembered"..
+        ///   Looks up a localized string similar to Expected &quot;home&quot;, &quot;workplace&quot;, &quot;otherHome&quot;, &quot;partnerHome&quot;, or an object with either &quot;quarterKinds&quot; or &quot;remembered&quot;..
         /// </summary>
         public static string SchedulePlaceInvalid {
             get {
@@ -5560,7 +6586,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a remembered place or the partner's home, which are only allowed in steps..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a remembered place or the partner&apos;s home, which are only allowed in steps..
         /// </summary>
         public static string SchedulePlaceRememberedNotAllowed {
             get {
@@ -5574,6 +6600,24 @@ namespace OperaEtDies {
         public static string SelectModFolder {
             get {
                 return ResourceManager.GetString("SelectModFolder", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; values include &quot;{1}&quot;, which isn&apos;t a property of the {2}..
+        /// </summary>
+        public static string SetPropertyUnknown {
+            get {
+                return ResourceManager.GetString("SetPropertyUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; values include &quot;{1}&quot;, which isn&apos;t a {2} property..
+        /// </summary>
+        public static string SetPropertyWrongType {
+            get {
+                return ResourceManager.GetString("SetPropertyWrongType", resourceCulture);
             }
         }
         
@@ -5659,7 +6703,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to How long you watch the time go by when you do something that takes time. At Instant it passes at once, so there's nothing to stop..
+        ///   Looks up a localized string similar to How long you watch the time go by when you do something that takes time. At Instant it passes at once, so there&apos;s nothing to stop..
         /// </summary>
         public static string SettingsTimeSpeedDescription {
             get {
@@ -5668,7 +6712,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The value "{0}" of the property "{1}" has a frequency, but the property uses a shape..
+        ///   Looks up a localized string similar to The value &quot;{0}&quot; of the property &quot;{1}&quot; has a frequency, but the property uses a shape..
         /// </summary>
         public static string ShapeFrequencyNotAllowed {
             get {
@@ -5677,7 +6721,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting is {1}, but it must be more than 0..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting is {1}, but it must be more than 0..
         /// </summary>
         public static string ShapeMostWithinInvalid {
             get {
@@ -5686,7 +6730,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A shape's peak must be "low", "middle", or "high", optionally followed by "+", "++", "-", or "--"..
+        ///   Looks up a localized string similar to A shape&apos;s peak must be &quot;low&quot;, &quot;middle&quot;, or &quot;high&quot;, optionally followed by &quot;+&quot;, &quot;++&quot;, &quot;-&quot;, or &quot;--&quot;..
         /// </summary>
         public static string ShapePeakInvalid {
             get {
@@ -5695,7 +6739,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", which moves the peak outside the list..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, which moves the peak outside the list..
         /// </summary>
         public static string ShapePeakOutOfRange {
             get {
@@ -5785,7 +6829,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" gives "{1}" {2}, but it must be from {3} to {4}..
+        ///   Looks up a localized string similar to &quot;{0}&quot; gives &quot;{1}&quot; {2}, but it must be from {3} to {4}..
         /// </summary>
         public static string SlotValueOutOfRange {
             get {
@@ -5893,6 +6937,15 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to The rest is left for someone else.
+        /// </summary>
+        public static string StartHeldBack {
+            get {
+                return ResourceManager.GetString("StartHeldBack", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to In progress: {0}. Starting something else puts it on hold..
         /// </summary>
         public static string StartInProgress {
@@ -5916,6 +6969,15 @@ namespace OperaEtDies {
         public static string StartNoPlace {
             get {
                 return ResourceManager.GetString("StartNoPlace", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Someone else in the household is seeing to the rest.
+        /// </summary>
+        public static string StartPlanned {
+            get {
+                return ResourceManager.GetString("StartPlanned", resourceCulture);
             }
         }
         
@@ -6046,7 +7108,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but no step before it asks a question it remembers by that name..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but no step before it asks a question it remembers by that name..
         /// </summary>
         public static string StepAnswerUnknown {
             get {
@@ -6055,7 +7117,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has a step before its "meet" step that isn't a "goTo", "take", "put", "make", "dress", "undress", "remember", "choose", or "stop" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has a step before its &quot;meet&quot; step that isn&apos;t a &quot;goTo&quot;, &quot;take&quot;, &quot;put&quot;, &quot;make&quot;, &quot;dress&quot;, &quot;undress&quot;, &quot;remember&quot;, &quot;choose&quot;, or &quot;stop&quot; step..
         /// </summary>
         public static string StepAppointmentBeforeMeet {
             get {
@@ -6064,7 +7126,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must have exactly one "meet" step, directly among its steps..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must have exactly one &quot;meet&quot; step, directly among its steps..
         /// </summary>
         public static string StepAppointmentMeetCount {
             get {
@@ -6073,7 +7135,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" makes another appointment, which an appointment's steps can't..
+        ///   Looks up a localized string similar to &quot;{0}&quot; makes another appointment, which an appointment&apos;s steps can&apos;t..
         /// </summary>
         public static string StepAppointmentNested {
             get {
@@ -6082,7 +7144,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has no "do" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has no &quot;do&quot; step..
         /// </summary>
         public static string StepAppointmentWithoutDo {
             get {
@@ -6091,7 +7153,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A bundle must be its id, or an object with its "id" and "title"..
+        ///   Looks up a localized string similar to A bundle must be its id, or an object with its &quot;id&quot; and &quot;title&quot;..
         /// </summary>
         public static string StepBundleInvalid {
             get {
@@ -6100,7 +7162,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but no step before it takes anything into that bundle..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but no step before it takes anything into that bundle..
         /// </summary>
         public static string StepBundleUnknown {
             get {
@@ -6109,7 +7171,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must be from 0 to 100..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must be from 0 to 100..
         /// </summary>
         public static string StepChanceOutOfRange {
             get {
@@ -6118,7 +7180,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is only allowed in a need with a quota..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot;, but it isn&apos;t a need with a quota..
+        /// </summary>
+        public static string StepConditionOpenNotQuota {
+            get {
+                return ResourceManager.GetString("StepConditionOpenNotQuota", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed in a need with a quota..
         /// </summary>
         public static string StepConditionQuotaOnly {
             get {
@@ -6127,7 +7198,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "onFail" must be "next", "stop", an object with "skipTo" and a step's id, or an object with one of those for each cause of failure..
+        ///   Looks up a localized string similar to &quot;onFail&quot; must be &quot;next&quot;, &quot;stop&quot;, an object with &quot;skipTo&quot; and a step&apos;s id, or an object with one of those for each cause of failure..
         /// </summary>
         public static string StepFailureInvalid {
             get {
@@ -6136,7 +7207,43 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but another step of the same need, step list, or appointment has that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed for a &quot;gate&quot; step with &quot;until&quot; or &quot;on&quot;, which can have a &quot;timeout&quot; instead..
+        /// </summary>
+        public static string StepGateDelayWithCondition {
+            get {
+                return ResourceManager.GetString("StepGateDelayWithCondition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;gate&quot; step, so it must have &quot;until&quot;, &quot;on&quot;, or &quot;delay&quot;..
+        /// </summary>
+        public static string StepGateEmpty {
+            get {
+                return ResourceManager.GetString("StepGateEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed for a &quot;gate&quot; step with &quot;until&quot; or &quot;on&quot;..
+        /// </summary>
+        public static string StepGateTimeoutWithoutCondition {
+            get {
+                return ResourceManager.GetString("StepGateTimeoutWithoutCondition", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; includes &quot;{1}&quot;, but it isn&apos;t the home of a household in &quot;households&quot;..
+        /// </summary>
+        public static string StepHidePlaceNotHome {
+            get {
+                return ResourceManager.GetString("StepHidePlaceNotHome", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but another step of the same need, step list, or appointment has that id..
         /// </summary>
         public static string StepIdDuplicate {
             get {
@@ -6145,7 +7252,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" can't be the job site itself..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed in events, since a job is for a need..
+        /// </summary>
+        public static string StepJobNotInEvents {
+            get {
+                return ResourceManager.GetString("StepJobNotInEvents", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; can&apos;t be the job site itself..
         /// </summary>
         public static string StepJobPlaceInvalid {
             get {
@@ -6154,7 +7270,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" can't be set along with "appointment"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; can&apos;t be set along with &quot;appointment&quot;..
         /// </summary>
         public static string StepJobWithAppointment {
             get {
@@ -6163,7 +7279,52 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" calls the step list "{1}" from within itself..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;{1}&quot; step, which only events can have..
+        /// </summary>
+        public static string StepKindEventOnly {
+            get {
+                return ResourceManager.GetString("StepKindEventOnly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;{1}&quot; step, which an event for the world can only have among a &quot;direct&quot; step&apos;s steps..
+        /// </summary>
+        public static string StepKindNeedsPerson {
+            get {
+                return ResourceManager.GetString("StepKindNeedsPerson", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;{1}&quot; step, which only an event for the player can have, outside a &quot;direct&quot; step&apos;s steps..
+        /// </summary>
+        public static string StepKindNeedsPlayer {
+            get {
+                return ResourceManager.GetString("StepKindNeedsPlayer", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;{1}&quot; step, which events can&apos;t have..
+        /// </summary>
+        public static string StepKindNotInEvents {
+            get {
+                return ResourceManager.GetString("StepKindNotInEvents", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;{1}&quot; step, but &quot;onSkip&quot; can only have &quot;set&quot; and &quot;reveal&quot; steps..
+        /// </summary>
+        public static string StepKindNotInSkip {
+            get {
+                return ResourceManager.GetString("StepKindNotInSkip", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; calls the step list &quot;{1}&quot; from within itself..
         /// </summary>
         public static string StepListCalledInItself {
             get {
@@ -6172,7 +7333,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The step list "{0}" isn't called by any need or profession, so it's never carried out..
+        ///   Looks up a localized string similar to The step list &quot;{0}&quot; isn&apos;t called by any need or profession, so it&apos;s never carried out..
         /// </summary>
         public static string StepListNotCalled {
             get {
@@ -6181,7 +7342,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" names the "repeat" step "{1}", but it isn't inside it..
+        ///   Looks up a localized string similar to &quot;{0}&quot; names the &quot;repeat&quot; step &quot;{1}&quot;, but it isn&apos;t inside it..
         /// </summary>
         public static string StepLoopResultUnknown {
             get {
@@ -6190,7 +7351,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it isn't inside a "repeat" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it isn&apos;t inside a &quot;repeat&quot; step..
         /// </summary>
         public static string StepLoopResultWithoutLoop {
             get {
@@ -6199,7 +7360,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a "meet" step, which is only allowed directly among an appointment's steps..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;meet&quot; step, which is only allowed directly among an appointment&apos;s steps..
         /// </summary>
         public static string StepMeetNotAllowed {
             get {
@@ -6208,7 +7369,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is only allowed in a need whose quota is measured in time..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed in a need whose quota is measured in time..
         /// </summary>
         public static string StepMeetsQuotaNotAllowed {
             get {
@@ -6217,7 +7378,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is in a "finally", whose steps go on to the next one when they fail, so it can't have "onFail"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is in a &quot;finally&quot;, whose steps go on to the next one when they fail, so it can&apos;t have &quot;onFail&quot;..
         /// </summary>
         public static string StepOnFailInFinally {
             get {
@@ -6226,7 +7387,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but no step before it remembers a place by that name..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but no step before it remembers a place by that name..
         /// </summary>
         public static string StepPlaceUnknown {
             get {
@@ -6235,7 +7396,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" must match the kind of things the step that took bundle "{1}" took, and be left out for a bundle a "make" step made..
+        ///   Looks up a localized string similar to &quot;{0}&quot; must match the kind of things the step that took bundle &quot;{1}&quot; took, and be left out for a bundle a &quot;make&quot; step made..
         /// </summary>
         public static string StepPutKindMismatch {
             get {
@@ -6244,7 +7405,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a "repeat" step, which is only allowed in a need whose quota is measured in time..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;repeat&quot; step, which is only allowed in a need whose quota is measured in time..
         /// </summary>
         public static string StepRepeatNotAllowed {
             get {
@@ -6253,7 +7414,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a "repeat" step, so the steps it repeats must include a "do" step with "meetsQuota"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;repeat&quot; step, so the steps it repeats must include a &quot;do&quot; step with &quot;meetsQuota&quot;..
         /// </summary>
         public static string StepRepeatWithoutMeetsQuota {
             get {
@@ -6262,7 +7423,25 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't allowed for a "seek" step looking for friends, which looks wherever its clues say a friend might be..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;reveal&quot; step, so it must have &quot;ui&quot;, &quot;places&quot;, or both..
+        /// </summary>
+        public static string StepRevealEmpty {
+            get {
+                return ResourceManager.GetString("StepRevealEmpty", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; includes &quot;{1}&quot;, but it isn&apos;t a house in &quot;houses&quot; that&apos;s hidden or that a &quot;hide&quot; step hides..
+        /// </summary>
+        public static string StepRevealPlaceNotHidden {
+            get {
+                return ResourceManager.GetString("StepRevealPlaceNotHidden", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed for a &quot;seek&quot; step looking for friends, which looks wherever its clues say a friend might be..
         /// </summary>
         public static string StepSeekFriendsWithPlace {
             get {
@@ -6271,7 +7450,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is needed for a "{1}" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is only allowed in events..
+        /// </summary>
+        public static string StepSettingEventOnly {
+            get {
+                return ResourceManager.GetString("StepSettingEventOnly", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; is needed for a &quot;{1}&quot; step..
         /// </summary>
         public static string StepSettingMissing {
             get {
@@ -6280,7 +7468,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" isn't allowed for a "{1}" step..
+        ///   Looks up a localized string similar to &quot;{0}&quot; isn&apos;t allowed for a &quot;{1}&quot; step..
         /// </summary>
         public static string StepSettingNotAllowed {
             get {
@@ -6289,7 +7477,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" skips to "{1}", a "repeat" step it's inside, which is unclear. Use "loopContinue" to go on to its next pass, or "loopBreak" to leave it..
+        ///   Looks up a localized string similar to &quot;{0}&quot; skips to &quot;{1}&quot;, a &quot;repeat&quot; step it&apos;s inside, which is unclear. Use &quot;loopContinue&quot; to go on to its next pass, or &quot;loopBreak&quot; to leave it..
         /// </summary>
         public static string StepSkipToEnclosingLoop {
             get {
@@ -6298,7 +7486,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but no step of the same need, step list, or appointment has that id..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but no step of the same need, step list, or appointment has that id..
         /// </summary>
         public static string StepSkipToUnknown {
             get {
@@ -6307,7 +7495,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is a "wait" step, so it must have exactly one of "minutes" and "untilHour"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is a &quot;wait&quot; step, so it must have exactly one of &quot;minutes&quot;, &quot;untilHour&quot;, and &quot;until&quot;..
         /// </summary>
         public static string StepWaitInvalid {
             get {
@@ -6316,20 +7504,11 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is where a "wander" step wanders, so it must be a quarter, with "quarterKinds"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is where a &quot;wander&quot; step wanders, so it must be a quarter, with &quot;quarterKinds&quot;..
         /// </summary>
         public static string StepWanderPlaceInvalid {
             get {
                 return ResourceManager.GetString("StepWanderPlaceInvalid", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to {0} has "{1}", but family can only be "member" or "other"..
-        /// </summary>
-        public static string StepWhoFamilyInvalid {
-            get {
-                return ResourceManager.GetString("StepWhoFamilyInvalid", resourceCulture);
             }
         }
         
@@ -6406,6 +7585,15 @@ namespace OperaEtDies {
         }
         
         /// <summary>
+        ///   Looks up a localized string similar to Stop talking.
+        /// </summary>
+        public static string StopTalking {
+            get {
+                return ResourceManager.GetString("StopTalking", resourceCulture);
+            }
+        }
+        
+        /// <summary>
         ///   Looks up a localized string similar to Stop.
         /// </summary>
         public static string StopTime {
@@ -6424,7 +7612,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting must have either "values", or "keyedBy" with "valuesByKey" (which comes from the professions when keyed by a property whose values do) and optional "otherValues"..
+        ///   Looks up a localized string similar to Continue.
+        /// </summary>
+        public static string StoryContinue {
+            get {
+                return ResourceManager.GetString("StoryContinue", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting must have either &quot;values&quot;, or &quot;keyedBy&quot; with &quot;valuesByKey&quot; (which comes from the professions when keyed by a property whose values do) and optional &quot;otherValues&quot;..
         /// </summary>
         public static string StringDefaultsFormInvalid {
             get {
@@ -6433,7 +7630,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting is keyed by "{1}", but that isn't a value list property..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting is keyed by &quot;{1}&quot;, but that isn&apos;t a value list property..
         /// </summary>
         public static string StringDefaultsKeyedByInvalid {
             get {
@@ -6442,7 +7639,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting has no values for "{1}", which is a value of the property "{2}"..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting has no values for &quot;{1}&quot;, which is a value of the property &quot;{2}&quot;..
         /// </summary>
         public static string StringDefaultsKeyMissing {
             get {
@@ -6451,7 +7648,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" setting has values for "{1}", but the property "{2}" has no value with that id..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; setting has values for &quot;{1}&quot;, but the property &quot;{2}&quot; has no value with that id..
         /// </summary>
         public static string StringDefaultsKeyUnknown {
             get {
@@ -6469,7 +7666,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I haven't seen {0} lately.”.
+        ///   Looks up a localized string similar to “I haven&apos;t seen {0} lately.”.
         /// </summary>
         public static string TalkNotSeen {
             get {
@@ -6478,7 +7675,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm {0}.”.
+        ///   Looks up a localized string similar to “I&apos;m {0}.”.
         /// </summary>
         public static string TalkPlanBusy {
             get {
@@ -6496,7 +7693,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm on my way to {0}, where I'll be {1}.”.
+        ///   Looks up a localized string similar to “I&apos;m on my way to {0}, where I&apos;ll be {1}.”.
         /// </summary>
         public static string TalkPlanWalking {
             get {
@@ -6505,7 +7702,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm on my way to {0}, where I'll be {1} at {2}.”.
+        ///   Looks up a localized string similar to “I&apos;m on my way to {0}, where I&apos;ll be {1} at {2}.”.
         /// </summary>
         public static string TalkPlanWalkingAt {
             get {
@@ -6514,7 +7711,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm on my way home, where I'll be {0}.”.
+        ///   Looks up a localized string similar to “I&apos;m on my way home, where I&apos;ll be {0}.”.
         /// </summary>
         public static string TalkPlanWalkingHome {
             get {
@@ -6523,7 +7720,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm just on my way to {0}.”.
+        ///   Looks up a localized string similar to “I&apos;m just on my way to {0}.”.
         /// </summary>
         public static string TalkPlanWalkingIdle {
             get {
@@ -6532,7 +7729,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to “I'm just on my way home.”.
+        ///   Looks up a localized string similar to “I&apos;m just on my way home.”.
         /// </summary>
         public static string TalkPlanWalkingIdleHome {
             get {
@@ -6577,7 +7774,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} couldn't chat after all..
+        ///   Looks up a localized string similar to {0} couldn&apos;t chat after all..
         /// </summary>
         public static string TalkPromptGone {
             get {
@@ -6703,7 +7900,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} said they weren't doing anything in particular..
+        ///   Looks up a localized string similar to {0} said they weren&apos;t doing anything in particular..
         /// </summary>
         public static string TalkToldIdle {
             get {
@@ -6712,7 +7909,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} said they were on their way to {1}, where they'd be {2}..
+        ///   Looks up a localized string similar to {0} said they were on their way to {1}, where they&apos;d be {2}..
         /// </summary>
         public static string TalkToldWalking {
             get {
@@ -6721,7 +7918,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} said they were on their way to {1}, where they'd be {2} at {3}..
+        ///   Looks up a localized string similar to {0} said they were on their way to {1}, where they&apos;d be {2} at {3}..
         /// </summary>
         public static string TalkToldWalkingAt {
             get {
@@ -6730,7 +7927,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to {0} said they were on their way home, where they'd be {1}..
+        ///   Looks up a localized string similar to {0} said they were on their way home, where they&apos;d be {1}..
         /// </summary>
         public static string TalkToldWalkingHome {
             get {
@@ -6766,7 +7963,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" is blank..
+        ///   Looks up a localized string similar to The template &quot;{0}&quot; is blank..
         /// </summary>
         public static string TemplateBlank {
             get {
@@ -6775,7 +7972,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" uses itself, either directly or through other templates..
+        ///   Looks up a localized string similar to The template &quot;{0}&quot; uses itself, either directly or through other templates..
         /// </summary>
         public static string TemplateCycle {
             get {
@@ -6784,7 +7981,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template uses "{1}.{2}", but the value "{3}" has no "{2}" text..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; template uses &quot;{1}.{2}&quot;, but the value &quot;{3}&quot; has no &quot;{2}&quot; text..
         /// </summary>
         public static string TemplateFieldMissing {
             get {
@@ -6793,7 +7990,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template uses "{1}.{2}", but only value list properties have text..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; template uses &quot;{1}.{2}&quot;, but only value list properties have text..
         /// </summary>
         public static string TemplateFieldNotAllowed {
             get {
@@ -6802,7 +7999,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template uses the format "{1}", but the only supported format is "first_upper"..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; template uses the format &quot;{1}&quot;, but the only supported format is &quot;first_upper&quot;..
         /// </summary>
         public static string TemplateFormatUnknown {
             get {
@@ -6811,7 +8008,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" must have either "template" or "variants"..
+        ///   Looks up a localized string similar to The template &quot;{0}&quot; must have either &quot;template&quot; or &quot;variants&quot;..
         /// </summary>
         public static string TemplateFormInvalid {
             get {
@@ -6820,7 +8017,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" list includes "{1}", but there is no character property with that id..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; list includes &quot;{1}&quot;, but there is no character property with that id..
         /// </summary>
         public static string TemplateHiddenPropertyUnknown {
             get {
@@ -6829,16 +8026,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" uses more than {1} properties that obscurers can hide, which is too many to check..
-        /// </summary>
-        public static string TemplateHideableTooMany {
-            get {
-                return ResourceManager.GetString("TemplateHideableTooMany", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" has the same id as a character property..
+        ///   Looks up a localized string similar to The template &quot;{0}&quot; has the same id as a character property..
         /// </summary>
         public static string TemplateIdIsProperty {
             get {
@@ -6847,7 +8035,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template has a brace that isn't part of a valid placeholder. Use "{{{{" and "}}}}" for literal braces..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; template has a brace that isn&apos;t part of a valid placeholder. Use &quot;{{{{&quot; and &quot;}}}}&quot; for literal braces..
         /// </summary>
         public static string TemplateMalformed {
             get {
@@ -6856,16 +8044,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template uses "{1}", but that property has no value for the "{2}" role when {3}..
-        /// </summary>
-        public static string TemplatePropertyMissing {
-            get {
-                return ResourceManager.GetString("TemplatePropertyMissing", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The "{0}" template uses "{1}", but there is no character property or template with that id..
+        ///   Looks up a localized string similar to The &quot;{0}&quot; template uses &quot;{1}&quot;, but there is no character property or template with that id..
         /// </summary>
         public static string TemplatePropertyUnknown {
             get {
@@ -6874,20 +8053,11 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The "templates" list needs a template with the id "{0}"..
+        ///   Looks up a localized string similar to The &quot;templates&quot; list needs a template with the id &quot;{0}&quot;..
         /// </summary>
         public static string TemplateRequired {
             get {
                 return ResourceManager.GetString("TemplateRequired", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The template "{0}" has no variant whose condition is met for the "{1}" role when {2}..
-        /// </summary>
-        public static string TemplateVariantMissing {
-            get {
-                return ResourceManager.GetString("TemplateVariantMissing", resourceCulture);
             }
         }
         
@@ -6901,7 +8071,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The theme's "{0}" color is "{1}", but it must be written as #RRGGBB or #AARRGGBB..
+        ///   Looks up a localized string similar to The theme&apos;s &quot;{0}&quot; color is &quot;{1}&quot;, but it must be written as #RRGGBB or #AARRGGBB..
         /// </summary>
         public static string ThemeColorInvalid {
             get {
@@ -6910,7 +8080,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The theme's "{0}" font needs a font family..
+        ///   Looks up a localized string similar to The theme&apos;s &quot;{0}&quot; font needs a font family..
         /// </summary>
         public static string ThemeFontMissing {
             get {
@@ -6919,7 +8089,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The theme's "{0}" font scale is {1}, but it must be more than 0 and at most {2}..
+        ///   Looks up a localized string similar to The theme&apos;s &quot;{0}&quot; font scale is {1}, but it must be more than 0 and at most {2}..
         /// </summary>
         public static string ThemeFontScaleInvalid {
             get {
@@ -6928,7 +8098,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to The theme's font size is {0}, but it must be from {1} to {2}..
+        ///   Looks up a localized string similar to The theme&apos;s font size is {0}, but it must be from {1} to {2}..
         /// </summary>
         public static string ThemeFontSizeInvalid {
             get {
@@ -6960,6 +8130,15 @@ namespace OperaEtDies {
         public static string TimeOfDay {
             get {
                 return ResourceManager.GetString("TimeOfDay", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; starts and ends at the same time of day, so it never holds..
+        /// </summary>
+        public static string TimeRangeEmpty {
+            get {
+                return ResourceManager.GetString("TimeRangeEmpty", resourceCulture);
             }
         }
         
@@ -7018,7 +8197,16 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" has the group "{1}", but that's the id of a value of "{2}"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; has &quot;{1}&quot;, which isn&apos;t a part of the interface events can name..
+        /// </summary>
+        public static string UiIdUnknown {
+            get {
+                return ResourceManager.GetString("UiIdUnknown", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &quot;{0}&quot; has the group &quot;{1}&quot;, but that&apos;s the id of a value of &quot;{2}&quot;..
         /// </summary>
         public static string ValueGroupIsValue {
             get {
@@ -7198,7 +8386,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to Wait until it's time to set off to meet {0} ({1}).
+        ///   Looks up a localized string similar to Wait until it&apos;s time to set off to meet {0} ({1}).
         /// </summary>
         public static string WaitUntilSetOff {
             get {
@@ -7243,7 +8431,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to "{0}" is "{1}", but it must be "low", "medium", or "high"..
+        ///   Looks up a localized string similar to &quot;{0}&quot; is &quot;{1}&quot;, but it must be &quot;low&quot;, &quot;medium&quot;, or &quot;high&quot;..
         /// </summary>
         public static string WealthLevelNotAllowed {
             get {
@@ -7252,7 +8440,7 @@ namespace OperaEtDies {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to A value in the "{0}" list is blank..
+        ///   Looks up a localized string similar to A value in the &quot;{0}&quot; list is blank..
         /// </summary>
         public static string WeightedValueMissing {
             get {
@@ -7266,78 +8454,6 @@ namespace OperaEtDies {
         public static string WorkHeader {
             get {
                 return ResourceManager.GetString("WorkHeader", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to you.
-        /// </summary>
-        public static string RelationYou {
-            get {
-                return ResourceManager.GetString("RelationYou", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to your {0}.
-        /// </summary>
-        public static string RelationYour {
-            get {
-                return ResourceManager.GetString("RelationYour", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to Stop talking.
-        /// </summary>
-        public static string StopTalking {
-            get {
-                return ResourceManager.GetString("StopTalking", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to End conversation.
-        /// </summary>
-        public static string ConversationEnd {
-            get {
-                return ResourceManager.GetString("ConversationEnd", resourceCulture);
-            }
-        }
-        
-    
-        /// <summary>
-        ///   Looks up a localized string similar to The sun rises at {0} and sets at {1}, but sunrise must be from 0 to 23, and sunset after it and no later than 24..
-        /// </summary>
-        public static string CalendarSunTimesInvalid {
-            get {
-                return ResourceManager.GetString("CalendarSunTimesInvalid", resourceCulture);
-            }
-        }
-        /// <summary>
-        ///   Looks up a localized string similar to The sky "{0}" starts {1} minutes from sunrise or sunset, but it must be less than a day..
-        /// </summary>
-        public static string CalendarSkyMinutesOutOfRange {
-            get {
-                return ResourceManager.GetString("CalendarSkyMinutesOutOfRange", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to The sky "{0}" starts at the same time as "{1}"..
-        /// </summary>
-        public static string CalendarSkySameStart {
-            get {
-                return ResourceManager.GetString("CalendarSkySameStart", resourceCulture);
-            }
-        }
-        
-        /// <summary>
-        ///   Looks up a localized string similar to "{0}" has "{1}", but it isn't a sky in the calendar's "skies" list..
-        /// </summary>
-        public static string PortraitSkyUnknown {
-            get {
-                return ResourceManager.GetString("PortraitSkyUnknown", resourceCulture);
             }
         }
     }

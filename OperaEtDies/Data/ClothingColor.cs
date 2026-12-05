@@ -3,7 +3,8 @@ using OperaEtDies.Utility.Random;
 namespace OperaEtDies.Data;
 
 /// <summary>
-/// A color that clothing can be, from the clothing colors section of the data. Any clothing can be any color.
+/// A color that clothing can be, from the clothing colors section of the data. Any clothing can be any color chosen at
+/// random, and an outfit can give its clothing any color.
 /// </summary>
 public sealed class ClothingColor : IIdentified, IHasFrequency
 {
@@ -28,4 +29,10 @@ public sealed class ClothingColor : IIdentified, IHasFrequency
 	/// How common the color is when chosen at random.
 	/// </summary>
 	public FrequencyLevel Frequency { get; init; } = new(Utility.Random.Frequency.Common);
+
+	/// <summary>
+	/// Whether clothing can be given the color at random. A color that can't is only given by an outfit that names it,
+	/// such as a livery's.
+	/// </summary>
+	public bool Random { get; init; } = true;
 }

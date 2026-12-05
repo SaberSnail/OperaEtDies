@@ -77,11 +77,13 @@ public sealed class ScheduleSettingsTests
 			StepSettings =
 			[
 				new Step { Kind = StepKind.GoTo, Minutes = Amount(5) },
-				new Step { Kind = StepKind.Do, MeetsQuota = true, Bundle = Bundle("bag", "Bag"), When = new StepCondition { DoneForToday = true } },
+				new Step { Kind = StepKind.Do, MeetsQuota = true, Bundle = Bundle("bag", "Bag"), When = new Condition { Steps = new StepsCheck { DoneForToday = true } } },
 				new Step { Kind = StepKind.Take, Outfit = OutfitKind.Work, AfterDelay = new Duration(5) },
 				new Step { Kind = StepKind.Put, Bundle = Bundle(" "), Owner = StepOwner.Household, Accessories = false },
-				new Step { Kind = StepKind.Dress, AtWork = true, When = new StepCondition() },
+				new Step { Kind = StepKind.Dress, AtWork = true, When = new Condition() },
 				new Step { Kind = StepKind.Undress, Place = Home, Activity = "Undressing" },
+				new Step { Kind = StepKind.Stop, When = new Condition { Steps = new StepsCheck { Open = "level" } } },
+				new Step { Kind = StepKind.Stop, When = new Condition { Steps = new StepsCheck { Open = "missing" } } },
 			],
 		};
 		var runs = Runs("runs", Amount(1), shared: false, new Step { Kind = StepKind.Do }, CountRun());
@@ -92,7 +94,9 @@ public sealed class ScheduleSettingsTests
 			OurResources.StepSettingNotAllowed.FormatCurrentCulture("needs[level].steps[0].minutes", "goTo"),
 			OurResources.StepSettingNotAllowed.FormatCurrentCulture("needs[level].steps[1].bundle", "do"),
 			OurResources.StepMeetsQuotaNotAllowed.FormatCurrentCulture("needs[level].steps[1].meetsQuota"),
-			OurResources.StepConditionQuotaOnly.FormatCurrentCulture("needs[level].steps[1].when.doneForToday"),
+			OurResources.StepConditionQuotaOnly.FormatCurrentCulture("needs[level].steps[1].when.steps.doneForToday"),
+			OurResources.StepConditionOpenNotQuota.FormatCurrentCulture("needs[level].steps[6].when.steps.open", "level"),
+			OurResources.DataIdUnknown.FormatCurrentCulture("needs[level].steps[7].when.steps.open", "missing", "needs"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[level].steps[2].kind", "take"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[level].steps[2].from", "take"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[level].steps[2].bundle", "take"),
@@ -102,7 +106,7 @@ public sealed class ScheduleSettingsTests
 			OurResources.DataValueMissing.FormatCurrentCulture("needs[level].steps[3].bundle.id"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[level].steps[4].outfit", "dress"),
 			OurResources.StepSettingNotAllowed.FormatCurrentCulture("needs[level].steps[4].atWork", "dress"),
-			OurResources.DataValueMissing.FormatCurrentCulture("needs[level].steps[4].when"),
+			OurResources.ConditionEmpty.FormatCurrentCulture("needs[level].steps[4].when"),
 			OurResources.StepSettingMissing.FormatCurrentCulture("needs[level].steps[5].outfit", "undress"),
 			OurResources.StepSettingNotAllowed.FormatCurrentCulture("needs[level].steps[5].place", "undress"),
 			OurResources.StepSettingNotAllowed.FormatCurrentCulture("needs[level].steps[5].activity", "undress"),
@@ -183,8 +187,8 @@ public sealed class ScheduleSettingsTests
 	public void FactorsMustBeValid()
 	{
 		var settings = CreateScheduleSettings();
-		settings.UrgencyFactors = [new UrgencyFactor { Id = "chores", When = Condition("profession", "homemaker"), Needs = ["upkeep", "dusting"], Factor = 0 }];
-		settings.TravelTimeFactors = [new TravelTimeFactor { Id = "slow", When = Condition("profession", "infirm"), Factor = -1 }, new TravelTimeFactor { Id = "slow", When = Condition("profession", "infirm"), Factor = 2 }];
+		settings.UrgencyFactors = [new UrgencyFactor { Id = "chores", When = HasValue("profession", "homemaker"), Needs = ["upkeep", "dusting"], Factor = 0 }];
+		settings.TravelTimeFactors = [new TravelTimeFactor { Id = "slow", When = HasValue("profession", "infirm"), Factor = -1 }, new TravelTimeFactor { Id = "slow", When = HasValue("profession", "infirm"), Factor = 2 }];
 
 		Assert.That(settings.Validate(), Is.EquivalentTo(new[]
 		{
@@ -358,13 +362,13 @@ public sealed class ScheduleSettingsTests
 		var schedules = CreateScheduleSettings();
 		var outing = new Need
 		{
-			Id = "outing", Title = "Outing", Icon = "icon", Category = NeedCategory.Personal, PlaceSetting = Quarters(false, "beach"), When = Condition("profession", "pirate"),
+			Id = "outing", Title = "Outing", Icon = "icon", Category = NeedCategory.Personal, PlaceSetting = Quarters(false, "beach"), When = HasValue("profession", "pirate"),
 			Hours = new Hours { Start = 6, End = 12, Days = ["someday"] }, Quota = Timed(60),
 		};
 		var errand = new Need
 		{
 			Id = "errand", Title = "Errand", Icon = "icon", Category = NeedCategory.Personal, Level = Level(),
-			StepSettings = [new Step { Kind = StepKind.Do, When = new StepCondition { BusinessProfession = "pirate" } }, new Step { Kind = StepKind.Do, When = new StepCondition { BusinessProfession = "homemaker" } }],
+			StepSettings = [new Step { Kind = StepKind.Do, When = new Condition { Steps = new StepsCheck { BusinessProfession = "pirate" } } }, new Step { Kind = StepKind.Do, When = new Condition { Steps = new StepsCheck { BusinessProfession = "homemaker" } } }],
 		};
 		schedules.Needs = [.. schedules.Needs, outing, errand];
 		var gameData = CreateGameData();
@@ -375,9 +379,9 @@ public sealed class ScheduleSettingsTests
 		{
 			OurResources.DataIdUnknown.FormatCurrentCulture("needs[outing].place.quarterKinds", "beach", "quarterKinds"),
 			OurResources.DataIdUnknown.FormatCurrentCulture("needs[outing].hours.days", "someday", "days"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("needs[outing].when.values.profession", "pirate", "profession"),
-			OurResources.DataIdUnknown.FormatCurrentCulture("needs[errand].steps[0].when.businessProfession", "pirate", "professions"),
-			OurResources.DataIdUnknown.FormatCurrentCulture("needs[errand].steps[1].when.businessProfession", "homemaker", "professions"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("needs[outing].when.self.values.profession", "pirate", "profession"),
+			OurResources.DataIdUnknown.FormatCurrentCulture("needs[errand].steps[0].when.steps.businessProfession", "pirate", "professions"),
+			OurResources.DataIdUnknown.FormatCurrentCulture("needs[errand].steps[1].when.steps.businessProfession", "homemaker", "professions"),
 		}));
 	}
 

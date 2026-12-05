@@ -1,6 +1,7 @@
-<ResourceDictionary
+﻿<ResourceDictionary
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:controls="clr-namespace:OperaEtDies.Controls"
 	xmlns:local="clr-namespace:OperaEtDies.Controls.Clothing"
 	xmlns:operaEtDies="clr-namespace:OperaEtDies"
 	xmlns:utility="clr-namespace:GoldenAnvil.Utility.Windows;assembly=GoldenAnvil.Utility.Windows">
@@ -93,13 +94,14 @@
 					<!--  In the wardrobe, the outfits the player can change into, ending with nothing at all.  -->
 					<StackPanel Visibility="{Binding IsWardrobe, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
 						<TextBlock Style="{StaticResource ClothingHeaderStyle}" Text="{x:Static operaEtDies:OurResources.ClothingOutfitsHeader}" />
-						<ItemsControl ItemsSource="{Binding Outfits}">
+						<ItemsControl controls:UiPart.Id="outfits" ItemsSource="{Binding Outfits}">
 							<ItemsControl.ItemTemplate>
 								<DataTemplate DataType="{x:Type local:OutfitViewModel}">
 									<DockPanel Margin="0,0,0,8" LastChildFill="True">
 										<Button
 											Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ChangeInto}"
 											Content="{x:Static operaEtDies:OurResources.OutfitChangeInto}"
+											controls:UiPart.Id="{Binding UiId}"
 											DockPanel.Dock="Right"
 											Style="{StaticResource ClothingButtonStyle}" />
 										<TextBlock

@@ -1,4 +1,4 @@
-using System.Text.Json.Serialization;
+﻿using System.Text.Json.Serialization;
 using GoldenAnvil.Utility;
 using OperaEtDies.Utility.Random;
 
@@ -25,7 +25,7 @@ public sealed class Step
 	/// <summary>
 	/// When the step is carried out. Without it, it always is. A step whose condition isn't met is passed by.
 	/// </summary>
-	public StepCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// The hours the step can be carried out in, start to end. It fails if it's reached outside them, or they end while it's
@@ -52,7 +52,7 @@ public sealed class Step
 	/// nap's length), or for a quota need, what's left of the shift chosen when the goal was chosen. For a "meet" step, how
 	/// long past the appointment's time to wait for the other.
 	/// </summary>
-	[AllowedFor(nameof(Kind), StepKind.Do, StepKind.Wait, StepKind.Wander, StepKind.Seek, StepKind.Talk, StepKind.Ask, StepKind.Lead, StepKind.Meet)]
+	[AllowedFor(nameof(Kind), StepKind.Do, StepKind.Wait, StepKind.Wander, StepKind.Seek, StepKind.Talk, StepKind.Ask, StepKind.Lead, StepKind.Meet, StepKind.Narrate)]
 	[RequiredFor(nameof(Kind), StepKind.Wander, StepKind.Seek, StepKind.Talk, StepKind.Ask, StepKind.Lead, StepKind.Meet)]
 	public FamilyDuration? Minutes { get; init; }
 
@@ -163,17 +163,18 @@ public sealed class Step
 	public string? DelayActivity { get; init; }
 
 	/// <summary>
-	/// For a "repeat" step, the steps it repeats, and for a "group" step, the steps it carries out.
+	/// For a "repeat" step, the steps it repeats, for a "group" step, the steps it carries out, and for a "direct" step, the
+	/// steps the role it directs carries out.
 	/// </summary>
-	[AllowedFor(nameof(Kind), StepKind.Repeat, StepKind.Group)]
-	[RequiredFor(nameof(Kind), StepKind.Repeat, StepKind.Group)]
+	[AllowedFor(nameof(Kind), StepKind.Repeat, StepKind.Group, StepKind.Direct)]
+	[RequiredFor(nameof(Kind), StepKind.Repeat, StepKind.Group, StepKind.Direct)]
 	public IReadOnlyList<Step>? Steps { get; init; }
 
 	/// <summary>
-	/// For a "repeat" or "group" step, steps carried out whenever its steps are left, however that happens (for a "repeat"
-	/// step, once the loop as a whole ends), such as changing back out of clothes its steps changed into.
+	/// For a "repeat", "group", or "direct" step, steps carried out whenever its steps are left, however that happens (for a
+	/// "repeat" step, once the loop as a whole ends), such as changing back out of clothes its steps changed into.
 	/// </summary>
-	[AllowedFor(nameof(Kind), StepKind.Repeat, StepKind.Group)]
+	[AllowedFor(nameof(Kind), StepKind.Repeat, StepKind.Group, StepKind.Direct)]
 	public IReadOnlyList<Step>? Finally { get; init; }
 
 	/// <summary>
@@ -217,6 +218,87 @@ public sealed class Step
 	public int? UntilHour { get; init; }
 
 	/// <summary>
+	/// For a "wait" step, waits until this condition is met, rather than for a number of minutes or until an hour. For a
+	/// "gate" step, the condition it waits for.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Wait, StepKind.Gate)]
+	public Condition? Until { get; init; }
+
+	/// <summary>
+	/// For a "gate" step, something that happens that it waits for (while <see cref="Until"/> is met, if it has one).
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Gate)]
+	public EventHappening? On { get; init; }
+
+	/// <summary>
+	/// For a "gate" step without <see cref="Until"/> or <see cref="On"/>, how long it waits.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Gate)]
+	public DurationRange? Delay { get; init; }
+
+	/// <summary>
+	/// For a "gate" step with <see cref="Until"/> or <see cref="On"/>, how long it waits for them before it fails.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Gate)]
+	public DurationRange? Timeout { get; init; }
+
+	/// <summary>
+	/// For a "narrate" step, what the player is told, and for a "hint" step, the hint.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Narrate, StepKind.Hint)]
+	[RequiredFor(nameof(Kind), StepKind.Narrate, StepKind.Hint)]
+	public LongText? Text { get; init; }
+
+	/// <summary>
+	/// For a "narrate" step, whether it's the player character's thoughts rather than narration.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Narrate)]
+	public bool Thought { get; init; }
+
+	/// <summary>
+	/// For a "hint" step, the ids of the parts of the interface it points at, and for a "reveal" step, those it reveals.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Hint, StepKind.Reveal)]
+	[RequiredFor(nameof(Kind), StepKind.Hint)]
+	public IReadOnlyList<string>? Ui { get; init; }
+
+	/// <summary>
+	/// For a "reveal" step, the ids of the hidden houses it reveals, and for a "hide" step, the ids of the houses it hides.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Reveal, StepKind.Hide)]
+	[RequiredFor(nameof(Kind), StepKind.Hide)]
+	public IReadOnlyList<string>? Places { get; init; }
+
+	/// <summary>
+	/// For a "set" step, the values it sets.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Set)]
+	[RequiredFor(nameof(Kind), StepKind.Set)]
+	public StepSet? Set { get; init; }
+
+	/// <summary>
+	/// For a "direct" step, the name of the event's role it gives its steps to, and for a "hint" step, the role whose
+	/// controls it points at, such as the talk button beside their name, rather than the first of them.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Direct, StepKind.Hint)]
+	[RequiredFor(nameof(Kind), StepKind.Direct)]
+	public string? Role { get; init; }
+
+	/// <summary>
+	/// For a "hint" step, whether the player closes it: it has a close button, and the event waits for the player to close
+	/// it before going on. Otherwise it has none, and lasts until the next "gate" step passes, so it should ask the player
+	/// to do what that gate waits for.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Hint)]
+	public bool Close { get; init; }
+
+	/// <summary>
+	/// For a "direct" step, whether the event waits for the role to finish its steps before going on.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Direct)]
+	public bool Waits { get; init; }
+
+	/// <summary>
 	/// For a "wander" step, how long the person stays at each quarter they wander to.
 	/// </summary>
 	[AllowedFor(nameof(Kind), StepKind.Wander)]
@@ -231,11 +313,12 @@ public sealed class Step
 	public StepTarget? With { get; init; }
 
 	/// <summary>
-	/// For a "talk", "ask", or "seek" step, who can be talked with or looked for: only people who meet this condition (and
-	/// with <see cref="StepWho.Friends"/>, only the person's friends). Without it, anyone can.
+	/// For a "talk", "ask", or "seek" step, who can be talked with or looked for: only people who meet this condition, as
+	/// the other character. A "seek" step whose condition requires the other character to be a friend looks for friends.
+	/// Without it, anyone can.
 	/// </summary>
 	[AllowedFor(nameof(Kind), StepKind.Talk, StepKind.Ask, StepKind.Seek)]
-	public StepWho? Who { get; init; }
+	public Condition? Who { get; init; }
 
 	/// <summary>
 	/// For an "ask" step, the chance that the answer is yes.
@@ -265,6 +348,13 @@ public sealed class Step
 	/// </summary>
 	[AllowedFor(nameof(Kind), StepKind.Ask)]
 	public StepJob? Job { get; init; }
+
+	/// <summary>
+	/// For an "ask" step in an event, whether the player has to say yes when they're the one asked: they can't say no, and
+	/// are asked even if they turned the one asking down lately.
+	/// </summary>
+	[AllowedFor(nameof(Kind), StepKind.Ask)]
+	public bool Forced { get; init; }
 
 	/// <summary>
 	/// For a "dress" or "undress" step, whether the partner (the one the steps last talked with or asked) changes too, at
@@ -347,13 +437,13 @@ public sealed class Step
 		}
 
 		errors.AddRange(Check(nameof(Place), Place is not null));
-		if (Kind == StepKind.Seek && Who is { Friends: true } && Place is not null)
+		if (Kind == StepKind.Seek && Who is { RequiresFriend: true } && Place is not null)
 			errors.Add(OurResources.StepSeekFriendsWithPlace.FormatCurrentCulture($"{path}.place"));
 		if (Place is not null)
 			errors.AddRange(Place.Validate($"{path}.place"));
 		if (Kind == StepKind.Wander && Place is not null && Place.Kind != NeedPlace.Quarter)
 			errors.Add(OurResources.StepWanderPlaceInvalid.FormatCurrentCulture($"{path}.place"));
-		errors.AddRange(Check(nameof(Minutes), Minutes is not null, isRequired: (Kind == StepKind.Do && (need?.IsRuns ?? false)) || (Kind == StepKind.Wait && UntilHour is null)));
+		errors.AddRange(Check(nameof(Minutes), Minutes is not null, isRequired: (Kind == StepKind.Do && (need?.IsRuns ?? false)) || (Kind == StepKind.Wait && UntilHour is null && Until is null)));
 		errors.AddRange(Check(nameof(With), With is not null));
 		errors.AddRange(Check(nameof(Who), Who is not null));
 		errors.AddRange(Check(nameof(Chance), Chance is not null));
@@ -363,6 +453,8 @@ public sealed class Step
 		if (ForMinutes is not null)
 			errors.AddRange(ForMinutes.Validate($"{path}.forMinutes", isWhole: true));
 		errors.AddRange(Check(nameof(Appointment), Appointment is not null));
+		errors.AddRange(Check(nameof(Forced), Forced));
+
 		errors.AddRange(Check(nameof(WithPartner), WithPartner));
 		errors.AddRange(Check(nameof(ModestyComfort), ModestyComfort != 0));
 		errors.AddRange(ModestySettings.ValidateRange($"{path}.modestyComfort", ModestyComfort, -ModestySettings.MaxComfort));
@@ -389,7 +481,7 @@ public sealed class Step
 				errors.Add(OurResources.DataNumberTooSmall.FormatCurrentCulture($"{path}.stopMinutes.minimum", StopMinutes.Minimum.Minutes, 1));
 		}
 		errors.AddRange(Check(nameof(UntilHour), UntilHour is not null));
-		if (Kind == StepKind.Wait && Minutes is not null && UntilHour is not null)
+		if (Kind == StepKind.Wait && (Minutes is not null ? 1 : 0) + (UntilHour is not null ? 1 : 0) + (Until is not null ? 1 : 0) > 1)
 			errors.Add(OurResources.StepWaitInvalid.FormatCurrentCulture(path));
 		if (UntilHour is { } hour && hour is < 0 or > 23)
 			errors.Add(OurResources.ScheduleHourInvalid.FormatCurrentCulture($"{path}.untilHour", hour, 23));
@@ -414,19 +506,86 @@ public sealed class Step
 		errors.AddRange(Check(nameof(List), List is not null));
 		errors.AddRange(Check(nameof(Name), Name is not null));
 		errors.AddRange(Check(nameof(Player), Player is not null));
-		foreach (var (name, value) in new[] { ("replaces", Replaces), ("list", List), ("name", Name) })
+		errors.AddRange(Check(nameof(Until), Until is not null));
+		errors.AddRange(Check(nameof(On), On is not null));
+		errors.AddRange(Check(nameof(Delay), Delay is not null));
+		errors.AddRange(Check(nameof(Timeout), Timeout is not null));
+		errors.AddRange(Check(nameof(Text), Text is not null));
+		errors.AddRange(Check(nameof(Thought), Thought));
+		errors.AddRange(Check(nameof(Ui), Ui is not null));
+		errors.AddRange(Check(nameof(Set), Set is not null));
+		errors.AddRange(Check(nameof(Role), Role is not null));
+		errors.AddRange(Check(nameof(Waits), Waits));
+		errors.AddRange(Check(nameof(Close), Close));
+		errors.AddRange(ValidateEventSettings(path));
+		foreach (var (name, value) in new[] { ("replaces", Replaces), ("list", List), ("name", Name), ("role", Role) })
 		{
 			if (value is not null && string.IsNullOrWhiteSpace(value))
 				errors.Add(OurResources.DataValueMissing.FormatCurrentCulture($"{path}.{name}"));
 		}
 
-		if (When is { } when)
-			errors.AddRange(when.Validate($"{path}.when", need));
-		if (Who is { } who)
-			errors.AddRange(who.Validate($"{path}.who"));
+		if (When is not null)
+			errors.AddRange(When.Validate($"{path}.when", ConditionScope.Step, null));
+		foreach (var (checkPath, check) in Need.GetConditionsWithin($"{path}.when", When))
+			errors.AddRange(check.Validate(checkPath, need));
+		if (Who is not null)
+			errors.AddRange(Who.Validate($"{path}.who", ConditionScope.Who, null));
 
 		if (Player is { } player)
 			errors.AddRange(player.Validate($"{path}.player", this));
+		return errors;
+	}
+
+	/// <summary>
+	/// Validates the settings of the kinds of step only events have, and a "wait" step's condition, once each has been
+	/// checked as allowed for its kind.
+	/// </summary>
+	private IEnumerable<string> ValidateEventSettings(string path)
+	{
+		var errors = new List<string>();
+		if (Until is not null)
+			errors.AddRange(Until.Validate($"{path}.until", ConditionScope.Step, null));
+		foreach (var (checkPath, check) in Need.GetConditionsWithin($"{path}.until", Until))
+			errors.AddRange(check.Validate(checkPath, null));
+		if (On is not null)
+			errors.AddRange(On.Validate($"{path}.on"));
+
+		// A reveal reveals parts of the interface, hidden houses, or both.
+		if (Kind == StepKind.Reveal && Ui is null && Places is null)
+			errors.Add(OurResources.StepRevealEmpty.FormatCurrentCulture(path));
+		foreach (var (name, list) in new[] { ("ui", Ui), ("places", Places) })
+		{
+			if (Kind is StepKind.Reveal or StepKind.Hide && list is not null && (list.Count == 0 || list.Any(string.IsNullOrWhiteSpace)))
+				errors.Add((list.Count == 0 ? OurResources.DataListEmpty : OurResources.DataListItemBlank).FormatCurrentCulture($"{path}.{name}"));
+		}
+
+		// A gate waits for a condition or something happening, with an optional timeout, or else for a while.
+		if (Kind == StepKind.Gate)
+		{
+			var waitsFor = Until is not null || On is not null;
+			if (!waitsFor && Delay is null)
+				errors.Add(OurResources.StepGateEmpty.FormatCurrentCulture(path));
+			if (waitsFor && Delay is not null)
+				errors.Add(OurResources.StepGateDelayWithCondition.FormatCurrentCulture($"{path}.delay"));
+			if (!waitsFor && Timeout is not null)
+				errors.Add(OurResources.StepGateTimeoutWithoutCondition.FormatCurrentCulture($"{path}.timeout"));
+		}
+
+		foreach (var (name, range) in new[] { ("delay", Delay), ("timeout", Timeout) })
+		{
+			if (range is null)
+				continue;
+			errors.AddRange(CharacterData.ValidateRange($"{path}.{name}", range));
+			if (range.Minimum < 1)
+				errors.Add(OurResources.DataNumberTooSmall.FormatCurrentCulture($"{path}.{name}.minimum", range.Minimum.Minutes, 1));
+		}
+
+		if (Text is not null && string.IsNullOrWhiteSpace(Text.Text))
+			errors.Add(OurResources.DataValueMissing.FormatCurrentCulture($"{path}.text.text"));
+		if (Ui is not null)
+			errors.AddRange(DataValidation.ValidateStrings($"{path}.ui", Ui));
+		if (Set is not null)
+			errors.AddRange(Set.Validate($"{path}.set"));
 		return errors;
 	}
 }
@@ -560,6 +719,49 @@ public enum StepKind
 	/// before it are carried out once the person sets off, and those after it once the appointment starts.
 	/// </summary>
 	Meet,
+
+	/// <summary>
+	/// Only in events. Waits, without holding anyone up, for a condition, for something to happen, or for a while.
+	/// </summary>
+	Gate,
+
+	/// <summary>
+	/// Only in events. Tells the player something: narration, or their character's thoughts.
+	/// </summary>
+	Narrate,
+
+	/// <summary>
+	/// Only in events. Gives the player a hint about the interface, pointing at the parts it's about, without interrupting
+	/// them.
+	/// </summary>
+	Hint,
+
+	/// <summary>
+	/// Only in events. Sets values of properties of the characters, the location, or the world. It takes no time.
+	/// </summary>
+	Set,
+
+	/// <summary>
+	/// Only in events. Reveals parts of the interface that were hidden. It takes no time.
+	/// </summary>
+	Reveal,
+
+	/// <summary>
+	/// Only in events. Hides houses, taking them off the map and out of everyone's way until they're revealed. It takes no
+	/// time.
+	/// </summary>
+	Hide,
+
+	/// <summary>
+	/// Only in events. Gives one of the event's roles steps of their own to carry out, which they can't stop.
+	/// </summary>
+	Direct,
+
+	/// <summary>
+	/// Only in events. Skips the tutorial: what each tutorial event that hasn't finished does when skipped is carried out
+	/// in its place, tutorial events still running end, and every part of the interface is revealed. It takes no time.
+	/// </summary>
+	SkipTutorial,
 }
 
 /// <summary>
@@ -582,72 +784,6 @@ public enum StepTarget
 	/// Anyone there, chosen at random.
 	/// </summary>
 	Anyone,
-}
-
-/// <summary>
-/// Who a step talks with, asks, or looks for: people who meet a condition on their character, and if it says so, only
-/// the person's friends. Its values and not values can also list "family", with "member" for those in the same household
-/// as the person taking the step, or "other" for those who aren't.
-/// </summary>
-public sealed class StepWho : CharacterCondition
-{
-	/// <summary>
-	/// The key for whether someone is in the household of the person taking the step.
-	/// </summary>
-	public const string FamilyKey = "family";
-
-	/// <summary>
-	/// The family value for someone in the household of the person taking the step.
-	/// </summary>
-	public const string FamilyMember = "member";
-
-	/// <summary>
-	/// The family value for someone not in the household of the person taking the step.
-	/// </summary>
-	public const string FamilyOther = "other";
-
-	/// <summary>
-	/// Only the person's friends, among those who meet the rest of the condition. A "seek" step looking for friends picks
-	/// a friend and where they might be from clues, rather than looking in a place.
-	/// </summary>
-	public bool Friends { get; init; }
-
-	/// <summary>
-	/// Whether it says anything about family.
-	/// </summary>
-	public bool HasFamily => (Values?.ContainsKey(FamilyKey) ?? false) || (NotValues?.ContainsKey(FamilyKey) ?? false);
-
-	/// <summary>
-	/// Gets the condition to check against the character properties: itself without family, which isn't a property, or
-	/// null if it's only about friends or family, without any condition on their character.
-	/// </summary>
-	internal CharacterCondition? GetPropertyCondition()
-	{
-		var values = WithoutFamily(Values);
-		var notValues = WithoutFamily(NotValues);
-		return values is not null || notValues is not null || Hidden is { Count: > 0 } ? new CharacterCondition { Values = values, NotValues = notValues, Hidden = Hidden } :
-			Friends || HasFamily ? null : this;
-	}
-
-	/// <summary>
-	/// Checks that its family values are "member" or "other".
-	/// </summary>
-	internal IEnumerable<string> Validate(string path)
-	{
-		foreach (var (name, values) in new[] { ("values", Values), ("notValues", NotValues) })
-		{
-			if (values?.GetValueOrDefault(FamilyKey) is not { } family)
-				continue;
-			var listName = $"{path}.{name}.{FamilyKey}";
-			if (family.Count == 0)
-				yield return OurResources.DataListEmpty.FormatCurrentCulture(listName);
-			foreach (var value in family.Where(x => x is not FamilyMember and not FamilyOther))
-				yield return OurResources.StepWhoFamilyInvalid.FormatCurrentCulture(listName, value);
-		}
-	}
-
-	private static IReadOnlyDictionary<string, IReadOnlyList<string>>? WithoutFamily(IReadOnlyDictionary<string, IReadOnlyList<string>>? values) =>
-		values?.Where(x => x.Key != FamilyKey).ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal) is { Count: > 0 } rest ? rest : null;
 }
 
 /// <summary>
@@ -859,7 +995,7 @@ public sealed class StepChance
 /// </summary>
 public sealed class ChanceFactor
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	public required double Factor { get; init; }
 }
@@ -881,9 +1017,10 @@ public enum StepOwner
 }
 
 /// <summary>
-/// When a step is carried out. Every setting it has must be met.
+/// The part of a condition about the steps being carried out and the person carrying them out. Every setting it has
+/// must be met.
 /// </summary>
-public sealed class StepCondition
+public sealed class StepsCheck
 {
 	/// <summary>
 	/// Met when the person has an outfit of this kind that they aren't dressed in, with every piece of it worn, carried, or
@@ -892,19 +1029,26 @@ public sealed class StepCondition
 	public OutfitKind? OutfitAtHome { get; init; }
 
 	/// <summary>
+	/// Met when the person is wearing any of their clothes of this kind, or for "nothing", is dressed in an outfit of
+	/// nothing.
+	/// </summary>
+	public OutfitKind? Wearing { get; init; }
+
+	/// <summary>
 	/// For a quota need, met when this is whether its quota for the day or week is done, or its hours for the day are over.
 	/// </summary>
 	public bool? DoneForToday { get; init; }
 
 	/// <summary>
+	/// Met when the person has the quota need with this id and it's open now: within its hours (their profession's work
+	/// hours, for work at their workplace), on a day it can be met.
+	/// </summary>
+	public string? Open { get; init; }
+
+	/// <summary>
 	/// Met when the person is at a place like this one.
 	/// </summary>
 	public SchedulePlace? At { get; init; }
-
-	/// <summary>
-	/// Met within these hours of the day. It can only have a start and an end.
-	/// </summary>
-	public Hours? Hours { get; init; }
 
 	/// <summary>
 	/// Met when at least this many minutes are left of the time chosen for the goal.
@@ -937,83 +1081,34 @@ public sealed class StepCondition
 	public string? Carrying { get; init; }
 
 	/// <summary>
-	/// Met when this condition isn't met.
+	/// Gets the names of the settings it has that check what the steps carried out so far kept track of.
 	/// </summary>
-	public StepCondition? Not { get; init; }
+	internal IEnumerable<string> GetSequenceSettings() =>
+		new[] { ("carrying", Carrying is not null), ("answeredYes", AnsweredYes is not null), ("answeredNo", AnsweredNo is not null) }.Where(x => x.Item2).Select(x => x.Item1);
 
 	/// <summary>
-	/// Met when at least one of these conditions is met.
+	/// Gets the names of the settings it has that check the need the steps are for.
 	/// </summary>
-	public IReadOnlyList<StepCondition>? Any { get; init; }
+	internal IEnumerable<string> GetNeedSettings() =>
+		new[] { ("doneForToday", DoneForToday is not null), ("shiftLeft", ShiftLeft is not null), ("hasJob", HasJob is not null) }.Where(x => x.Item2).Select(x => x.Item1);
 
 	/// <summary>
-	/// Gets the conditions it's made of (its "not" and "any"), each with its path, and theirs in turn.
-	/// </summary>
-	internal IEnumerable<(string Path, StepCondition Condition)> GetNested(string path)
-	{
-		if (Not is { } not)
-		{
-			yield return ($"{path}.not", not);
-			foreach (var nested in not.GetNested($"{path}.not"))
-				yield return nested;
-		}
-
-		var any = Any ?? [];
-		for (var index = 0; index < any.Count; index++)
-		{
-			if (any[index] is not { } item)
-				continue;
-			yield return ($"{path}.any[{index}]", item);
-			foreach (var nested in item.GetNested($"{path}.any[{index}]"))
-				yield return nested;
-		}
-	}
-
-	/// <summary>
-	/// Validates the condition, for the need whose steps it's in, if it's known. Without one, as for a step list no need
+	/// Validates the check, for the need whose steps it's in, if it's known. Without one, as for a step list no need
 	/// calls, checks that depend on the need are left out.
 	/// </summary>
 	internal IEnumerable<string> Validate(string path, Need? need)
 	{
 		if (DoneForToday is not null && need is not null && need.Kind != NeedKind.Quota)
 			yield return OurResources.StepConditionQuotaOnly.FormatCurrentCulture($"{path}.doneForToday");
-		if (OutfitAtHome is null && DoneForToday is null && At is null && Hours is null && ShiftLeft is null && BusinessProfession is null && AnsweredYes is null && AnsweredNo is null &&
-			HasJob is null && Carrying is null && Not is null && Any is null)
+		if (OutfitAtHome is null && Wearing is null && DoneForToday is null && Open is null && At is null && ShiftLeft is null && BusinessProfession is null && AnsweredYes is null && AnsweredNo is null &&
+			HasJob is null && Carrying is null)
 		{
 			yield return OurResources.DataValueMissing.FormatCurrentCulture(path);
 		}
 
-		if (Not is { } not)
-		{
-			foreach (var error in not.Validate($"{path}.not", need))
-				yield return error;
-		}
-
-		if (Any is { } any)
-		{
-			if (any.Count == 0)
-				yield return OurResources.DataListEmpty.FormatCurrentCulture($"{path}.any");
-			for (var index = 0; index < any.Count; index++)
-			{
-				if (any[index] is not { } item)
-				{
-					yield return OurResources.DataListItemEmpty.FormatCurrentCulture($"{path}.any");
-					continue;
-				}
-
-				foreach (var error in item.Validate($"{path}.any[{index}]", need))
-					yield return error;
-			}
-		}
 		if (At is { } at)
 		{
 			foreach (var error in at.Validate($"{path}.at"))
-				yield return error;
-		}
-
-		if (Hours is { } hours)
-		{
-			foreach (var error in hours.Validate($"{path}.hours", this))
 				yield return error;
 		}
 
@@ -1021,6 +1116,8 @@ public sealed class StepCondition
 			yield return OurResources.DataNumberNotPositive.FormatCurrentCulture($"{path}.shiftLeft", ShiftLeft);
 		if (Carrying is not null && string.IsNullOrWhiteSpace(Carrying))
 			yield return OurResources.DataValueMissing.FormatCurrentCulture($"{path}.carrying");
+		if (Open is not null && string.IsNullOrWhiteSpace(Open))
+			yield return OurResources.DataValueMissing.FormatCurrentCulture($"{path}.open");
 	}
 }
 
@@ -1037,7 +1134,7 @@ public sealed class StepOption : IHasFrequency
 	/// <summary>
 	/// When it can be chosen. Without it, it always can.
 	/// </summary>
-	public StepCondition? When { get; init; }
+	public Condition? When { get; init; }
 
 	/// <summary>
 	/// How the player sees the option when they choose: required for the options of a "choose" step that doesn't take the

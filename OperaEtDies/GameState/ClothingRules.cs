@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility.Calendar;
+﻿using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
 
 namespace OperaEtDies.GameState;
@@ -38,6 +38,13 @@ internal static class ClothingRules
 	public static bool IsWearingAny(Person person, OutfitKind kind) => person.GetOutfits(kind).Any(x => x.Pieces.Any(y => y.Wearer == person));
 
 	/// <summary>
+	/// Whether a person is wearing any of their clothes of a kind, or for an outfit of nothing, is dressed in one, as a
+	/// condition's "wearing" checks.
+	/// </summary>
+	public static bool IsWearingClothesOf(Person person, OutfitKind kind) =>
+		kind == OutfitKind.Nothing ? IsWearingKind(person, kind) : IsWearingAny(person, kind);
+
+	/// <summary>
 	/// Whether a person has changed into an outfit and not out of it: they're wearing any of it, or for an outfit of
 	/// nothing at all, they changed into it from the clothes it replaced.
 	/// </summary>
@@ -75,7 +82,7 @@ internal static class ClothingRules
 	/// </summary>
 	public static IEnumerable<ClothingPiece> GetNeededClothes(Person person, StepSequence sequence) =>
 		sequence.Role != SequenceRole.Steps ? [] :
-		sequence.Need.Steps.Skip(sequence.Step)
+		sequence.Source.Steps.Skip(sequence.Step)
 			.Where(x => x.Kind == StepKind.Undress)
 			.Select(x => x.Outfit!.Value)
 			.Distinct()
@@ -188,7 +195,7 @@ internal static class ClothingRules
 	/// it calls for at a level of comfort, in the order of the slots.
 	/// </summary>
 	public static IReadOnlyList<(ClothingSlot Slot, int Modesty, int Minimum)> GetModesty(GameData gameData, Person person, IEnumerable<ClothingItem> worn, double comfort) =>
-		OutfitModesty.GetModesty(gameData, person.GetConditionValueId, worn, comfort);
+		OutfitModesty.GetModesty(gameData, person, worn, comfort);
 
 	/// <summary>
 	/// Whether someone would be comfortable in the clothes of an outfit (for an incomplete one, over what they're wearing,

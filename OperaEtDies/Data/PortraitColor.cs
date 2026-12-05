@@ -53,7 +53,7 @@ public sealed class PortraitColor : IIdentified
 /// </summary>
 public sealed class PortraitColorVariant
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	/// <summary>
 	/// A hex color, or the id of an earlier color.

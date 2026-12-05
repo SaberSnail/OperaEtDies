@@ -120,6 +120,39 @@ public static class Motion
 	private static void OnAppearingElementLoaded(object sender, RoutedEventArgs e) => AppearAfterDelay((UIElement) sender);
 
 	/// <summary>
+	/// Fades an element in, such as a part of the interface as the tutorial reveals it.
+	/// </summary>
+	public static void FadeIn(UIElement element)
+	{
+		ArgumentNullException.ThrowIfNull(element);
+		if (!IsReduced)
+			Start(element, UIElement.OpacityProperty, new DoubleAnimation(0, 1, FadeDuration) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
+	}
+
+	/// <summary>
+	/// How long one pulse of something drawing attention takes, such as the ring of a hint around a part of the interface.
+	/// </summary>
+	public static TimeSpan PulseDuration { get; } = TimeSpan.FromMilliseconds(500);
+
+	/// <summary>
+	/// Pulses an element (fading it partway out and back in) for as long as it's shown, to draw attention to it, such as
+	/// the ring of a hint. With reduced motion, it's steady.
+	/// </summary>
+	public static void Pulse(UIElement element)
+	{
+		ArgumentNullException.ThrowIfNull(element);
+		if (!IsReduced)
+		{
+			Start(element, UIElement.OpacityProperty, new DoubleAnimation(1, 0.2, PulseDuration)
+			{
+				AutoReverse = true,
+				RepeatBehavior = RepeatBehavior.Forever,
+				EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+			});
+		}
+	}
+
+	/// <summary>
 	/// Whether an element unfolds (see <see cref="UnfoldIn"/>) each time it's shown, such as the conversation in a person's
 	/// line: <c>controls:Motion.UnfoldsWhenShown="True"</c>.
 	/// </summary>

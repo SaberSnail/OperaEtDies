@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility;
+﻿using GoldenAnvil.Utility;
 using OperaEtDies.GameState;
 
 namespace OperaEtDies.Controls.Locations;
@@ -17,7 +17,7 @@ public sealed class StopPromptViewModel : ViewModelBase, INumberedChoices
 		var options = world.GetPlayerStopOptions(sequence);
 		CanFinishUp = options.CanFinishUp;
 		CanKeep = options.Kept is not null;
-		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Need.GetActivity(sequence.IsDone ? null : sequence.Step, world.Player.Business?.Profession.Id), sequence));
+		var activity = PlayerStepsViewModel.LowerFirst(ActivityText.Fill(sequence.Source.GetActivity(sequence.IsDone ? null : sequence.Step, world.Player.Business?.Profession.Id), sequence));
 		var notes = new List<string> { OurResources.StopPromptQuestion.FormatCurrentCulture(activity) };
 		if (options.CanFinishUp)
 			notes.Add(OurResources.StopPromptFinishUpNote);

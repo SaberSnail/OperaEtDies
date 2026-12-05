@@ -84,9 +84,9 @@ public static class AppointmentText
 	{
 		ArgumentNullException.ThrowIfNull(world);
 		ArgumentNullException.ThrowIfNull(appointment);
-		var (_, meet, _) = appointment.Need.GetAppointmentSteps(appointment.Step)!.Value;
+		var (_, meet, _) = appointment.Source.GetAppointmentSteps(appointment.Step)!.Value;
 		return appointment.Client == world.Player ? OurResources.AppointmentActivityClient.FormatCurrentCulture(appointment.Worker.FullName) :
-			ActivityText.Fill(appointment.Need.GetActivity(meet + 1, world.Player.Business?.Profession.Id), appointment.GetOther(world.Player));
+			ActivityText.Fill(appointment.Source.GetActivity(meet + 1, world.Player.Business?.Profession.Id), appointment.GetOther(world.Player));
 	}
 
 	/// <summary>
@@ -126,7 +126,8 @@ public static class AppointmentText
 	/// </summary>
 	private static AppointmentLine? GetLine(Appointment appointment, bool isWorker)
 	{
-		var settings = appointment.Need.Steps[appointment.Step].Appointment;
+		var settings = appointment.Source.Steps[appointment.Step].Appointment;
+
 		return isWorker ? settings?.Start : settings?.Ready;
 	}
 

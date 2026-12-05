@@ -1,4 +1,5 @@
 using GoldenAnvil.Utility;
+using OperaEtDies.Controls.Developer;
 using OperaEtDies.Controls.Locations;
 using OperaEtDies.Data;
 using OperaEtDies.GameState;
@@ -20,11 +21,13 @@ public sealed class CharacterViewModel : ViewModelBase, ISheet
 		CanViewStatus = isDeveloper && !person.IsPlayer;
 		Person = new LocationPersonViewModel(person, gameData.PortraitRenderer, gameData.Schedules, gameData.Relationships, developerCalendar: isDeveloper ? gameData.Calendar : null);
 
-		// Relationships are listed from the closest down.
+		// Relationships are listed from the closest down, leaving out people the player doesn't know about yet, whose home
+		// is hidden (but not for developers).
 		var settings = gameData.Relationships;
 		if (person.IsPlayer || isDeveloper)
 		{
 			Relationships = person.Relationships
+				.Where(x => isDeveloper || !x.Key.Home.IsHidden)
 				.OrderByDescending(x => x.Value.Score)
 				.ThenBy(x => x.Key.FullName, StringComparer.CurrentCulture)
 				.Select(x => new CharacterRelationshipViewModel(x.Key, x.Value, settings, isDeveloper))
@@ -38,16 +41,19 @@ public sealed class CharacterViewModel : ViewModelBase, ISheet
 		if (world.BoldnessProperty is { } boldness && world.GetBoldness(person) is not null)
 		{
 			BoldnessTitle = boldness.Title;
-			var range = gameData.GetRange(boldness, person.IsPlayer ? CharacterRole.Player : CharacterRole.Npc);
+			var range = gameData.GetRange(boldness, person.IsPlayer ? CharacterKind.Player : CharacterKind.Npc);
 			(BoldnessMinimum, BoldnessMaximum) = (range.Minimum, range.Maximum);
 			IsBoldnessShown = person.IsPlayer;
 			IsBoldnessDeveloperOnly = !person.IsPlayer && isDeveloper;
 			CanChangeBoldness = person.IsPlayer && isDeveloper;
 		}
 
-		// Developers see the last time the person saw each other person, from the most recent.
+		// Developers see the last time the person saw each other person, from the most recent, and can change the values of
+		// their properties, as a "set" step does.
 		if (isDeveloper)
 		{
+			Properties = DeveloperPropertyViewModel.CreateAll(gameData.CharacterProperties, id => person.Traits.Values.GetValueOrDefault(id), (id, value) => world.SetPropertyValue(person, id, value));
+
 			Sightings = person.Sightings
 				.OrderByDescending(x => x.Value.Time)
 				.ThenBy(x => x.Key.FullName, StringComparer.CurrentCulture)
@@ -138,6 +144,11 @@ public sealed class CharacterViewModel : ViewModelBase, ISheet
 	/// at The Ford, 7:15", or null if they aren't shown.
 	/// </summary>
 	public IReadOnlyList<string>? Sightings { get; }
+
+	/// <summary>
+	/// For developers, the person's flags and values, with a way to change each, or null if they aren't shown.
+	/// </summary>
+	public IReadOnlyList<DeveloperPropertyViewModel>? Properties { get; }
 
 	/// <summary>
 	/// Whether sightings are shown, but there are none.

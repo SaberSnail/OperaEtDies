@@ -58,11 +58,11 @@ public sealed class PortraitDataTests
 				"portraitColors": [
 					{ "id": "skin", "color": "later" },
 					{ "id": "later", "color": "#FFFFFF", "mix": "#000000" },
-					{ "id": "shade", "color": "skin", "mix": "#000000", "amount": 2, "variants": [ { "when": { "values": { "nothing": [ "x" ] } }, "color": "#12345" } ] }
+					{ "id": "shade", "color": "skin", "mix": "#000000", "amount": 2, "variants": [ { "when": { "self": { "values": { "nothing": [ "x" ] } } }, "color": "#12345" } ] }
 				],
 				"portraitScales": [
 					{ "id": "wide", "x": 0, "variants": [] },
-					{ "id": "wide2", "variants": [ { "when": { "values": { "gender": [ "gender_male" ] } }, "y": -1 } ] }
+					{ "id": "wide2", "variants": [ { "when": { "self": { "values": { "gender": [ "gender_male" ] } } }, "y": -1 } ] }
 				],
 				"portraitOffsets": [
 					{ "id": "up", "variants": [] },
@@ -70,7 +70,7 @@ public sealed class PortraitDataTests
 				],
 				"portraitLayers": [
 					{ "id": "a", "ai": true, "scale": "narrow", "offset": "down", "shapes": [ { "path": "M0,0 L10,10 Q" , "fill": "skin", "scale": "tall" } ] },
-					{ "id": "a2", "ai": true, "when": { "values": { "gender": [ "gender_unknown" ] } }, "shapes": [ { "path": "M0,0 H10", "opacity": 1.5 } ] },
+					{ "id": "a2", "ai": true, "when": { "self": { "values": { "gender": [ "gender_unknown" ] } } }, "shapes": [ { "path": "M0,0 H10", "opacity": 1.5 } ] },
 					{ "id": "b", "ai": true, "shapes": [ { "path": "M0,0 H10", "stroke": "skin", "strokeWidth": 0, "gradient": "radial", "fillTo": "#000000" } ] },
 					{ "id": "c", "ai": true, "shapes": [ { "path": "M0,0 H10", "fill": "skin", "fillTo": "#000000" } ] },
 					{ "id": "d", "ai": true, "at": {}, "shapes": [ { "path": "M0,0 H10", "stroke": "#000000" } ] },
@@ -112,11 +112,11 @@ public sealed class PortraitDataTests
 		File.WriteAllText(Path.Combine(m_directory, "Portraits.json"), """
 			{
 				"portraits": { "width": 10, "height": 10 },
-				"portraitColors": [ { "id": "skin", "color": "#FFFFFF", "variants": [ { "when": { "values": { "nothing": [ "x" ] } }, "color": "#000000" } ] } ],
-				"portraitScales": [ { "id": "wide", "variants": [ { "when": { "values": { "gender": [ "gender_unknown" ] } }, "x": 2 } ] } ],
-				"portraitOffsets": [ { "id": "up", "variants": [ { "when": { "values": { "height": [ "height_unknown" ] } }, "y": -10 } ] } ],
+				"portraitColors": [ { "id": "skin", "color": "#FFFFFF", "variants": [ { "when": { "self": { "values": { "nothing": [ "x" ] } } }, "color": "#000000" } ] } ],
+				"portraitScales": [ { "id": "wide", "variants": [ { "when": { "self": { "values": { "gender": [ "gender_unknown" ] } } }, "x": 2 } ] } ],
+				"portraitOffsets": [ { "id": "up", "variants": [ { "when": { "self": { "values": { "height": [ "height_unknown" ] } } }, "y": -10 } ] } ],
 				"portraitLayers": [
-					{ "id": "a", "ai": true, "when": { "values": { "gender": [ "gender_unknown" ] } }, "shapes": [ { "path": "M0,0 H10", "stroke": "skin", "when": { "hidden": [ "gender" ] } } ] }
+					{ "id": "a", "ai": true, "when": { "self": { "values": { "gender": [ "gender_unknown" ] } } }, "shapes": [ { "path": "M0,0 H10", "stroke": "skin", "when": { "self": { "hidden": [ "gender" ] } } } ] }
 				]
 			}
 			""");
@@ -125,11 +125,11 @@ public sealed class PortraitDataTests
 
 		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
 		{
-			OurResources.ConditionPropertyWithoutValues.FormatCurrentCulture("portraitColors[skin].variants[0].when.values", "nothing"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitScales[wide].variants[0].when.values.gender", "gender_unknown", "gender"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitOffsets[up].variants[0].when.values.height", "height_unknown", "height"),
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitLayers[a].when.values.gender", "gender_unknown", "gender"),
-			OurResources.ConditionHiddenNotAllowed.FormatCurrentCulture("portraitLayers[a].shapes[0].when"),
+			OurResources.ConditionValueIdUnknown.FormatCurrentCulture("portraitColors[skin].variants[0].when.self.values", "nothing"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitScales[wide].variants[0].when.self.values.gender", "gender_unknown", "gender"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitOffsets[up].variants[0].when.self.values.height", "height_unknown", "height"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitLayers[a].when.self.values.gender", "gender_unknown", "gender"),
+			OurResources.ConditionHiddenNotAllowed.FormatCurrentCulture("portraitLayers[a].shapes[0].when.self"),
 		}));
 	}
 
@@ -141,7 +141,7 @@ public sealed class PortraitDataTests
 			{
 				"portraits": { "width": 10, "height": 10 },
 				"portraitLayers": [
-					{ "id": "a", "ai": true, "at": { "home": true, "quarterKinds": [ "square", "office" ], "workplaces": [ "profession_baker", "profession_knight" ] }, "shapes": [ { "path": "M0,0 H10", "stroke": "#000000" } ] }
+					{ "id": "a", "ai": true, "at": { "home": true, "quarterKinds": [ "square", "office" ], "workplaces": [ "profession_baker", "profession_jester" ] }, "shapes": [ { "path": "M0,0 H10", "stroke": "#000000" } ] }
 				]
 			}
 			""");
@@ -151,7 +151,7 @@ public sealed class PortraitDataTests
 		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
 		{
 			OurResources.PortraitQuarterKindUnknown.FormatCurrentCulture("portraitLayers[a].at.quarterKinds", "office"),
-			OurResources.PortraitWorkplaceUnknown.FormatCurrentCulture("portraitLayers[a].at.workplaces", "profession_knight", "profession"),
+			OurResources.PortraitWorkplaceUnknown.FormatCurrentCulture("portraitLayers[a].at.workplaces", "profession_jester", "profession"),
 		}));
 	}
 
@@ -233,25 +233,25 @@ public sealed class PortraitDataTests
 			Height = 120,
 			Colors =
 			[
-				new PortraitColor { Id = "base", Color = "#FFFFFF", Variants = [new PortraitColorVariant { When = TestData.Condition("gender", "male"), Color = "#804020" }] },
+				new PortraitColor { Id = "base", Color = "#FFFFFF", Variants = [new PortraitColorVariant { When = TestData.HasValue("gender", "male"), Color = "#804020" }] },
 				new PortraitColor { Id = "skin", Color = "base", Mix = "#000000", Amount = 0.5 },
 			],
 			Scales =
 			[
-				new PortraitScale { Id = "wide", OriginX = 50, Variants = [new PortraitScaleVariant { When = TestData.Condition("gender", "male"), X = 2 }] },
+				new PortraitScale { Id = "wide", OriginX = 50, Variants = [new PortraitScaleVariant { When = TestData.HasValue("gender", "male"), X = 2 }] },
 				new PortraitScale { Id = "short", OriginY = 30, Y = 0.5 },
 			],
 			Offsets =
 			[
-				new PortraitOffset { Id = "height", Variants = [new PortraitOffsetVariant { When = TestData.Condition("height", "tall"), Y = -10 }] },
+				new PortraitOffset { Id = "height", Variants = [new PortraitOffsetVariant { When = TestData.HasValue("height", "tall"), Y = -10 }] },
 			],
 			Layers =
 			[
 				new PortraitLayer { Ai = true, Id = "face", Scale = "wide", Shapes = [new PortraitShape { Path = "M10,10 H90 V110 H10 Z", Fill = "skin" }] },
-				new PortraitLayer { Ai = true, Id = "beard", When = TestData.PortraitCondition("gender", "male"), Scale = "short", Offset = "height", Shapes = [new PortraitShape { Path = "M20,80 H80 V110 H20 Z", Fill = "#202020" }] },
-				new PortraitLayer { Ai = true, Id = "wrinkles", When = TestData.PortraitCondition("age", "old"), Scale = "wide", Shapes = [new PortraitShape { Path = "M20,30 H80", Stroke = "#000000", StrokeWidth = 2, Opacity = 0.5, Scale = "short" }] },
+				new PortraitLayer { Ai = true, Id = "beard", When = TestData.HasValue("gender", "male"), Scale = "short", Offset = "height", Shapes = [new PortraitShape { Path = "M20,80 H80 V110 H20 Z", Fill = "#202020" }] },
+				new PortraitLayer { Ai = true, Id = "wrinkles", When = TestData.HasValue("age", "old"), Scale = "wide", Shapes = [new PortraitShape { Path = "M20,30 H80", Stroke = "#000000", StrokeWidth = 2, Opacity = 0.5, Scale = "short" }] },
 				new PortraitLayer { Ai = true, Id = "forge", At = new PortraitPlaceCondition { Workplaces = ["smith"] }, Shapes = [new PortraitShape { Path = "M0,0 H10", Stroke = "#FF8000" }] },
-				new PortraitLayer { Ai = true, Id = "apron", When = TestData.PortraitCondition("atWork", "atWork"), Shapes = [new PortraitShape { Path = "M30,90 H70", Stroke = "#FFFFFF" }] },
+				new PortraitLayer { Ai = true, Id = "apron", When = TestData.HasValue("atWork", "atWork"), Shapes = [new PortraitShape { Path = "M30,90 H70", Stroke = "#FFFFFF" }] },
 				new PortraitLayer { Ai = true, Id = "hearth", At = new PortraitPlaceCondition { Home = true }, Shapes = [new PortraitShape { Path = "M0,0 H10", Stroke = "#FF0000" }] },
 				new PortraitLayer { Ai = true, Id = "street", At = new PortraitPlaceCondition { QuarterKinds = ["lane", "square"] }, Shapes = [new PortraitShape { Path = "M0,0 H10", Stroke = "#808080" }] },
 			],

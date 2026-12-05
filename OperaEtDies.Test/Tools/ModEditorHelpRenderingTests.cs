@@ -59,16 +59,17 @@ public sealed class ModEditorHelpRenderingTests
 	[Test]
 	public void FieldsKnowWhereTheirHelpIs()
 	{
-		var piece = ModPiece.Item("properties", JsonNode.Parse("""{ "id": "hair", "follows": "eyes", "when": { "values": { "gender": [ "male" ] } } }"""));
+		var piece = ModPiece.Item("properties", JsonNode.Parse("""{ "id": "hair", "follows": "eyes", "when": { "self": { "values": { "gender": [ "male" ] } } } }"""));
 		HelpTarget? shown = null;
 
 		var form = FormViewModel.Create(piece, new IdCatalog(null, []), isReadOnly: false, _ => { }, x => shown = x)!;
 		var root = (ObjectFieldViewModel) form.Root;
 		var follows = root.Fields.Single(x => x.Label == "follows");
-		var values = ((ObjectFieldViewModel) root.Fields.Single(x => x.Label == "when")).Fields.Single(x => x.Label == "values");
+		var self = (ObjectFieldViewModel) ((ObjectFieldViewModel) root.Fields.Single(x => x.Label == "when")).Fields.Single(x => x.Label == "self");
+		var values = self.Fields.Single(x => x.Label == "values");
 
 		Assert.That(follows.Help, Is.EqualTo(new HelpTarget(HelpLibrary.DataFiles, "Character Property", "follows")));
-		Assert.That(values.Help, Is.EqualTo(new HelpTarget(HelpLibrary.DataFiles, "Condition", "values")));
+		Assert.That(values.Help, Is.EqualTo(new HelpTarget(HelpLibrary.DataFiles, "Character Check", "values")));
 		Assert.That(follows.ToolTipText, Does.StartWith("string — Optional.").And.Contain("Path: properties[hair].follows"));
 
 		follows.ShowHelp();

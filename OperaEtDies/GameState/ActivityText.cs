@@ -47,7 +47,17 @@ public static class ActivityText
 	{
 		ArgumentNullException.ThrowIfNull(text);
 		return TextTemplate.TryParse(text, out var template)
-			? template.Format(x => x.Field is not { } field ? GetPartnerName(other) : other?.FormatPlaceholder(field) ?? OurResources.ActivityPartnerUnknown)
+			? template.Format(x => FormatPerson(other, x.Field))
 			: text;
 	}
+
+	/// <summary>
+	/// Gets what a placeholder for a person in text that can name the other person is: their name without a field, how
+	/// they're related to the player for <see cref="OtherText.RelationField"/> (or their name if they're not in the
+	/// player's family), or else what a character placeholder would be for them.
+	/// </summary>
+	internal static string FormatPerson(Person? person, string? field) =>
+		field is null || person is null ? GetPartnerName(person) :
+		field == OtherText.RelationField ? person.PlayerRelation ?? GetPartnerName(person) :
+		person.FormatPlaceholder(field);
 }

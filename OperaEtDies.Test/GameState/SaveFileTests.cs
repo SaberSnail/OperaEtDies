@@ -123,6 +123,59 @@ public sealed class SaveFileTests
 	}
 
 	[Test]
+	public void PropertyValuesSaveAndLoad()
+	{
+		var (_, world) = GameWorldTests.CreateWorld();
+		var gameData = world.GameData;
+		world.State.Properties.Set("knightArrived", true);
+		world.State.Properties.Set("tribute", 12);
+		world.Locations[0].Properties.Set("mood", gameData.LocationProperties.Get("mood").Values![1]);
+		world.Player.SetFlag("takenToKeep", true);
+
+		var json = CreateSave(world).Serialize();
+		var loaded = SaveFile.Deserialize(json).Load(gameData, GameTitle, new Random(0));
+
+		Assert.That(CreateSave(loaded).Serialize(), Is.EqualTo(json));
+		Assert.That((loaded.State.StartTime, loaded.State.Properties.GetFlag("knightArrived"), loaded.State.Properties.GetNumber("tribute")), Is.EqualTo((world.State.StartTime, true, 12)));
+		Assert.That((loaded.Locations[0].Properties.GetValueId("mood"), loaded.Locations[1].Properties.GetValueId("mood")), Is.EqualTo(("tense", (string?) null)));
+		Assert.That(((IConditionSubject) loaded.Player).GetFlag("takenToKeep"), Is.True);
+	}
+
+	[Test]
+	public void ValuesThatStartUnsetArentSaved()
+	{
+		var (_, world) = GameWorldTests.CreateWorld();
+		world.State.Properties.Set("tribute", 5);
+		world.State.Properties.Set("tribute", 0);
+		world.Player.SetFlag("takenToKeep", true);
+		world.Player.SetFlag("takenToKeep", false);
+
+		var save = CreateSave(world);
+
+		Assert.That(save.Objects.OfType<WorldStateRecord>().Single().Properties, Is.Null);
+		Assert.That(save.Objects.OfType<LocationRecord>().All(x => x.Properties is null), Is.True);
+		Assert.That(save.Objects.OfType<PersonRecord>().Single(x => x.IsPlayer).Traits.ContainsKey("takenToKeep"), Is.False);
+	}
+
+	[Test]
+	public void LoadFailsForInvalidPropertyValues()
+	{
+		var (_, world) = GameWorldTests.CreateWorld();
+		var save = CreateSave(world);
+		var state = save.Objects.OfType<WorldStateRecord>().Single();
+		var location = save.Objects.OfType<LocationRecord>().First();
+		SaveFile WithWorld(string id, object value) =>
+			Replace(save, state, state with { Properties = new Dictionary<string, System.Text.Json.JsonElement> { [id] = System.Text.Json.JsonSerializer.SerializeToElement(value) } });
+
+		AssertLoadFails(WithWorld("flying", true), world.GameData, "flying");
+		AssertLoadFails(WithWorld("mood", "calm"), world.GameData, "mood");
+		AssertLoadFails(WithWorld("tribute", "lots"), world.GameData, "tribute");
+		AssertLoadFails(WithWorld("knightArrived", false), world.GameData, "knightArrived");
+		AssertLoadFails(Replace(save, location, location with { Properties = new Dictionary<string, System.Text.Json.JsonElement> { ["mood"] = System.Text.Json.JsonSerializer.SerializeToElement("angry") } }), world.GameData, "mood");
+		AssertLoadFails(save with { Objects = save.Objects.Where(x => x is not WorldStateRecord).ToList() }, world.GameData, "world state");
+	}
+
+	[Test]
 	public void GameSavedWithoutAnEventLogLoadsWithAnEmptyOne()
 	{
 		var (_, world) = GameWorldTests.CreateWorld(withSchedules: true);
@@ -238,7 +291,7 @@ public sealed class SaveFileTests
 		var loaded = SaveFile.Deserialize(json).Load(world.GameData, GameTitle, new Random(0));
 
 		var loadedPlayer = loaded.Player;
-		Assert.That(loadedPlayer.Sequences.Select(x => (x.Need.Id, x.Step)), Is.EqualTo(new[] { ("laundry", 4), ("work", 6) }));
+		Assert.That(loadedPlayer.Sequences.Select(x => (x.SourceId, x.Step)), Is.EqualTo(new[] { ("laundry", 4), ("work", 6) }));
 		Assert.That(loadedPlayer.Sequences[0].Answers["asked"], Is.True);
 		Assert.That(loadedPlayer.Sequences[0].Answers["shied"], Is.False);
 		Assert.That(loadedPlayer.Sequences[0].ShyAnswers.Select(x => (x.Key, x.Value.Id)), Is.EquivalentTo(new[] { ("shied", player.Id) }));
@@ -579,7 +632,7 @@ public sealed class SaveFileTests
 		{
 			Assert.That(location.Template, Is.SameAs(other.Template));
 			Assert.That(location.Title, Is.EqualTo(other.Title));
-			Assert.That(location.MediumDescription, Is.EqualTo(other.MediumDescription));
+			Assert.That(location.GetMediumDescription(actual.GetDescriptionContext(location)), Is.EqualTo(other.GetMediumDescription(expected.GetDescriptionContext(other))));
 			Assert.That(location.Bounds, Is.EqualTo(other.Bounds));
 			Assert.That(location.Area, Is.EqualTo(other.Area));
 			Assert.That(location.QuarterKind, Is.EqualTo(other.QuarterKind));

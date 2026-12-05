@@ -1,4 +1,4 @@
-using System.Globalization;
+﻿using System.Globalization;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.GameState;
@@ -17,7 +17,7 @@ public sealed class RepeatPromptViewModel : ViewModelBase, INumberedChoices
 		ArgumentNullException.ThrowIfNull(world);
 		ArgumentNullException.ThrowIfNull(sequence);
 		var player = world.Player;
-		var activity = LowerFirst(ActivityText.Fill(sequence.Need.GetActivity(null, player.Business?.Profession.Id), sequence));
+		var activity = LowerFirst(ActivityText.Fill(sequence.Source.GetActivity(null, player.Business?.Profession.Id), sequence));
 		var question = world.GetPlayerMoreUrgentNeed(sequence) is { } pressing
 			? OurResources.RepeatPromptText.FormatCurrentCulture(pressing.Title, activity)
 			: OurResources.RepeatPromptQuestion.FormatCurrentCulture(activity);

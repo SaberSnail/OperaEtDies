@@ -3,6 +3,7 @@ using System.Windows.Media;
 using GoldenAnvil.Utility;
 using OperaEtDies.Characters;
 using OperaEtDies.Data;
+using Condition = OperaEtDies.Data.Condition;
 
 namespace OperaEtDies.Test.Data;
 
@@ -87,7 +88,7 @@ public sealed class PortraitClothingTests
 		// The sky is drawn everywhere, but it's behind the character, so dust isn't drawn over it.
 		var (renderer, traits) = CreateRenderer(
 		[
-			new PortraitLayer { Ai = true, Id = "sky", Backdrop = true, When = new PortraitCondition { Skies = ["night"] }, Shapes = [new PortraitShape { Path = "M0,0 H100 V100 H0 Z", Fill = "#223355" }] },
+			new PortraitLayer { Ai = true, Id = "sky", Backdrop = true, When = new Condition { World = new WorldCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [Condition.SkyValue] = ["night"] } } }, Shapes = [new PortraitShape { Path = "M0,0 H100 V100 H0 Z", Fill = "#223355" }] },
 			new PortraitLayer { Ai = true, Id = "dust", OnCharacter = true, Shapes = [new PortraitShape { Path = "M0,0 H100 V100 H0 Z", Fill = "#FFFFFF" }] },
 		],
 		body: "M0,0 H50 V100 H0 Z");
@@ -99,7 +100,7 @@ public sealed class PortraitClothingTests
 	[Test]
 	public void LayersWithSkyConditionsAreOnlyDrawnUnderThem()
 	{
-		var (renderer, traits) = CreateRenderer([new PortraitLayer { Ai = true, Id = "stars", When = new PortraitCondition { Skies = ["night"] }, Shapes = [new PortraitShape { Path = "M0,0 H1 V1 Z", Fill = "#FFFFFF" }] }]);
+		var (renderer, traits) = CreateRenderer([new PortraitLayer { Ai = true, Id = "stars", When = new Condition { World = new WorldCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [Condition.SkyValue] = ["night"] } } }, Shapes = [new PortraitShape { Path = "M0,0 H1 V1 Z", Fill = "#FFFFFF" }] }]);
 		var clothing = new PortraitClothing([]);
 
 		Assert.Multiple(() =>
@@ -118,11 +119,12 @@ public sealed class PortraitClothingTests
 		{
 			Width = 100,
 			Height = 100,
-			Layers = [new PortraitLayer { Ai = true, Id = "sky", When = new PortraitCondition { Skies = ["night", "noon"] }, Shapes = [new PortraitShape { Path = "M0,0 H1 V1 Z", Fill = "#000000" }] }],
+			Layers = [new PortraitLayer { Ai = true, Id = "sky", When = new Condition { World = new WorldCheck { Values = new Dictionary<string, IReadOnlyList<string>> { [Condition.SkyValue] = ["night", "noon"] } } }, Shapes = [new PortraitShape { Path = "M0,0 H1 V1 Z", Fill = "#000000" }] }],
 		};
 
-		var errors = GameDataValidation.ValidatePortraits(portraits, new Dictionary<string, CharacterProperty>(), new HashSet<string>(), new HashSet<string> { "night" }, null, ClothingData.None);
-		Assert.That(errors, Is.EqualTo(new[] { OurResources.PortraitSkyUnknown.FormatCurrentCulture("portraitLayers[sky].when.skies", "noon") }));
+		var ids = new ConditionIds { Sky = new Dictionary<string, ConditionValueInfo> { [Condition.SkyValue] = new(new HashSet<string> { "night" }, IsValueList: true) } };
+		var errors = GameDataValidation.ValidatePortraits(portraits, ids, new HashSet<string>(), null, ClothingData.None);
+		Assert.That(errors, Is.EqualTo(new[] { OurResources.ConditionValueUnknown.FormatCurrentCulture("portraitLayers[sky].when.world.values.sky", "noon", Condition.SkyValue) }));
 	}
 
 	[Test]
@@ -210,7 +212,7 @@ public sealed class PortraitClothingTests
 		};
 		Assert.That(portraits.Validate(), Is.Empty);
 
-		var errors = GameDataValidation.ValidatePortraits(portraits, new Dictionary<string, CharacterProperty>(), new HashSet<string>(), new HashSet<string>(), null,
+		var errors = GameDataValidation.ValidatePortraits(portraits, new ConditionIds(), new HashSet<string>(), null,
 			new ClothingData { Slots = [new ClothingSlot { Id = "scalp", Title = "Scalp" }, new ClothingSlot { Id = "torso", Title = "Torso" }], Items = [s_tunic, s_gown, s_hat] });
 		Assert.That(errors, Is.EquivalentTo(new[]
 		{

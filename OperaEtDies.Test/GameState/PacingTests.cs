@@ -1,6 +1,8 @@
 using System.Collections.ObjectModel;
 using GoldenAnvil.Utility.Calendar;
+using OperaEtDies.Characters;
 using OperaEtDies.Controls;
+using OperaEtDies.Data;
 using OperaEtDies.GameState;
 using OperaEtDies.Settings;
 using OperaEtDies.Time;
@@ -10,6 +12,30 @@ namespace OperaEtDies.Test.GameState;
 [TestFixture]
 public sealed class PacingTests
 {
+	[Test]
+	public void SomeoneKeepingSupperForThePlayerLeavesThemTheLastOfTheCooking()
+	{
+		// Someone keeping supper for the player has nothing left to cook once all but the last half hour is done, while
+		// the player still has that half hour.
+		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
+		var random = new Random(0);
+		var world = GameWorld.CreateNewGame(gameData, CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
+		var cooking = gameData.Schedules.Needs.Single(x => x.Id == "need_cooking");
+		var heldBack = cooking.Quota!.Time!.HeldBack!;
+		var player = world.Player;
+		foreach (var member in player.Family.Members)
+		{
+			member.SetPlan(null, []);
+			member.SetProgress(cooking, 0);
+		}
+		player.SetProgress(cooking, cooking.GetQuotaMinutes(player.Family.Members.Count) - heldBack.Minutes.Minutes);
+		var keeper = world.Npcs.First(x => x.Family == player.Family);
+		keeper.SetFlag("supperKeptForPlayer", true);
+
+		Assert.That(Scheduler.GetRemainingMinutes(keeper, cooking, world.Time), Is.Zero);
+		Assert.That(Scheduler.GetRemainingMinutes(player, cooking, world.Time), Is.EqualTo(heldBack.Minutes.Minutes));
+	}
+
 	[Test]
 	public async Task TimePassedInSlicesEndsTheSameAsTimePassedAtOnceAsync()
 	{
@@ -60,6 +86,28 @@ public sealed class PacingTests
 
 		Assert.That(calendar.GetTotalMinutes(passed), Is.LessThanOrEqualTo(20));
 		Assert.That(player.Tasks.Where(x => x is not TalkTask), Is.Empty);
+	}
+
+	[Test]
+	public async Task StoppingPartwayGivesBackTheTimeTheStepHadLeftAsync()
+	{
+		var (world, _) = PlayerStepsTests.CreateWorld();
+		var calendar = world.GameData.Calendar;
+		var player = world.Player;
+		player.Location = player.Home;
+		var need = PlayerStepsTests.AddNeed(new Need
+		{
+			Id = "chores", Title = "Chores", Icon = "icon", Category = NeedCategory.Personal, Hours = TestData.Hours(0, 24),
+			Quota = new QuotaNeedSettings { Lead = 600, Time = new QuotaTime { Minutes = TestData.Amount(120), Shift = 120 } },
+			StepSettings = [new Step { Kind = StepKind.Repeat, Steps = [new Step { Kind = StepKind.Do, Minutes = TestData.Amount(60), MeetsQuota = true, Player = new StepPlayer { Title = "Work", Result = "You worked" } }] }],
+		});
+		var sequence = world.StartPlayerSteps(need);
+		world.Pacer = new SlicingPacer(calendar, minutes: 10, stopAfter: 2);
+
+		// Stopping 20 minutes into an hour of it leaves the other 40 minutes of the hour in what's left of the shift.
+		await world.DoPlayerStepAsync(sequence);
+		Assert.That(player.Tasks, Is.Empty);
+		Assert.That((player.GetProgress(need), sequence.MinutesLeft), Is.EqualTo((20L, (int?) 100)));
 	}
 
 	[Test]

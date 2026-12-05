@@ -78,8 +78,12 @@ public sealed class AppModel : ViewModelBase
 	/// given mod folders are loaded instead of the mod list if there are any, and developer UI is only shown if it's
 	/// turned on. The kept settings are forgotten first if they're to be reset.
 	/// </summary>
-	public async Task StartupAsync(TaskStateController state, bool areModsEnabled, IReadOnlyList<string>? modDirectories, bool isDeveloper, bool resetSettings = false)
+	public async Task StartupAsync(TaskStateController state, bool areModsEnabled, IReadOnlyList<string>? modDirectories, bool isDeveloper, bool resetSettings = false,
+		GameStartOptions? startOptions = null, string? startOptionsError = null)
 	{
+		m_startOptions = startOptions;
+		if (startOptionsError is not null)
+			Log.Error($"The options for starting a new game are invalid, so none are used: {startOptionsError}");
 		m_areModsEnabled = areModsEnabled;
 		m_modDirectoriesOverride = modDirectories;
 		m_isDeveloper = isDeveloper;
@@ -219,7 +223,7 @@ public sealed class AppModel : ViewModelBase
 
 	private void OpenMainWindow(string? title)
 	{
-		var mainWindow = new MainWindowViewModel(Random, new FolderPicker(), m_areModsEnabled, m_isDeveloper, m_modDirectoriesOverride is not null, m_settings, title);
+		var mainWindow = new MainWindowViewModel(Random, new FolderPicker(), m_areModsEnabled, m_isDeveloper, m_modDirectoriesOverride is not null, m_settings, title, m_startOptions);
 		mainWindow.ExitRequested += OnExitGameRequested;
 		mainWindow.ReloadDataRequested += OnReloadDataRequested;
 		MainWindow = mainWindow;
@@ -254,6 +258,7 @@ public sealed class AppModel : ViewModelBase
 	private bool m_areModsEnabled = true;
 	private IReadOnlyList<string>? m_modDirectoriesOverride;
 	private bool m_isDeveloper;
+	private GameStartOptions? m_startOptions;
 	private ThemeSettings? m_theme;
 	private AppSettings? m_settings;
 	private TaskGroup m_taskGroup;

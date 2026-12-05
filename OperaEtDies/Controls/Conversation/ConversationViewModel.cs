@@ -17,15 +17,16 @@ namespace OperaEtDies.Controls.Conversation;
 /// </summary>
 public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 {
-	public ConversationViewModel(Person person, GameWorld world, TimeRunner timeRunner)
+	public ConversationViewModel(Person person, GameWorld world, TimeRunner timeRunner, Action<string, Person?>? reportUsed = null)
 	{
+		m_reportUsed = reportUsed ?? ((_, _) => { });
 		var gameData = world.GameData;
 		m_world = world;
 		m_timeRunner = timeRunner;
 		m_person = person;
 		Person = new LocationPersonViewModel(person, gameData.PortraitRenderer, gameData.Schedules, gameData.Relationships);
 		Subjects = world.People
-			.Where(x => !x.IsPlayer && x != person)
+			.Where(x => !x.IsPlayer && x != person && !x.Home.IsHidden)
 			.OrderBy(x => x.FullName, StringComparer.CurrentCulture)
 			.ToList();
 		m_selectedSubject = Subjects.Count == 0 ? null : Subjects[0];
@@ -174,7 +175,7 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 	public bool CanAskWhatDoing() => m_world.CanTalkTo(m_person);
 
 	/// <summary>
-	/// Asks the person where they're going and why.
+	/// Asks the person where they're going and why, and reports it once they've answered.
 	/// </summary>
 	public void AskWhatDoing()
 	{
@@ -186,6 +187,7 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 				SayYou(OurResources.ConversationAskedDoing.FormatCurrentCulture(m_person.FullName));
 				var answer = await m_world.AskWhatDoingAsync(m_person).ConfigureAwait(true);
 				SayThey(DescribePlan(m_person, answer.Sighting?.Location ?? m_person.Location, answer.Sighting?.Plan));
+				m_reportUsed(UiParts.AskDoing, m_person);
 			}
 			Refresh();
 		});
@@ -194,7 +196,8 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 	public bool CanAskAbout() => m_selectedSubject is not null && m_world.CanTalkTo(m_person);
 
 	/// <summary>
-	/// Asks the person whether they've seen the selected person.
+	/// Asks the person whether they've seen the selected person, and reports it, with the one asked about, once they've
+	/// answered.
 	/// </summary>
 	public void AskAbout()
 	{
@@ -206,6 +209,7 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 				SayYou(OurResources.ConversationAskedAbout.FormatCurrentCulture(m_person.FullName, subject.FullName));
 				var answer = await m_world.AskAboutAsync(m_person, subject).ConfigureAwait(true);
 				SayThey(answer.Sighting is { } sighting ? DescribeSighting(subject, sighting) : OurResources.TalkNotSeen.FormatCurrentCulture(subject.FullName));
+				m_reportUsed(UiParts.AskAbout, subject);
 			}
 			Refresh();
 		});
@@ -219,6 +223,7 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 	public void Socialize()
 	{
 		VerifyAccess();
+		m_reportUsed(UiParts.Chat, null);
 		m_timeRunner.Run(async () =>
 		{
 			if (CanSocialize())
@@ -246,13 +251,16 @@ public sealed class ConversationViewModel : ViewModelBase, INumberedChoices
 	/// Gets how many minutes asking an "ask" step's question takes.
 	/// </summary>
 	private int GetMinutes(PlayerAsk ask) =>
-		Math.Max((int) ask.Step.Minutes!.GetAmount(ask.Sequence.Need.SharedByFamily ? m_world.Player.Family.Members.Count : 0), 1);
+		Math.Max((int) ask.Step.Minutes!.GetAmount(ask.Sequence.Need?.SharedByFamily == true ? m_world.Player.Family.Members.Count : 0), 1);
 
 	public void Close()
 	{
 		VerifyAccess();
 		CloseRequested.Raise(this);
+		m_reportUsed(UiParts.EndConversation, null);
 	}
+
+	private readonly Action<string, Person?> m_reportUsed;
 
 	/// <summary>
 	/// Presses the numbered button. Each keeps its number while the ones before it come and go: 1 asks what they're doing,

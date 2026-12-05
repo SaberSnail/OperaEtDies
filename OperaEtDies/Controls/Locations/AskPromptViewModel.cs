@@ -21,6 +21,7 @@ public sealed class AskPromptViewModel : ViewModelBase, INumberedChoices
 		Text = player?.Asked is { } asked ? OurResources.AskRequestText.FormatCurrentCulture(asker.FullName, ActivityText.FillOther(asked.Text, asker)) :
 			OurResources.AskRequestTextGeneric.FormatCurrentCulture(asker.FullName, player?.Title ?? "");
 		IsTooShy = world.IsPlayerTooShyToAccept(asker);
+		IsForced = asker.Current?.CurrentStep?.Forced ?? false;
 		var conflicts = world.GetPlayerAskConflicts(asker);
 		Warning = IsTooShy ? OurResources.AskRequestShy : conflicts.Count == 0 ? null : OurResources.AskRequestWarning.FormatCurrentCulture(TextList.Join(conflicts.Select(x => x.Title.ToLower(CultureInfo.CurrentCulture)).ToList()));
 	}
@@ -51,7 +52,14 @@ public sealed class AskPromptViewModel : ViewModelBase, INumberedChoices
 	/// </summary>
 	public bool IsTooShy { get; }
 
+	/// <summary>
+	/// Whether the player has to say yes, so they can't say no.
+	/// </summary>
+	public bool IsForced { get; }
+
 	public bool CanYes() => !IsTooShy;
+
+	public bool CanNo() => !IsForced;
 
 	public void Yes()
 	{
@@ -63,7 +71,8 @@ public sealed class AskPromptViewModel : ViewModelBase, INumberedChoices
 	public void No()
 	{
 		VerifyAccess();
-		Answered.Raise(this, new GenericEventArgs<bool>(false));
+		if (CanNo())
+			Answered.Raise(this, new GenericEventArgs<bool>(false));
 	}
 
 	/// <summary>
@@ -75,7 +84,8 @@ public sealed class AskPromptViewModel : ViewModelBase, INumberedChoices
 		var choice = number switch
 		{
 			1 when CanYes() => (Action) Yes,
-			2 => No,
+			2 when CanNo() => No,
+
 			_ => null,
 		};
 		choice?.Invoke();

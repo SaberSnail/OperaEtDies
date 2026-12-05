@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility.Calendar;
+﻿using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
 
 namespace OperaEtDies.GameState;
@@ -80,7 +80,7 @@ internal sealed partial class Scheduler
 			person.Interrupt(change, time, m_calendar.AddMinutes(time, GetMinutes(person, change)));
 			m_world.OnTaskStarted(person, change, time);
 		}
-		else if (person.Location.People.Any(x => x != person && !x.IsAsleep && x.CurrentTask is not TravelTask) && person.Location != person.Home &&
+		else if (!IsForced(person) && person.Location.People.Any(x => x != person && !x.IsAsleep && x.CurrentTask is not TravelTask) && person.Location != person.Home &&
 			GetDistances(person.Location).ContainsKey(person.Home))
 		{
 			Retreat(person, time);

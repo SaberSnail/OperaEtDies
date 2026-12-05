@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using GoldenAnvil.Utility;
 using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
@@ -96,12 +96,19 @@ public sealed class WorldLoader
 	public void Defer(Action action) => m_deferred.Add(action);
 
 	/// <summary>
+	/// Runs an action once every deferred action has run, for state that depends on what they set up.
+	/// </summary>
+	public void DeferLast(Action action) => m_deferredLast.Add(action);
+
+	/// <summary>
 	/// Creates every object, then runs the deferred actions. The objects are returned in the order of their records.
 	/// </summary>
 	internal IReadOnlyList<IWorldObject> CreateAll()
 	{
 		var objects = m_recordList.Select(x => Get<IWorldObject>(x.Id)).ToList();
 		foreach (var action in m_deferred)
+			action();
+		foreach (var action in m_deferredLast)
 			action();
 		return objects;
 	}
@@ -111,6 +118,7 @@ public sealed class WorldLoader
 	private readonly Dictionary<WorldId, IWorldObject> m_objects;
 	private readonly HashSet<WorldId> m_creating;
 	private readonly Collection<Action> m_deferred;
+	private readonly Collection<Action> m_deferredLast = [];
 }
 
 /// <summary>

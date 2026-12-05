@@ -11,30 +11,22 @@ public sealed class ClothingPlaceholderTests
 	public void TheClothingPlaceholderIsFilledInAndHiddenWhenNothingIsWorn()
 	{
 		var characters = CreateCharacters(
-			new CharacterTemplateVariant { When = new CharacterCondition { Hidden = [CharacterData.ClothingPlaceholderId] }, Template = "Hugh stands here." },
+			new CharacterTemplateVariant { When = new Condition { Self = new CharacterCheck { Hidden = [CharacterData.ClothingPlaceholderId] } }, Template = "Hugh stands here." },
 			new CharacterTemplateVariant { Template = "Hugh wears {clothing}." });
 		Assert.That(characters.Validate(), Is.Empty);
 
 		var gameData = new GameData(characters, TestData.CreateLocationList(), TestData.CreateProfessionList(), TestData.CreateFamilySettings(), TestData.CreateRelationshipSettings(), TestData.CreateCalendarSettings());
-		var traits = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc).GetTraits();
+		var traits = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc).GetTraits();
 		Assert.That(traits.GetDescription(gameData.CharacterTemplates, null, "a hat and a cloak"), Is.EqualTo("Hugh wears a hat and a cloak."));
 		Assert.That(traits.GetDescription(gameData.CharacterTemplates, null, ""), Is.EqualTo("Hugh stands here."));
 		Assert.That(traits.GetDescription(gameData.CharacterTemplates), Is.EqualTo("Hugh stands here."));
 	}
 
 	[Test]
-	public void TheClothingPlaceholderNeedsAVariantForWhenNothingIsWorn()
-	{
-		var characters = CreateCharacters(new CharacterTemplateVariant { Template = "Hugh wears {clothing}." });
-
-		Assert.That(characters.Validate(), Is.Not.Empty.And.All.Contains("\"clothing\""));
-	}
-
-	[Test]
 	public void TheClothingPlaceholderHasNoFieldsAndIsReserved()
 	{
 		var characters = CreateCharacters(
-			new CharacterTemplateVariant { When = new CharacterCondition { Hidden = [CharacterData.ClothingPlaceholderId] }, Template = "" },
+			new CharacterTemplateVariant { When = new Condition { Self = new CharacterCheck { Hidden = [CharacterData.ClothingPlaceholderId] } }, Template = "" },
 			new CharacterTemplateVariant { Template = "{clothing.name}" });
 		characters = new CharacterData { Templates = [.. characters.Templates, new CharacterTemplate { Id = "clothing", Template = "x" }], Properties = characters.Properties };
 

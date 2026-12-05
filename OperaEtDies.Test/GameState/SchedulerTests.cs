@@ -332,6 +332,12 @@ public sealed class SchedulerTests
 		// And in the morning, before the late shift starts, they can't work.
 		var morning = day + gameData.Calendar.CreateTimeOffset(0, 9, 0);
 		Assert.That(scheduler.GetUrgency(nightWorker, work, morning), Is.Zero);
+
+		// Whether the work is open goes by the same hours.
+		var isOpen = new Condition { Steps = new StepsCheck { Open = work.Id } };
+		bool IsOpen(Person person, TimePoint time) => Condition.IsMet(isOpen, scheduler.CreateContext(person, null, time, work));
+		Assert.That((IsOpen(dayWorker, morning), IsOpen(dayWorker, evening)), Is.EqualTo((true, false)));
+		Assert.That((IsOpen(nightWorker, morning), IsOpen(nightWorker, evening)), Is.EqualTo((false, true)));
 	}
 
 	[Test]

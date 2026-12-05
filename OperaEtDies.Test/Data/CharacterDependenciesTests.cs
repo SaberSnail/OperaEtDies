@@ -12,24 +12,21 @@ public sealed class CharacterDependenciesTests
 	[TestCase(null, false)]
 	public void NotValuesNeedsAValueThatIsNotListed(string? length, bool expected)
 	{
-		var condition = new CharacterCondition { NotValues = new Dictionary<string, IReadOnlyList<string>> { ["length"] = ["long", "veryLong"] } };
+		var condition = new Condition { Self = new CharacterCheck { NotValues = new Dictionary<string, IReadOnlyList<string>> { ["length"] = ["long", "veryLong"] } } };
 
-		Assert.That(CharacterCondition.IsMet(condition, x => x == "length" ? length : null), Is.EqualTo(expected));
+		Assert.That(Condition.IsMet(condition, new ConditionSubject(x => x == "length" ? length : null)), Is.EqualTo(expected));
 	}
 
 	[Test]
 	public void ValuesAndNotValuesMustBothBeMet()
 	{
-		var condition = new CharacterCondition
-		{
-			Values = new Dictionary<string, IReadOnlyList<string>> { ["gender"] = ["female"] },
-			NotValues = new Dictionary<string, IReadOnlyList<string>> { ["length"] = ["short"] },
-		};
+		var condition = new Condition { Self = new CharacterCheck { Values = new Dictionary<string, IReadOnlyList<string>> { ["gender"] = ["female"] },
+			NotValues = new Dictionary<string, IReadOnlyList<string>> { ["length"] = ["short"] }, } };
 		string? GetValueId(string gender, string length, string id) => id == "gender" ? gender : length;
 
-		Assert.That(CharacterCondition.IsMet(condition, x => GetValueId("female", "long", x)), Is.True);
-		Assert.That(CharacterCondition.IsMet(condition, x => GetValueId("female", "short", x)), Is.False);
-		Assert.That(CharacterCondition.IsMet(condition, x => GetValueId("male", "long", x)), Is.False);
+		Assert.That(Condition.IsMet(condition, new ConditionSubject(x => GetValueId("female", "long", x))), Is.True);
+		Assert.That(Condition.IsMet(condition, new ConditionSubject(x => GetValueId("female", "short", x))), Is.False);
+		Assert.That(Condition.IsMet(condition, new ConditionSubject(x => GetValueId("male", "long", x))), Is.False);
 	}
 
 	[Test]
@@ -43,8 +40,8 @@ public sealed class CharacterDependenciesTests
 						"id": "style",
 						"title": "Style",
 						"type": "valueList",
-						"when": { "notValues": { "length": [ "bald", "unknown" ], "age": [ "x" ] } },
-						"values": [ { "id": "curly", "title": "Curly", "when": { "notValues": {} } } ]
+						"when": { "self": { "notValues": { "length": [ "bald", "unknown" ], "age": [ "x" ] } } },
+						"values": [ { "id": "curly", "title": "Curly", "when": { "self": { "notValues": {} } } } ]
 					},
 					{ "id": "length", "title": "Length", "type": "valueList", "values": [ { "id": "bald", "title": "Bald" }, { "id": "short", "title": "Short" } ] },
 					{ "id": "age", "title": "Age", "type": "integer", "range": { "minimum": 1, "maximum": 5, "shape": { "peak": "low", "mostWithin": 2 } } }
@@ -54,9 +51,9 @@ public sealed class CharacterDependenciesTests
 
 		Assert.That(result.Errors.Select(x => x.Message), Is.EquivalentTo(new[]
 		{
-			OurResources.ConditionValueUnknown.FormatCurrentCulture("style.when.notValues.length", "unknown", "length"),
-			OurResources.ConditionPropertyWithoutValues.FormatCurrentCulture("style.when.notValues", "age"),
-			OurResources.DataListEmpty.FormatCurrentCulture("style.values.curly.when.notValues"),
+			OurResources.ConditionValueUnknown.FormatCurrentCulture("style.when.self.notValues.length", "unknown", "length"),
+			OurResources.ConditionValueIdNotValues.FormatCurrentCulture("style.when.self.notValues", "age"),
+			OurResources.DataListEmpty.FormatCurrentCulture("style.values.curly.when.self.notValues"),
 		}));
 	}
 
@@ -179,7 +176,7 @@ public sealed class CharacterDependenciesTests
 						Id = "beard",
 						Title = "Beard",
 						Type = CharacterPropertyType.ValueList,
-						When = TestData.Condition("gender", "male"),
+						When = TestData.HasValue("gender", "male"),
 						Values = [new CharacterPropertyOption { Id = "full", Title = "Full" }],
 					},
 					new CharacterProperty
@@ -195,7 +192,7 @@ public sealed class CharacterDependenciesTests
 
 		for (var seed = 0; seed < 20; seed++)
 		{
-			var traits = new CharacterRandomizer(gameData, new Random(seed), CharacterRole.Npc).GetTraits();
+			var traits = new CharacterRandomizer(gameData, new Random(seed), CharacterKind.Npc).GetTraits();
 			var isMale = traits.GetValueId("gender") == "male";
 
 			Assert.That(traits.GetString("name"), Is.EqualTo(isMale ? "John" : "Alice"));
@@ -210,8 +207,8 @@ public sealed class CharacterDependenciesTests
 			{
 				"templates": [ { "id": "fullName", "template": "{a}" }, { "id": "description", "template": "{a}" } ],
 				"properties": [
-					{ "id": "a", "title": "A", "type": "valueList", "values": [ { "id": "a1", "title": "A1", "when": { "values": { "b": [ "b1" ] } } }, { "id": "a2", "title": "A2" } ] },
-					{ "id": "b", "title": "B", "type": "valueList", "when": { "notValues": { "a": [ "a2" ] } }, "values": [ { "id": "b1", "title": "B1" } ] }
+					{ "id": "a", "title": "A", "type": "valueList", "values": [ { "id": "a1", "title": "A1", "when": { "self": { "values": { "b": [ "b1" ] } } } }, { "id": "a2", "title": "A2" } ] },
+					{ "id": "b", "title": "B", "type": "valueList", "when": { "self": { "notValues": { "a": [ "a2" ] } } }, "values": [ { "id": "b1", "title": "B1" } ] }
 				]
 			}
 			""");
@@ -237,7 +234,7 @@ public sealed class CharacterDependenciesTests
 		Follows = follows,
 		Title = id,
 		Type = keyedBy is null ? CharacterPropertyType.ValueList : CharacterPropertyType.String,
-		When = conditionId is null ? null : TestData.Condition(conditionId, "x"),
+		When = conditionId is null ? null : TestData.HasValue(conditionId, "x"),
 		Defaults = keyedBy is null ? null : new StringDefaults { KeyedBy = keyedBy, ValuesByKey = new Dictionary<string, IReadOnlyList<WeightedString>>() },
 	};
 }

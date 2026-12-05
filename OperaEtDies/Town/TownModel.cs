@@ -50,15 +50,21 @@ public sealed class GeneratedTown
 /// </summary>
 public sealed class Household
 {
-	public Household(string lastName)
+	public Household(string lastName, HouseholdTemplate? template = null)
 	{
 		LastName = lastName;
+		Template = template;
 	}
 
 	/// <summary>
 	/// The last name of the head of the household, shared by most of its members.
 	/// </summary>
-	public string LastName { get; }
+	public string LastName { get; internal set; }
+
+	/// <summary>
+	/// For a household from the data, its template, or null for a family.
+	/// </summary>
+	public HouseholdTemplate? Template { get; }
 
 	/// <summary>
 	/// The members, starting with the head.
@@ -96,13 +102,18 @@ public sealed class Household
 public enum FamilyRole
 {
 	Head,
-	Wife,
+	Spouse,
 	Child,
 
 	/// <summary>
-	/// A parent of the head or the wife, who lives with the household because they no longer run a trade of their own.
+	/// A parent of the head or the spouse, who lives with the household because they no longer run a trade of their own.
 	/// </summary>
 	HouseholdElder,
+
+	/// <summary>
+	/// A member of a household from the data who isn't its head.
+	/// </summary>
+	Member,
 }
 
 /// <summary>
@@ -127,7 +138,14 @@ public sealed class TownPerson
 	public bool IsPlayer { get; }
 
 	/// <summary>
+	/// For a member of a household from the data, the id of the category of its members they're in, or null for anyone
+	/// else.
+	/// </summary>
+	public string? Member { get; internal set; }
+
+	/// <summary>
 	/// The business the person owns or helps in, or null if they have no profession.
+
 	/// </summary>
 	public TownBusiness? Business { get; internal set; }
 

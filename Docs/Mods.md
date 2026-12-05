@@ -115,7 +115,7 @@ Add a frequency override to the start of a value's `frequencyWhen` (creating the
 		"op": "insert",
 		"path": "properties[hairColor].values[red].frequencyWhen",
 		"index": 0,
-		"value": { "when": { "values": { "region": "north" } }, "frequency": "common" }
+		"value": { "when": { "self": { "values": { "region": "north" } } }, "frequency": "common" }
 	}
 ]
 ```
@@ -171,10 +171,10 @@ Draw the second shape of the `beard` portrait layer with a different outline for
 		"path": "portraitLayers[beard].shapes[1]",
 		"changes": [
 			{ "op": "set", "path": "stroke", "value": "hairShade" },
-			{ "op": "set", "path": "when.values.profession", "value": [ "priest" ] }
+			{ "op": "set", "path": "when.self.values.profession", "value": [ "priest" ] }
 		]
 	},
-	{ "op": "set", "path": "portraitLayers[beard].shapes[1].when.notValues", "value": { "profession": [ "priest" ] } }
+	{ "op": "set", "path": "portraitLayers[beard].shapes[1].when.self.notValues", "value": { "profession": [ "priest" ] } }
 ]
 ```
 

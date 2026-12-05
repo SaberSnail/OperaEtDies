@@ -62,6 +62,16 @@ public sealed class CalendarSettings : IValidatedData
 	public required int StartYear { get; init; }
 
 	/// <summary>
+	/// The id of the season a new game starts in, or null for a random one.
+	/// </summary>
+	public string? StartSeason { get; init; }
+
+	/// <summary>
+	/// The id of the week of the season a new game starts in, or null for a random one.
+	/// </summary>
+	public string? StartWeek { get; init; }
+
+	/// <summary>
 	/// How a year is shown, with "{year}" where its number goes, such as "{year} CR".
 	/// </summary>
 	public required string YearFormat { get; init; }
@@ -88,6 +98,10 @@ public sealed class CalendarSettings : IValidatedData
 			errors.Add(OurResources.CalendarSunTimesInvalid.FormatCurrentCulture(Sunrise, Sunset));
 		if (StartYear < 1)
 			errors.Add(OurResources.DataNumberTooSmall.FormatCurrentCulture("startYear", StartYear, 1));
+		if (StartSeason is not null && !Seasons.Any(x => x?.Id == StartSeason))
+			errors.Add(OurResources.DataIdUnknown.FormatCurrentCulture("startSeason", StartSeason, "seasons"));
+		if (StartWeek is not null && !Weeks.Any(x => x?.Id == StartWeek))
+			errors.Add(OurResources.DataIdUnknown.FormatCurrentCulture("startWeek", StartWeek, "weeks"));
 		if (string.IsNullOrWhiteSpace(YearFormat) || !YearFormat.Contains(YearPlaceholder, StringComparison.Ordinal))
 			errors.Add(OurResources.CalendarYearFormatInvalid.FormatCurrentCulture(YearPlaceholder));
 		return errors;
@@ -273,6 +287,16 @@ public sealed class CalendarSection
 	/// The year a new game starts in.
 	/// </summary>
 	public required int StartYear { get; init; }
+
+	/// <summary>
+	/// The id of the season a new game starts in, or null for a random one.
+	/// </summary>
+	public string? StartSeason { get; init; }
+
+	/// <summary>
+	/// The id of the week of the season a new game starts in, or null for a random one.
+	/// </summary>
+	public string? StartWeek { get; init; }
 
 	/// <summary>
 	/// How a year is shown, with "{year}" where its number goes.

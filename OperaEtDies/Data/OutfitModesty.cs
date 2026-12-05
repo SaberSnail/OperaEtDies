@@ -14,9 +14,9 @@ public static class OutfitModesty
 	/// condition they meet) checks, and the least it calls for at a level of comfort, in the order of the slots. A slot's
 	/// modesty is the most any worn clothing that covers it gives: its coverage, changed by its bulk.
 	/// </summary>
-	public static IReadOnlyList<(ClothingSlot Slot, int Modesty, int Minimum)> GetModesty(GameData gameData, Func<string, string?> getValueId, IEnumerable<ClothingItem> worn, double comfort)
+	public static IReadOnlyList<(ClothingSlot Slot, int Modesty, int Minimum)> GetModesty(GameData gameData, IConditionSubject character, IEnumerable<ClothingItem> worn, double comfort)
 	{
-		var rule = gameData.ModestyRules.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId));
+		var rule = gameData.ModestyRules.FirstOrDefault(x => Condition.IsMet(x.When, character));
 		var clothing = worn.ToList();
 		return rule is null ? [] : gameData.ClothingSlots
 			.Where(slot => rule.Slots.ContainsKey(slot.Id))
@@ -57,14 +57,14 @@ public static class OutfitModesty
 	/// </summary>
 	public static (Outfit Outfit, IReadOnlyList<ClothingItem> Clothing, bool IsModestEnough)? Choose(GameData gameData, Random random, OutfitKind kind, CharacterTraits traits, string? businessProfession, IReadOnlyList<IReadOnlyList<ClothingItem>> wornUnder)
 	{
-		var getValueId = GetValueIdFunc(gameData, traits);
-		var outfits = gameData.Outfits.Where(x => x.Kind == kind && CharacterCondition.IsMet(x.When, getValueId)).ToList();
+		var character = GetConditionSubject(gameData, traits);
+		var outfits = gameData.Outfits.Where(x => x.Kind == kind && Condition.IsMet(x.When, character)).ToList();
 		if (outfits.Count == 0)
 			return null;
 
 		var comfort = GetComfort(gameData, kind, traits, businessProfession);
 		IReadOnlyList<IReadOnlyList<ClothingItem>> unders = wornUnder.Count == 0 ? [[]] : wornUnder;
-		var choices = outfits.ToDictionary(x => x, x => new OutfitChoices(gameData, getValueId, x, unders, comfort));
+		var choices = outfits.ToDictionary(x => x, x => new OutfitChoices(gameData, character, x, unders, comfort));
 		var least = choices.Values.Min(x => x.Least);
 		var outfit = gameData.FrequencyChances.Choose(random, outfits.Where(x => choices[x].Least == least).ToList());
 		return (outfit, choices[outfit].Choose(gameData, random), least == 0);
@@ -78,16 +78,15 @@ public static class OutfitModesty
 		outfit.Kind != OutfitKind.Work || outfit.Complete ? clothing : [.. under.Where(x => !clothing.Any(x.Overlaps)), .. clothing];
 
 	/// <summary>
-	/// Gets a function that gives the id a character's value of a property has in conditions.
+	/// Gets a character as conditions see them, from their traits.
 	/// </summary>
-	public static Func<string, string?> GetValueIdFunc(GameData gameData, CharacterTraits traits) =>
-		propertyId => gameData.CharacterProperties.Find(propertyId)?.GetConditionValueId(traits.Values.GetValueOrDefault(propertyId));
+	public static IConditionSubject GetConditionSubject(GameData gameData, CharacterTraits traits) => new PropertySubject(gameData.CharacterProperties, traits.Values);
 
 	/// <summary>
 	/// Gets how far short of covered enough someone is in clothing at a level of comfort: the total of what each slot lacks.
 	/// </summary>
-	private static int GetShortfall(GameData gameData, Func<string, string?> getValueId, IEnumerable<ClothingItem> clothing, double comfort) =>
-		GetModesty(gameData, getValueId, clothing, comfort).Sum(x => Math.Max(0, x.Minimum - x.Modesty));
+	private static int GetShortfall(GameData gameData, IConditionSubject character, IEnumerable<ClothingItem> clothing, double comfort) =>
+		GetModesty(gameData, character, clothing, comfort).Sum(x => Math.Max(0, x.Minimum - x.Modesty));
 
 	/// <summary>
 	/// The ways an outfit can be made for a character from the options of its entries they can be given, and how far short
@@ -97,16 +96,16 @@ public static class OutfitModesty
 	/// </summary>
 	private sealed class OutfitChoices
 	{
-		public OutfitChoices(GameData gameData, Func<string, string?> getValueId, Outfit outfit, IReadOnlyList<IReadOnlyList<ClothingItem>> unders, double? comfort)
+		public OutfitChoices(GameData gameData, IConditionSubject character, Outfit outfit, IReadOnlyList<IReadOnlyList<ClothingItem>> unders, double? comfort)
 		{
-			var rule = gameData.ModestyRules.FirstOrDefault(x => CharacterCondition.IsMet(x.When, getValueId));
+			var rule = gameData.ModestyRules.FirstOrDefault(x => Condition.IsMet(x.When, character));
 			var slots = comfort is null ? [] : gameData.ClothingSlots.Where(x => rule?.Slots.ContainsKey(x.Id) == true).Select(x => x.Id).ToList();
 			var isOver = outfit.Kind == OutfitKind.Work && !outfit.Complete;
 			string GetKey(ClothingItem? item) => item is null || comfort is null ? "" :
 				string.Join(",", slots.Select(slot => GetModesty(gameData, [item], slot))) + "|" +
 				(isOver ? string.Join(";", unders.Select(under => string.Concat(under.Select(x => x.Overlaps(item) ? '1' : '0')))) : "");
 
-			m_groups = outfit.GetOptions(getValueId)
+			m_groups = outfit.GetOptions(character)
 				.Select(options => (IReadOnlyList<OptionGroup>) options
 					.Select(option => (Option: option, Item: option.Clothing is { } id ? gameData.Clothing.Find(id) : null))
 					.GroupBy(x => GetKey(x.Item))
@@ -121,7 +120,7 @@ public static class OutfitModesty
 			m_combinations = combinations.Select(combination =>
 			{
 				var clothing = combination.Select((group, entry) => m_groups[entry][group].Items[0]).OfType<ClothingItem>().ToList();
-				var shortfall = comfort is { } value ? unders.Sum(under => GetShortfall(gameData, getValueId, GetClothesIn(outfit, clothing, under), value)) : 0;
+				var shortfall = comfort is { } value ? unders.Sum(under => GetShortfall(gameData, character, GetClothesIn(outfit, clothing, under), value)) : 0;
 				return (combination, shortfall);
 			}).ToList();
 			Least = m_combinations.Min(x => x.Shortfall);
@@ -166,9 +165,9 @@ public static class OutfitModesty
 	/// </summary>
 	private static int GetLeastWorkStepComfort(GameData gameData, CharacterTraits traits, string businessProfession)
 	{
-		var getValueId = GetValueIdFunc(gameData, traits);
+		var character = GetConditionSubject(gameData, traits);
 		return gameData.Schedules.Needs.OfType<Need>()
-			.Where(x => x.IsWork && CharacterCondition.IsMet(x.When, getValueId))
+			.Where(x => x.IsWork && Condition.IsMet(x.When, character))
 			.SelectMany(x => x.GetSteps(businessProfession))
 			.Select(x => x.ModestyComfort)
 			.Append(0)

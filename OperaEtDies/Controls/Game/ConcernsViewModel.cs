@@ -20,11 +20,13 @@ public sealed class ConcernsViewModel : ViewModelBase
 	/// <summary>
 	/// Creates the panel. Choosing an appointment's place as the destination calls the given action, which may ask the
 	/// player to confirm it here first (see <see cref="AskToReplaceDestination"/>), and confirming it calls the other.
-	/// Starting work or a chore calls the last.
+	/// Starting work or a chore calls the start action, and using a part of the interface events know about, the last.
 	/// </summary>
-	public ConcernsViewModel(GameWorld world, Action<Location>? chooseDestination = null, Action<Location>? replaceDestination = null, Action<Need>? start = null)
+	public ConcernsViewModel(GameWorld world, Action<Location>? chooseDestination = null, Action<Location>? replaceDestination = null, Action<Need>? start = null,
+		Action<string>? reportUsed = null)
 	{
 		m_world = world;
+		m_reportUsed = reportUsed ?? (_ => { });
 		m_chooseDestination = chooseDestination;
 		m_replaceDestination = replaceDestination;
 		m_appointments = GetAppointments();
@@ -90,6 +92,7 @@ public sealed class ConcernsViewModel : ViewModelBase
 		VerifyAccess();
 		CancelDestination();
 		m_world.SetPlayerDestination(null);
+		m_reportUsed(UiParts.Destination);
 	}
 
 	/// <summary>
@@ -261,7 +264,11 @@ public sealed class ConcernsViewModel : ViewModelBase
 
 	private SplitActionViewModel CreateGoTo(IReadOnlyList<GoToChoice> choices) =>
 		SplitActionViewModel.CreateMenu(OurResources.ConcernsGoTo,
-			choices.Select(choice => new MenuActionViewModel(choice.Text, () => m_chooseDestination?.Invoke(choice.Place), () => !choice.IsHere && m_chooseDestination is not null,
+			choices.Select(choice => new MenuActionViewModel(choice.Text, () =>
+			{
+				m_reportUsed(UiParts.GoTo);
+				m_chooseDestination?.Invoke(choice.Place);
+			}, () => !choice.IsHere && m_chooseDestination is not null,
 				choice.IsHere ? OurResources.ConcernsGoToHereToolTip : null)).ToList(),
 			OurResources.ConcernsGoToToolTip);
 
@@ -272,13 +279,18 @@ public sealed class ConcernsViewModel : ViewModelBase
 		return m_world.GetPlayerAppointments()
 			.Where(x => calendar.GetStartOfDay(x.Time) == today)
 			.Select(x => new ConcernsAppointmentViewModel(calendar.FormatClock(x.Time),
-				OurResources.ConcernsAppointment.FormatCurrentCulture(x.GetOther(m_world.Player).FullName, AppointmentText.FormatPlace(m_world, x)), x.Place, m_chooseDestination))
+				OurResources.ConcernsAppointment.FormatCurrentCulture(x.GetOther(m_world.Player).FullName, AppointmentText.FormatPlace(m_world, x)), x.Place, m_chooseDestination is { } choose ? place =>
+				{
+					m_reportUsed(UiParts.Appointments);
+					choose(place);
+				} : null))
 			.ToList();
 	}
 
 	private readonly GameWorld m_world;
 	private readonly Action<Location>? m_chooseDestination;
 	private readonly Action<Location>? m_replaceDestination;
+	private readonly Action<string> m_reportUsed;
 	private IReadOnlyList<ConcernsAppointmentViewModel> m_appointments;
 	private string m_destination;
 	private string? m_destinationQuestion;

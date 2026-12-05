@@ -93,7 +93,7 @@ public sealed class StepFailureTests
 				Finally = [new Step { Kind = StepKind.Do, Minutes = Amount(5), OnFail = Always(new StepFailureResult(StepFailureKind.Next)) }],
 			},
 			new Step { Kind = StepKind.Group, Steps = [] },
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { Carrying = "washing" } });
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Steps = new StepsCheck { Carrying = "washing" } } });
 
 		Assert.That(With(need).Validate(), Is.SupersetOf(new[]
 		{
@@ -102,7 +102,7 @@ public sealed class StepFailureTests
 			OurResources.StepLoopResultUnknown.FormatCurrentCulture("needs[n].steps[1].steps[1].onFail", "other"),
 			OurResources.StepOnFailInFinally.FormatCurrentCulture("needs[n].steps[1].finally[0].onFail"),
 			OurResources.DataListEmpty.FormatCurrentCulture("needs[n].steps[2].steps"),
-			OurResources.StepBundleUnknown.FormatCurrentCulture("needs[n].steps[3].when.carrying", "washing"),
+			OurResources.StepBundleUnknown.FormatCurrentCulture("needs[n].steps[3].when.steps.carrying", "washing"),
 		}));
 
 		// Skipping to a loop from outside it starts it again, and "finally" steps can name a bundle replaced since.
@@ -117,7 +117,7 @@ public sealed class StepFailureTests
 					new Step { Kind = StepKind.Make, Bundle = Bundle("empty", "Empty bucket") },
 					new Step { Kind = StepKind.Make, Bundle = Bundle("full", "Full bucket"), Replaces = "empty" },
 				],
-				Finally = [new Step { Kind = StepKind.Put, Bundle = Bundle("empty"), When = new StepCondition { Carrying = "empty" } }],
+				Finally = [new Step { Kind = StepKind.Put, Bundle = Bundle("empty"), When = new Condition { Steps = new StepsCheck { Carrying = "empty" } } }],
 			});
 		Assert.That(With(fine).Validate().Where(x => !x.Contains("repeat", StringComparison.Ordinal) && !x.Contains("meetsQuota", StringComparison.Ordinal)), Is.Empty);
 	}
@@ -218,16 +218,16 @@ public sealed class StepFailureTests
 	public void ConditionsCanBeNegatedOrCombined()
 	{
 		var need = Need(
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { Not = new StepCondition() } },
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { Any = [] } },
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { Any = [new StepCondition { AnsweredYes = "asked" }] } },
-			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new StepCondition { Not = new StepCondition { HasJob = true } } });
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Not = new Condition() } },
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Any = [] } },
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Any = [new Condition { Steps = new StepsCheck { AnsweredYes = "asked" } }] } },
+			new Step { Kind = StepKind.Do, Minutes = Amount(5), When = new Condition { Not = new Condition { Steps = new StepsCheck { HasJob = true } } } });
 
 		Assert.That(With(need).Validate(), Is.EquivalentTo(new[]
 		{
-			OurResources.DataValueMissing.FormatCurrentCulture("needs[n].steps[0].when.not"),
+			OurResources.ConditionEmpty.FormatCurrentCulture("needs[n].steps[0].when.not"),
 			OurResources.DataListEmpty.FormatCurrentCulture("needs[n].steps[1].when.any"),
-			OurResources.StepAnswerUnknown.FormatCurrentCulture("needs[n].steps[2].when.any[0].answeredYes", "asked"),
+			OurResources.StepAnswerUnknown.FormatCurrentCulture("needs[n].steps[2].when.any[0].steps.answeredYes", "asked"),
 		}));
 	}
 

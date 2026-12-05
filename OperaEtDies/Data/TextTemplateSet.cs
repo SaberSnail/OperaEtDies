@@ -1,4 +1,5 @@
 using System.Text;
+using GoldenAnvil.Utility.Logging;
 
 namespace OperaEtDies.Data;
 
@@ -31,7 +32,11 @@ public sealed class TextTemplateSet
 	{
 		string? GetValueId(string propertyId) => (getValue(propertyId) as CharacterPropertyOption)?.Id;
 
-		var variant = m_templates[id].FirstOrDefault(x => CharacterCondition.IsMet(x.When, GetValueId, h => getValue(h) is not null));
+		var variant = m_templates[id].FirstOrDefault(x => Condition.IsMet(x.When, new ConditionContext { Self = new ConditionSubject(GetValueId, getValue, h => getValue(h) is not null) }));
+
+		// A template without any variant whose condition is met is a mistake in the data.
+		if (variant is null)
+			Log.Error($"The template \"{id}\" has no variant whose condition is met.");
 		var text = variant?.Template.Format(x => m_templates.ContainsKey(x.Id) ? Format(x.Id, resolve, getValue) : resolve(x)) ?? "";
 		return CollapseSpaces(text);
 	}
@@ -55,6 +60,8 @@ public sealed class TextTemplateSet
 		return builder.ToString();
 	}
 
+	private static ILogSource Log { get; } = LogManager.CreateLogSource(nameof(TextTemplateSet));
+
 	private static readonly char[] s_punctuation = ['.', ',', ';', ':', '!', '?'];
 
 	private readonly Dictionary<string, IReadOnlyList<TextTemplateVariant>> m_templates;
@@ -64,4 +71,4 @@ public sealed class TextTemplateSet
 /// One of the variants of a template in a <see cref="TextTemplateSet"/>, used when its condition is met by what can
 /// be seen of the character.
 /// </summary>
-public sealed record TextTemplateVariant(CharacterCondition? When, TextTemplate Template);
+public sealed record TextTemplateVariant(Condition? When, TextTemplate Template);

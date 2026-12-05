@@ -28,7 +28,7 @@ public sealed class GameScreenViewModelTests
 		Assert.That(viewModel.CurrentLocation.Location, Is.SameAs(viewModel.World.Player.Location));
 		Assert.That(viewModel.CurrentLocation.Location, Is.SameAs(home));
 		Assert.That(viewModel.CurrentLocation.Title, Is.EqualTo(home.Title));
-		Assert.That(viewModel.CurrentLocation.Description, Is.EqualTo(home.MediumDescription));
+		Assert.That(viewModel.CurrentLocation.Description, Is.EqualTo(home.GetMediumDescription(viewModel.World.GetDescriptionContext(home))));
 		Assert.That(viewModel.CurrentLocation.Connections.Select(x => x.Title), Is.EqualTo(home.Connections.Select(x => x.Title)));
 		Assert.That(viewModel.CurrentLocation.Connections.Select(x => x.Description), Is.EqualTo(home.Connections.Select(x => x.ShortDescription)));
 	}
@@ -46,7 +46,7 @@ public sealed class GameScreenViewModelTests
 
 		Assert.That(location.IsExamined, Is.True);
 		Assert.That(location.CanExamine(), Is.False);
-		Assert.That(location.LongDescription, Is.EqualTo(viewModel.World.Player.Home.LongDescription));
+		Assert.That(location.LongDescription, Is.EqualTo(viewModel.World.Player.Home.GetLongDescription(viewModel.World.GetDescriptionContext(viewModel.World.Player.Home))));
 	}
 
 	[Test]
@@ -816,7 +816,7 @@ public sealed class GameScreenViewModelTests
 		{
 			var expected = person.Person.IsPlayer ? "This is you" :
 				person.Person.Family != player.Family ? null :
-				person.Person.Role == FamilyRole.Wife ? "This is your wife" :
+				person.Person.Role == FamilyRole.Spouse ? (person.Person.Traits.GetValueId("gender") == "male" ? "This is your husband" : "This is your wife") :
 				person.Person.Role == FamilyRole.Child ? (person.Person.Traits.GetValueId("gender") == "male" ? "This is your son" : "This is your daughter") :
 				person.Person.Traits.GetValueId("gender") == "male" ? "This is your father" : "This is your mother";
 			Assert.That(person.PlayerLabel, Is.EqualTo(expected), person.Name);
@@ -886,6 +886,20 @@ public sealed class GameScreenViewModelTests
 		screen.People.Single(x => x.Person == person).ToggleFollow();
 		screen.Connections[0].Travel();
 		Assert.That(viewModel.CurrentLocation.Following, Is.Null);
+	}
+
+	[Test]
+	public void HowTheLastThingWentIsShownUntilTheNextThingThatTakesTime()
+	{
+		using var viewModel = CreateViewModel(withSchedules: true);
+		var screen = viewModel.CurrentLocation;
+		screen.Wait();
+		Assert.That(screen.WaitResult, Is.Not.Null);
+
+		// Chatting takes time without saying how it went here.
+		viewModel.ShowConversation(viewModel.World.People.First(x => !x.IsPlayer));
+		viewModel.Conversation!.Socialize();
+		Assert.That(viewModel.CurrentLocation.WaitResult, Is.Null);
 	}
 
 	[Test]
@@ -1120,10 +1134,10 @@ public sealed class GameScreenViewModelTests
 	[Test]
 	public async Task ChoosingAQuarterOnTheMapDoesNothingWhileNotDressedEnoughForItAsync()
 	{
-		// The test data has no modesty rules, so this uses the game's data.
+		// The test data has no modesty rules, so this uses the game's data, without the introduction, which would come first.
 		var gameData = GameData.Load(JsonDataLoader.DefaultDataDirectory).Value!;
 		var random = new Random(0);
-		var world = GameWorld.CreateNewGame(gameData, OperaEtDies.Characters.CharacterRandomizer.CreateRandomPlayer(gameData, random), random);
+		var world = GameWorld.CreateNewGame(gameData, OperaEtDies.Characters.CharacterRandomizer.CreateRandomPlayer(gameData, random), random, isTutorialSkipped: true);
 		await world.MovePlayerAsync(world.Player.Home);
 		using var viewModel = new GameScreenViewModel(world, isDeveloper: true);
 		viewModel.ToggleWardrobe();

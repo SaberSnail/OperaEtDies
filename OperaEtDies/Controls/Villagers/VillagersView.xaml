@@ -1,6 +1,7 @@
 <ResourceDictionary
 	xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
 	xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+	xmlns:controls="clr-namespace:OperaEtDies.Controls"
 	xmlns:local="clr-namespace:OperaEtDies.Controls.Villagers"
 	xmlns:operaEtDies="clr-namespace:OperaEtDies"
 	xmlns:utility="clr-namespace:GoldenAnvil.Utility.Windows;assembly=GoldenAnvil.Utility.Windows">
@@ -21,6 +22,8 @@
 									Padding="8,2"
 									VerticalAlignment="Center"
 									Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=HeadHome}"
+									controls:UiPart.Family="{Binding Family}"
+									controls:UiPart.Id="headThere"
 									Content="{x:Static operaEtDies:OurResources.VillagerHeadHome}"
 									DockPanel.Dock="Right"
 									ToolTip="{Binding HeadHomeToolTip}" />

@@ -23,6 +23,12 @@ public sealed class MeterViewModel : ViewModelBase
 	public Need Need { get; }
 
 	/// <summary>
+	/// The stable id of the need as a part of the interface (see <see cref="UiParts"/>): one of the player's needs, or one
+	/// of their household's chores.
+	/// </summary>
+	public string UiId => Need.Category == NeedCategory.Household ? UiParts.ForChore(Need.Id) : UiParts.ForNeed(Need.Id);
+
+	/// <summary>
 	/// What the bar measures, such as "Fatigue".
 	/// </summary>
 	public string Title => Need.Title;

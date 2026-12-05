@@ -23,17 +23,49 @@ public sealed class TownGeneratorTests
 			Assert.That(town.Player.Traits.GetValueId("householdRole"), Is.EqualTo("head"));
 			Assert.That(town.Player.Traits.GetValueId("headRelation"), Is.EqualTo("self"));
 			Assert.That(town.Player.Traits.GetString("headName"), Is.EqualTo(player.GetFullName(gameData.CharacterTemplates)));
-			Assert.That(town.Player.Traits.GetValueId("married"), Is.EqualTo(household.Members.Any(x => x.Role == FamilyRole.Wife) ? "married" : "unmarried"));
+			Assert.That(town.Player.Traits.GetValueId("married"), Is.EqualTo("married"));
 			Assert.That(town.Player.IsPlayer, Is.True);
 			Assert.That(town.Player.Role, Is.EqualTo(FamilyRole.Head));
 			Assert.That(household.LastName, Is.EqualTo("Smith"));
 			Assert.That(town.Player.IsBusinessOwner, Is.True);
 			Assert.That(town.Player.Business!.Profession.Id, Is.EqualTo("smith"));
 
-			// The player always has a wife and at least one child.
-			Assert.That(household.Members.Count(x => x.Role == FamilyRole.Wife), Is.EqualTo(1));
+			// The player always has a spouse of the other gender and at least one child.
+			Assert.That(household.Members.Where(x => x.Role == FamilyRole.Spouse).Select(IsFemale), Is.EqualTo(new[] { !IsFemale(town.Player) }));
 			Assert.That(household.Members.Count(x => x.Role == FamilyRole.Child), Is.GreaterThanOrEqualTo(1));
 			Assert.That(town.Households.SelectMany(x => x.Members).Count(x => x.IsPlayer), Is.EqualTo(1));
+		}
+	}
+
+	[Test]
+	public void AWomanPlayerHeadsHerHouseholdWithAHusband()
+	{
+		var gameData = TestData.CreateGameData();
+		var player = TestData.CreateTraits(gameData, "female", "Alice", "Brewer", "smith", "tall", "slim", 40);
+
+		for (var seed = 0; seed < 50; seed++)
+		{
+			var town = TownGenerator.Generate(gameData, player, new Random(seed));
+			var household = town.PlayerHousehold;
+			var husband = household.Members.Single(x => x.Role == FamilyRole.Spouse);
+
+			// Her husband takes her name, and she is his wife.
+			Assert.That(town.Player.Traits.GetValueId("married"), Is.EqualTo("married"));
+			Assert.That(IsFemale(husband), Is.False);
+			Assert.That(husband.Traits.GetValueId("married"), Is.EqualTo("married"));
+			Assert.That(husband.Traits.GetValueId("headRelation"), Is.EqualTo("spouse"));
+			Assert.That(husband.Traits.GetString("lastName"), Is.EqualTo(household.LastName));
+			Assert.That(gameData.Relationships.GetPlayerRelation(new ConditionSubject(husband.Traits.GetValueId)), Is.EqualTo("husband"));
+
+			// Her children are hers and her husband's, and are her sons or daughters.
+			var children = household.Members.Where(x => x.Role == FamilyRole.Child).ToList();
+			Assert.That(children, Is.Not.Empty);
+			foreach (var child in children)
+			{
+				Assert.That(child.Traits.GetValueId("headRelation"), Is.EqualTo("mother"));
+				Assert.That(GetAge(town.Player) - GetAge(child), Is.InRange(gameData.Families.ParentAge.Minimum, gameData.Families.ParentAge.MaxMother));
+				Assert.That(GetAge(husband) - GetAge(child), Is.InRange(gameData.Families.ParentAge.Minimum, gameData.Families.ParentAge.MaxFather));
+			}
 		}
 	}
 
@@ -43,6 +75,7 @@ public sealed class TownGeneratorTests
 		var gameData = TestData.CreateGameData();
 		var settings = gameData.Families;
 		var sawWidow = false;
+		var sawMarriedWomanHead = false;
 		var sawElder = false;
 		var sawInfirm = false;
 		var sawHomemaker = false;
@@ -52,12 +85,13 @@ public sealed class TownGeneratorTests
 		for (var seed = 0; seed < 200; seed++)
 		{
 			var town = TownGenerator.Generate(gameData, TestData.CreatePlayerTraits(gameData), new Random(seed));
-			Assert.That(town.Households.Count - 1, Is.InRange(gameData.Village.FamilyCount.Minimum, gameData.Village.FamilyCount.Maximum));
+			Assert.That(town.Households.Count(x => x.Template is null) - 1, Is.InRange(gameData.Village.FamilyCount.Minimum, gameData.Village.FamilyCount.Maximum));
+			Assert.That(town.Households.Where(x => x.Template is not null).Select(x => x.Template!.Id), Is.EqualTo(gameData.Households.Select(x => x.Id)));
 
 			foreach (var household in town.Households)
 			{
 				var head = household.Head;
-				var wife = household.Members.SingleOrDefault(x => x.Role == FamilyRole.Wife);
+				var spouse = household.Members.SingleOrDefault(x => x.Role == FamilyRole.Spouse);
 				var elders = household.Members.Where(x => x.Role == FamilyRole.HouseholdElder).ToList();
 				var children = household.Members.Where(x => x.Role == FamilyRole.Child).ToList();
 
@@ -68,28 +102,30 @@ public sealed class TownGeneratorTests
 				Assert.That(elders, Has.Count.LessThanOrEqualTo(1));
 				Assert.That(children, Has.Count.LessThanOrEqualTo(settings.Children.Count.Maximum));
 
-				if (IsFemale(head))
+				if (IsFemale(head) && spouse is null)
 				{
 					sawWidow = true;
 					Assert.That(household.Members.Where(x => !x.IsPlayer).All(IsFemale), Is.True, "A widow's household has no men.");
-					Assert.That(wife, Is.Null);
 					if (!head.IsPlayer && head.Business is { } business)
 						Assert.That(business.Profession.GetWealthAmount(), Is.GreaterThanOrEqualTo(settings.Head.FemaleMinWealth.GetAmount()), "A widow at the head of a household has a trade that pays enough.");
 				}
 
-				if (wife is not null)
+				if (spouse is not null)
 				{
-					Assert.That(IsFemale(wife), Is.True);
-					Assert.That(GetAge(wife) - GetAge(head), Is.InRange(settings.Wife.AgeDifference.Minimum, settings.Wife.AgeDifference.Maximum));
-					Assert.That(wife.Traits.GetString("lastName"), Is.EqualTo(household.LastName));
+					// The spouse is of the other gender, and takes the head's name.
+					Assert.That(IsFemale(spouse), Is.Not.EqualTo(IsFemale(head)));
+					var (wife, husband) = IsFemale(head) ? (head, spouse) : (spouse, head);
+					Assert.That(GetAge(wife) - GetAge(husband), Is.InRange(settings.Spouse.AgeDifference.Minimum, settings.Spouse.AgeDifference.Maximum));
+					Assert.That(spouse.Traits.GetString("lastName"), Is.EqualTo(household.LastName));
+					sawMarriedWomanHead |= IsFemale(head) && !head.IsPlayer;
 				}
 
 				foreach (var elder in elders)
 				{
 					sawElder = true;
 					var olderThanHead = GetAge(elder) - GetAge(head) >= settings.ParentAge.Minimum;
-					var olderThanWife = wife is not null && GetAge(elder) - GetAge(wife) >= settings.ParentAge.Minimum;
-					Assert.That(olderThanHead || olderThanWife, Is.True);
+					var olderThanSpouse = spouse is not null && GetAge(elder) - GetAge(spouse) >= settings.ParentAge.Minimum;
+					Assert.That(olderThanHead || olderThanSpouse, Is.True);
 					Assert.That(GetAge(elder), Is.GreaterThanOrEqualTo(settings.GetHouseholdElderMinAge(IsFemale(elder))));
 
 					// Household elders help in a household business, keep house, take up a trade for elders, or are infirm. Men are
@@ -100,7 +136,7 @@ public sealed class TownGeneratorTests
 					else if (elder.IsBusinessOwner)
 						Assert.That(elder.Business!.Profession.ForHouseholdElders, Is.True);
 					else if (elder.Business is not null)
-						Assert.That(elder.Business.Owner.Role, Is.AnyOf(FamilyRole.Head, FamilyRole.Wife));
+						Assert.That(elder.Business.Owner.Role, Is.AnyOf(FamilyRole.Head, FamilyRole.Spouse));
 					else
 						Assert.That(profession, Is.AnyOf("homemaker", "infirm"));
 					sawInfirm |= profession == "infirm";
@@ -119,8 +155,8 @@ public sealed class TownGeneratorTests
 				{
 					Assert.That(child.Traits.GetString("lastName"), Is.EqualTo(household.LastName));
 					Assert.That(GetAge(head) - GetAge(child), Is.InRange(settings.ParentAge.Minimum, settings.GetMaxParentAge(IsFemale(head))));
-					if (wife is not null)
-						Assert.That(GetAge(wife) - GetAge(child), Is.InRange(settings.ParentAge.Minimum, settings.ParentAge.MaxMother));
+					if (spouse is not null)
+						Assert.That(GetAge(spouse) - GetAge(child), Is.InRange(settings.ParentAge.Minimum, settings.GetMaxParentAge(IsFemale(spouse))));
 				}
 
 				foreach (var person in household.Members.Where(x => !x.IsPlayer))
@@ -131,6 +167,7 @@ public sealed class TownGeneratorTests
 		}
 
 		Assert.That(sawWidow, Is.True);
+		Assert.That(sawMarriedWomanHead, Is.True);
 		Assert.That(sawElder, Is.True);
 		Assert.That(sawInfirm, Is.True);
 		Assert.That(sawHomemaker, Is.True);
@@ -142,7 +179,7 @@ public sealed class TownGeneratorTests
 	public void BusinessesFollowProfessionRules()
 	{
 		var gameData = TestData.CreateGameData();
-		var sawWifeHelped = false;
+		var sawSpouseHelped = false;
 		var sawDaughterKeepingHouse = false;
 
 		for (var seed = 0; seed < 100; seed++)
@@ -163,18 +200,18 @@ public sealed class TownGeneratorTests
 				// Everyone knows the head's name, and how the head is related to them.
 				var head = person.Household.Head;
 				Assert.That(person.Traits.GetString("headName"), Is.EqualTo(head.Traits.GetFullName(gameData.CharacterTemplates)));
-				var hasWife = person.Household.Members.Any(x => x.Role == FamilyRole.Wife);
+				var hasSpouse = person.Household.Members.Any(x => x.Role == FamilyRole.Spouse);
 				var expectedRelation = person.Role switch
 				{
 					FamilyRole.Head => new[] { "self" },
-					FamilyRole.Wife => ["husband"],
+					FamilyRole.Spouse => ["spouse"],
 					FamilyRole.Child => [IsFemale(head) ? "mother" : "father"],
-					_ => IsFemale(head) ? ["daughter", "daughterInLaw"] : hasWife ? ["son", "sonInLaw"] : ["son"],
+					_ => IsFemale(head) ? ["daughter", "daughterInLaw"] : hasSpouse ? ["son", "sonInLaw"] : ["son"],
 				};
 				Assert.That(person.Traits.GetValueId("headRelation"), Is.AnyOf(expectedRelation));
 
-				// Only the wife and a head with a wife are married.
-				var isMarried = person.Role == FamilyRole.Wife || (person.Role == FamilyRole.Head && person.Household.Members.Any(x => x.Role == FamilyRole.Wife));
+				// Only the spouse and a head with a spouse are married.
+				var isMarried = person.Role == FamilyRole.Spouse || (person.Role == FamilyRole.Head && hasSpouse);
 				Assert.That(person.Traits.GetValueId("married"), Is.EqualTo(isMarried ? "married" : "unmarried"));
 
 				// Everyone works in a business, except household elders and daughters who keep house, and the infirm.
@@ -192,9 +229,9 @@ public sealed class TownGeneratorTests
 					Assert.That(business.Helpers, Has.Count.LessThanOrEqualTo(maxHelpers));
 				foreach (var helper in business.Helpers)
 				{
-					// Helpers only help the head or the wife of their own household.
+					// Helpers only help the head or the spouse of their own household.
 					Assert.That(helper.Household, Is.SameAs(business.Owner.Household));
-					Assert.That(business.Owner.Role, Is.AnyOf(FamilyRole.Head, FamilyRole.Wife));
+					Assert.That(business.Owner.Role, Is.AnyOf(FamilyRole.Head, FamilyRole.Spouse));
 					Assert.That(helper.Business, Is.SameAs(business));
 				}
 
@@ -203,16 +240,17 @@ public sealed class TownGeneratorTests
 				else
 					Assert.That(((BusinessTemplate) business.Location!.Template).Profession, Is.EqualTo(business.Profession.Id));
 
-				// Only the head has a business with a place of its own. Anyone who wanted one would have moved out.
-				if (business.Owner.Role != FamilyRole.Head)
+				// Only the head or a husband has a business with a place of its own. Anyone else who wanted one would have
+				// moved out.
+				if (business.Owner.Role != FamilyRole.Head && !(business.Owner.Role == FamilyRole.Spouse && !IsFemale(business.Owner)))
 					Assert.That(business.Profession.WorksFromHome, Is.True);
-				sawWifeHelped |= business.Owner.Role == FamilyRole.Wife && business.Helpers.Count != 0;
+				sawSpouseHelped |= business.Owner.Role == FamilyRole.Spouse && business.Helpers.Count != 0;
 			}
 
 			sawDaughterKeepingHouse |= people.Any(x => x.Role == FamilyRole.Child && x.Traits.GetValueId("profession") == "homemaker");
 		}
 
-		Assert.That(sawWifeHelped, Is.True);
+		Assert.That(sawSpouseHelped, Is.True);
 		Assert.That(sawDaughterKeepingHouse, Is.True);
 	}
 
@@ -242,9 +280,19 @@ public sealed class TownGeneratorTests
 		var optionalCounts = new HashSet<int>();
 		for (var seed = 0; seed < 100; seed++)
 		{
-			var player = useShippedData ? new CharacterRandomizer(gameData, new Random(seed), CharacterRole.Player).GetTraits() : TestData.CreatePlayerTraits(gameData);
+			var player = useShippedData ? new CharacterRandomizer(gameData, new Random(seed), CharacterKind.Player).GetTraits() : TestData.CreatePlayerTraits(gameData);
 			var town = TownGenerator.Generate(gameData, player, new Random(seed));
-			var quarters = town.Locations.Where(x => x.Template is QuarterTemplate).ToList();
+			// Quarters beyond the village are off the map, joined to it by a single path.
+			var allQuarters = town.Locations.Where(x => x.Template is QuarterTemplate).ToList();
+			var beyond = allQuarters.Where(x => gameData.QuarterKinds.Get(((QuarterTemplate) x.Template).Kind).Area == MapArea.Beyond).ToList();
+			foreach (var quarter in beyond)
+			{
+				Assert.That(quarter.Bounds, Is.Null);
+				Assert.That(quarter.Exits, Has.Count.EqualTo(1));
+				Assert.That(quarter.Exits[0].Direction, Is.Not.Null);
+			}
+
+			var quarters = allQuarters.Except(beyond).ToList();
 			if (shape is not null)
 				Assert.That(town.Shape, Is.EqualTo(shape));
 
@@ -254,7 +302,7 @@ public sealed class TownGeneratorTests
 			foreach (var kind in gameData.QuarterKinds.Where(x => x.Count is not null))
 			{
 				var isOptional = kind.OptionalWith is { } feature && town.Features.Any(x => x.Feature.Id == feature);
-				var count = quarters.Count(x => ((QuarterTemplate) x.Template).Kind == kind.Id);
+				var count = allQuarters.Count(x => ((QuarterTemplate) x.Template).Kind == kind.Id);
 				Assert.That(count == 0 && isOptional || count >= kind.MinCount, Is.True, $"{kind.Id} has {count} quarters");
 				Assert.That(count, Is.LessThanOrEqualTo(kind.MaxCount ?? int.MaxValue), kind.Id);
 				if (isOptional && count == 0)
@@ -276,7 +324,7 @@ public sealed class TownGeneratorTests
 
 			foreach (var quarter in quarters)
 			{
-				var paths = quarter.Exits.Where(x => x.Location.Template is QuarterTemplate).ToList();
+				var paths = quarter.Exits.Where(x => x.Location.Template is QuarterTemplate && !beyond.Contains(x.Location)).ToList();
 
 				// Quarters only connect to quarters they touch, by a named path that leaves by the side it points to, give
 				// or take one step. Each path leads back the opposite way, and no quarter has two exits the same way.
@@ -400,7 +448,7 @@ public sealed class TownGeneratorTests
 		// Without a river, nobody fishes, unless the player does, in which case the town gets a river.
 		for (var seed = 0; seed < 200; seed++)
 		{
-			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterRole.Player).GetTraits();
+			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterKind.Player).GetTraits();
 			var town = TownGenerator.Generate(gameData, player, new Random(seed));
 			if (!town.Features.Any(x => x.Feature.Id == "river"))
 				Assert.That(town.Businesses.Select(x => x.Profession.Id), Has.None.EqualTo("profession_fisher"));
@@ -462,10 +510,10 @@ public sealed class TownGeneratorTests
 
 		for (var seed = 0; seed < 100; seed++)
 		{
-			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterRole.Player).GetTraits();
+			var player = new CharacterRandomizer(gameData, new Random(seed), CharacterKind.Player).GetTraits();
 			var town = TownGenerator.Generate(gameData, player, new Random(seed));
 
-			Assert.That(town.Households.Count - 1, Is.InRange(gameData.Village.FamilyCount.Minimum, gameData.Village.FamilyCount.Maximum));
+			Assert.That(town.Households.Count(x => x.Template is null) - 1, Is.InRange(gameData.Village.FamilyCount.Minimum, gameData.Village.FamilyCount.Maximum));
 			Assert.That(town.Households.Select(x => x.House), Has.All.Not.Null);
 			Assert.That(town.Businesses.Where(x => !x.Profession.WorksFromHome).Select(x => x.Location), Has.All.Not.Null);
 			Assert.That(town.Households.Select(x => x.LastName), Is.Unique);
@@ -485,8 +533,8 @@ public sealed class TownGeneratorTests
 			foreach (var helper in town.Businesses.SelectMany(x => x.Helpers))
 				Assert.That(helper.Traits.GetDescription(gameData.CharacterTemplates), Does.Contain(" helps ").Or.Contain(" assists "));
 
-			// Only the head has a business with a place of its own. Everyone else who runs a business works from home.
-			foreach (var business in town.Businesses.Where(x => x.Owner.Role != FamilyRole.Head))
+			// Only the head or a husband has a business with a place of its own. Everyone else who runs a business works from home.
+			foreach (var business in town.Businesses.Where(x => x.Owner.Role != FamilyRole.Head && !(x.Owner.Role == FamilyRole.Spouse && x.Owner.Traits.GetValueId(gameData.Families.Roles.Properties.Gender) == gameData.Families.Roles.Male)))
 				Assert.That(business.Profession.WorksFromHome, Is.True, business.Profession.Id);
 		}
 	}

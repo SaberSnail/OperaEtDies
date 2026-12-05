@@ -29,16 +29,27 @@ public abstract class LocationTemplate : IIdentified, IHasFrequency
 	public string ShortDescription => Description.Short.Text;
 
 	/// <summary>
-	/// One paragraph, shown when arriving at the location.
+	/// Gets the paragraph shown when arriving at the location: the medium description's sentences whose conditions are
+	/// met, joined with spaces.
 	/// </summary>
-	[JsonIgnore]
-	public string MediumDescription => Description.Medium.Text;
+	public string GetMediumDescription(ConditionContext context) =>
+		string.Join(" ", Description.Medium.Where(x => Condition.IsMet(x.When, context)).Select(x => x.Text));
 
 	/// <summary>
-	/// Several paragraphs, shown when examining the location.
+	/// Gets the paragraphs shown when examining the location: the long description's paragraphs whose conditions are met.
 	/// </summary>
-	[JsonIgnore]
-	public IReadOnlyList<string> LongDescription => Description.Long.Select(x => x?.Text ?? "").ToList();
+	public IReadOnlyList<string> GetLongDescription(ConditionContext context) =>
+		Description.Long.Where(x => Condition.IsMet(x.When, context)).Select(x => x.Text).ToList();
+
+	/// <summary>
+	/// Gets the conditions of the medium and long descriptions, with the path to each, for checking against the
+	/// properties and the calendar.
+	/// </summary>
+	internal IEnumerable<(string Path, Condition Condition)> GetDescriptionConditions(string path) =>
+		(Description.Medium ?? []).Select((x, index) => (Text: x, Path: $"{path}.description.medium[{index}].when"))
+			.Concat((Description.Long ?? []).Select((x, index) => (Text: x, Path: $"{path}.description.long[{index}].when")))
+			.Where(x => x.Text?.When is not null)
+			.Select(x => (x.Path, x.Text.When!));
 
 	/// <summary>
 	/// How likely the template is to be chosen, compared to the other templates that could be used.
@@ -58,18 +69,29 @@ public abstract class LocationTemplate : IIdentified, IHasFrequency
 	public int? ModestyComfort { get; init; }
 
 	/// <summary>
+	/// Who can come in, and what the player is told when they can't, or null if anyone can.
+	/// </summary>
+	public LocationEntry? Enter { get; init; }
+
+	/// <summary>
 	/// Checks that every description is filled in.
 	/// </summary>
 	internal IEnumerable<string> ValidateDescriptions()
 	{
 		if (string.IsNullOrWhiteSpace(ShortDescription))
 			yield return OurResources.LocationDescriptionMissing.FormatCurrentCulture(Id, "description.short");
-		if (string.IsNullOrWhiteSpace(MediumDescription))
+		var medium = Description.Medium ?? [];
+		if (medium.Count == 0)
 			yield return OurResources.LocationDescriptionMissing.FormatCurrentCulture(Id, "description.medium");
-		if (LongDescription.Count == 0)
+		else if (medium.Any(x => string.IsNullOrWhiteSpace(x?.Text)))
+			yield return OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture(Id, "description.medium");
+		else if (medium[0].When is not null)
+			yield return OurResources.LocationDescriptionFirstConditional.FormatCurrentCulture(Id);
+		var paragraphs = Description.Long ?? [];
+		if (paragraphs.Count == 0)
 			yield return OurResources.LocationDescriptionMissing.FormatCurrentCulture(Id, "description.long");
-		else if (LongDescription.Any(string.IsNullOrWhiteSpace))
-			yield return OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture(Id);
+		else if (paragraphs.Any(x => string.IsNullOrWhiteSpace(x?.Text)))
+			yield return OurResources.LocationDescriptionParagraphBlank.FormatCurrentCulture(Id, "description.long");
 	}
 }
 
@@ -143,6 +165,34 @@ public sealed class HouseTemplate : LocationTemplate
 	/// How wealthy the household living in the house is.
 	/// </summary>
 	public required WealthLevel Wealth { get; init; }
+
+	/// <summary>
+	/// Whether the house starts hidden, until an event reveals it. Hidden houses are only for households from the data.
+	/// </summary>
+	public bool Hidden { get; init; }
+
+	/// <summary>
+	/// Whether the house is out in the open, such as a camp, so portraits of the people in it are drawn as they would be in
+	/// its quarter rather than in a home.
+	/// </summary>
+	public bool Outdoors { get; init; }
+}
+
+
+/// <summary>
+/// Who can come into a location, and what the player is told when they can't.
+/// </summary>
+public sealed class LocationEntry
+{
+	/// <summary>
+	/// Who can come in. It checks the one coming in, the location they're coming in from, and the world.
+	/// </summary>
+	public required Condition When { get; init; }
+
+	/// <summary>
+	/// What the player is told when they can't come in.
+	/// </summary>
+	public required LongText Refused { get; init; }
 }
 
 /// <summary>
@@ -189,12 +239,33 @@ public sealed class LocationDescription
 	public required LongText Short { get; init; }
 
 	/// <summary>
-	/// One paragraph, shown when arriving at the location.
+	/// The sentences of the paragraph shown when arriving at the location, joined with spaces. Each but the first can be
+	/// shown only when its condition is met.
 	/// </summary>
-	public required LongText Medium { get; init; }
+	public required IReadOnlyList<DescriptionText> Medium { get; init; }
 
 	/// <summary>
-	/// Several paragraphs, shown when examining the location.
+	/// Several paragraphs, shown when examining the location, each only when its condition is met.
 	/// </summary>
-	public required IReadOnlyList<LongText> Long { get; init; }
+	public required IReadOnlyList<DescriptionText> Long { get; init; }
+}
+
+/// <summary>
+/// Text in a location's description, which can be shown only when a condition is met.
+/// </summary>
+public sealed class DescriptionText
+{
+	public required string Text { get; init; }
+
+	/// <summary>
+	/// Whether AI wrote the text, rather than a person.
+	/// </summary>
+	public required bool Ai { get; init; }
+
+	/// <summary>
+	/// When the text is shown. Without it, it always is.
+	/// </summary>
+	public Condition? When { get; init; }
+
+	public override string ToString() => Text;
 }

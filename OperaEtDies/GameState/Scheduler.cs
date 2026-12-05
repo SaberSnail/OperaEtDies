@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility.Calendar;
+﻿using GoldenAnvil.Utility.Calendar;
 using OperaEtDies.Data;
 using OperaEtDies.Time;
 using OperaEtDies.Town;
@@ -22,6 +22,7 @@ internal sealed partial class Scheduler
 		m_settings = world.GameData.Schedules;
 		m_socializeNeed = m_settings.Needs.FirstOrDefault(x => x.Id == m_settings.SocializeNeed);
 		m_sleepNeed = m_settings.Needs.FirstOrDefault(x => x.Id == m_settings.SleepNeed && x.Kind == NeedKind.Level);
+		FindEventChanges();
 	}
 
 	/// <summary>
@@ -32,17 +33,29 @@ internal sealed partial class Scheduler
 	/// </summary>
 	public TimePoint RunUntil(TimePoint start, TimePoint end, Func<bool>? shouldStop = null, bool isContinuing = false)
 	{
-		// Anyone the game decides for who has no task decides what to do now.
+		// Anyone the game decides for who has no task decides what to do now, once events have had their say.
 		if (!isContinuing)
 		{
+			CheckEvents(start);
 			foreach (var person in m_world.People.Where(x => m_world.IsAutomatic(x) && x.TaskEnd is null))
 				Continue(person, start);
 		}
 
+		var lastCheck = start;
 		while (true)
 		{
-			// Setting off for an appointment comes before any task that ends at the same time.
+			// Events are checked at the times what they wait for can change, before any task that ends then.
 			var next = GetNextTaskEnd();
+			if (GetNextEventCheck(lastCheck) is { } check && check <= end && (next is null || check <= next.TaskEnd!))
+			{
+				lastCheck = check;
+				CheckEvents(check);
+				if (shouldStop?.Invoke() == true)
+					end = check;
+				continue;
+			}
+
+			// Setting off for an appointment comes before any task that ends at the same time.
 			if (GetNextSetOff(start) is { } setOff && setOff.Time <= end && (next is null || setOff.Time <= next.TaskEnd!))
 			{
 				var setOffTime = setOff.Time > start ? setOff.Time : start;
@@ -67,8 +80,8 @@ internal sealed partial class Scheduler
 				OnCompanyChanged(next.Location);
 			if (task is TravelTask travel)
 			{
-				// Anyone following comes along.
-				var followers = GetFollowers(next, time);
+				// Anyone following comes along, other than the player, who can't go beyond the village.
+				var followers = GetFollowers(next, time).Where(x => !(x.IsPlayer && travel.Destination.IsBeyond)).ToList();
 				m_world.MovePerson(next, travel.Destination, time);
 				foreach (var follower in followers)
 					m_world.MovePerson(follower, travel.Destination, time);
@@ -84,10 +97,20 @@ internal sealed partial class Scheduler
 					m_world.RemoveAppointment(appointment);
 			}
 
+			// People parting after a talk tell each other where they're off to, once the second of them is done with it.
+			var partingFrom = task is TalkTask talk && !(talk.With.CurrentTask is TalkTask otherTalk && otherTalk.With == next) ? talk.With : null;
 			Continue(next, time);
+			if (partingFrom is not null)
+				Part(next, partingFrom, time);
 
-			// Everyone reacts to who came, went, woke, or fell asleep.
+			// Everyone reacts to who came, went, woke, or fell asleep, and events react to what changed.
 			ReactToCompany(time);
+			CheckEvents(time);
+			lastCheck = time > lastCheck ? time : lastCheck;
+
+			// The player walking where an event takes them stops at each place they reach.
+			if (task is TravelTask && next.IsPlayer && IsForced(next) && !m_world.IsHeadless)
+				IsPlayerArrivedForced = true;
 
 			// The player has nothing to do until they choose, but still sees who's around, such as when they wake.
 			if (next.TaskEnd is null)
@@ -118,7 +141,15 @@ internal sealed partial class Scheduler
 		var stepsCarriedOut = 0;
 		while (person.TaskEnd is null)
 		{
-			if (person.Tasks.Count != 0)
+			if (person.IsPlayer && m_standInStart is not null && !IsForced(person))
+			{
+				StartStandInNeed(person, time);
+			}
+			else if (person.IsPlayer && m_isStandInWalking && !IsForced(person))
+			{
+				StartStandInWalk(person, time);
+			}
+			else if (person.Tasks.Count != 0)
 			{
 				StartNextTask(person, time);
 			}
@@ -130,8 +161,9 @@ internal sealed partial class Scheduler
 				else if (!AdvanceStep(person, sequence, time))
 					break;
 			}
-			else if (!m_world.IsAutomatic(person))
+			else if (!m_world.IsAutomatic(person) || person.IsAway)
 			{
+				// Someone away from the village doesn't act on their own needs, only on steps an event gives them.
 				break;
 			}
 			else if (hasChosen)
@@ -147,12 +179,54 @@ internal sealed partial class Scheduler
 	}
 
 	/// <summary>
+	/// Has the stand-in player start the need a hint asked them to, as the player clicking it would, if they can start it
+	/// now: it becomes their current steps, putting any others on hold.
+	/// </summary>
+	private void StartStandInNeed(Person player, TimePoint time)
+	{
+		var need = m_standInStart!;
+		m_standInStart = null;
+		player.UpdateNeeds(time);
+		if (player.GetSequence(need) is { } sequence)
+		{
+			player.SetTasks([]);
+			player.MakeCurrent(sequence);
+		}
+		else if (HasNeed(player, need) && need.Steps.Count != 0 && CanReachPlaces(player, need, time) &&
+			(need.Kind != NeedKind.Quota || (IsQuotaDayOpen(player, need, time) && GetRemainingMinutes(player, need, time) > 0)))
+		{
+			StartSequence(player, need, 0, GetSequenceMinutes(player, need, time), [], null);
+			RaiseHappening(new EventOccurrence(EventOccurrenceKind.Started, need.Id, Person: player));
+		}
+	}
+
+	/// <summary>
+	/// Has the stand-in player walk to the destination they chose, as the player following the way there would, giving up
+	/// the steps they're in the middle of, then wait there a while before deciding what to do next.
+	/// </summary>
+	private void StartStandInWalk(Person player, TimePoint time)
+	{
+		m_isStandInWalking = false;
+		if (player.Destination is { } destination && destination != player.Location)
+		{
+			foreach (var sequence in player.Sequences.Where(GameWorld.CanStopPlayerSteps).ToList())
+			{
+				player.SetTasks([]);
+				EndSequence(player, sequence, time);
+			}
+
+			var distances = GetDistances(player.Location);
+			player.SetTasks([.. GetChangingOut(player, null, time), .. GetPath(player.Location, destination, distances).Select(PersonTask (x) => new TravelTask(x)), new BusyTask(m_world.Random.NextInRange(m_settings.Idle.Minutes))]);
+		}
+	}
+
+	/// <summary>
 	/// Starts the first of a person's tasks, or finishes it straight away if it takes no time.
 	/// </summary>
 	private void StartNextTask(Person person, TimePoint time)
 	{
 		var task = person.Tasks[0];
-		if (task is BusyTask { ResumeMinutes: not null } && person.Current is { } sequence && sequence.Need.Kind == NeedKind.Quota && !CanResume(person, sequence.Need, time))
+		if (task is BusyTask { ResumeMinutes: not null } && person.Current is { Need: { Kind: NeedKind.Quota } resumedNeed } sequence && !CanResume(person, resumedNeed, time))
 		{
 			// An interruption can leave too little time to finish the time they were spending on it, so its step fails.
 			person.IsAtWork = false;
@@ -235,14 +309,29 @@ internal sealed partial class Scheduler
 			return true;
 		}
 
+		// An event's own steps go back to running on their own at a step that holds no one up.
+		if (IsTrackStep(sequence))
+		{
+			GiveBack(person, sequence);
+			return true;
+		}
+
 		var index = sequence.Step;
 		var step = sequence.CurrentStep!;
+		if (sequence.ReachedStep != index)
+		{
+			sequence.ReachedStep = index;
+			RaiseHappening(new EventOccurrence(EventOccurrenceKind.Reached, sequence.Need?.Id, step.Kind, person));
+		}
+
+		if (sequence.Run is { } announcing)
+			AnnounceStep(announcing, sequence, person, index, time);
 		var handler = GetHandler(step);
 		var context = new StepContext(person, sequence, step, index, time);
 		var isTasksDone = sequence.IsCarriedOut && person.Current == sequence && person.Tasks.Count == 0;
 		var check = isTasksDone && sequence.IsCut ? StepCheck.Fail(FailCause.Hours) :
 			isTasksDone ? handler.AfterTasks(this, context) :
-			!IsConditionMet(person, sequence.Need, sequence, step.When, time) ? StepCheck.Passed :
+			!IsConditionMet(person, sequence.Source, sequence, step.When, time) ? StepCheck.Passed :
 			step.Hours is { } hours && !hours.Contains(m_calendar.GetParts(time).Hour) ? StepCheck.Fail(FailCause.Hours) :
 			sequence.Place is { } place && place != person.Location && !handler.IsMoving ? StepCheck.Fail(FailCause.Left) :
 			ClothingRules.IsMissingNeededClothes(person, sequence, time) ? StepCheck.Fail(FailCause.Missing) :
@@ -253,7 +342,7 @@ internal sealed partial class Scheduler
 		{
 			CompleteStep(person, sequence, handler);
 		}
-		else if (check is { State: StepState.Failed, Cause: FailCause.Left } && GetSeekStepFor(sequence.Need, index) is { } seek)
+		else if (check is { State: StepState.Failed, Cause: FailCause.Left } && GetSeekStepFor(sequence.Source, index) is { } seek)
 		{
 			// Leaving before talking with someone the steps found goes back to looking for someone.
 			MoveOn(sequence, seek);
@@ -274,6 +363,11 @@ internal sealed partial class Scheduler
 		else
 		{
 			Apply(person, sequence, handler.CarryOut(this, context), time);
+
+			// What the player was told before an event's step that takes their time (other than narration) is from before a
+			// change of scene.
+			if (sequence.Run is { } run && person == run.Subject && step.Kind != StepKind.Narrate && person.Tasks.Count != 0)
+				run.Previous = null;
 		}
 
 		return isProgressed;
@@ -315,7 +409,7 @@ internal sealed partial class Scheduler
 	/// Gets the "seek" step a "talk" or "ask" step with the one sought goes back to when the person leaves before it's done:
 	/// the "seek" step before it that leads to it. Returns null for any other step, or if there's none.
 	/// </summary>
-	private static int? GetSeekStepFor(Need need, int step)
+	private static int? GetSeekStepFor(StepSource need, int step)
 	{
 		if (need.Steps[step] is not { Kind: StepKind.Talk or StepKind.Ask, With: StepTarget.Sought })
 			return null;
@@ -354,8 +448,8 @@ internal sealed partial class Scheduler
 	/// </summary>
 	internal static int GetNextStep(StepSequence sequence, int index)
 	{
-		var next = sequence.Need.GetNextStep(index);
-		return sequence.UnwindRunning is { } running && sequence.Need.GetBlockFinallyAt(running) is { } block && block.IsInFinally(index) && !block.IsInFinally(next)
+		var next = sequence.Source.GetNextStep(index);
+		return sequence.UnwindRunning is { } running && sequence.Source.GetBlockFinallyAt(running) is { } block && block.IsInFinally(index) && !block.IsInFinally(next)
 			? sequence.ContinueUnwinding()
 			: next;
 	}
@@ -367,7 +461,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	private static void Leave(StepSequence sequence, int target)
 	{
-		var need = sequence.Need;
+		var need = sequence.Source;
 		if (sequence.IsUnwinding)
 		{
 			if (target >= need.Steps.Count)
@@ -387,7 +481,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	internal bool GiveUp(Person person, StepSequence sequence, TimePoint time)
 	{
-		var need = sequence.Need;
+		var need = sequence.Source;
 		var isFinishing = !sequence.IsUnwinding && sequence.HasSetOff && sequence.Role == SequenceRole.Steps && !sequence.IsDone && need.GetBlocksLeft(sequence.Step, need.Steps.Count).Count != 0;
 		if (isFinishing)
 			Leave(sequence, need.Steps.Count);
@@ -402,7 +496,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	internal bool HasStepsToFinishUp(Person person, StepSequence sequence, TimePoint time)
 	{
-		var need = sequence.Need;
+		var need = sequence.Source;
 		return !sequence.IsUnwinding && sequence.HasSetOff && sequence.Role == SequenceRole.Steps && !sequence.IsDone &&
 			need.GetBlocksLeft(sequence.Step, need.Steps.Count)
 				.SelectMany(x => Enumerable.Range(x.FinallyStart, x.End - x.FinallyStart))
@@ -416,7 +510,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	internal static int? FindKeptStep(StepSequence sequence)
 	{
-		var need = sequence.Need;
+		var need = sequence.Source;
 		int? lastGoTo = null;
 		var seen = new HashSet<int>();
 		for (var index = sequence.IsDone ? need.Steps.Count : need.GetNextStep(sequence.Step); index < need.Steps.Count && seen.Add(index); index = need.GetNextStep(index))
@@ -459,8 +553,10 @@ internal sealed partial class Scheduler
 	{
 		var index = sequence.Step;
 		var isMeet = sequence.IsDone || sequence.CurrentStep?.Kind == StepKind.Meet;
-		var (kind, target) = isMeet ? (StepFailureKind.Stop, null) : sequence.Need.GetFailure(index, cause);
-		var isKept = kind == StepFailureKind.Stop && !isMeet && !m_world.IsAutomatic(person) && sequence.Role == SequenceRole.Steps && !sequence.IsUnwinding && FindKeptStep(sequence) is not null;
+		var (kind, target) = isMeet ? (StepFailureKind.Stop, null) : sequence.Source.GetFailure(index, cause);
+		var isKept = kind == StepFailureKind.Stop && !isMeet && !m_world.IsAutomatic(person) && sequence.Role == SequenceRole.Steps && sequence.Run is null && !sequence.IsUnwinding && FindKeptStep(sequence) is not null;
+		if (kind == StepFailureKind.Stop && !isKept)
+			sequence.HasFailed = true;
 		m_world.OnStepFailed(person, sequence, index, cause, time, who, isEnding: kind == StepFailureKind.Stop && !isKept);
 
 		// The player is told if they missed an appointment: the other gave up waiting for them, or never came.
@@ -486,6 +582,13 @@ internal sealed partial class Scheduler
 		// Before they set off, it's only something they agreed to, so ending it leaves what they're doing alone.
 		var hasSetOff = sequence.HasSetOff;
 		person.RemoveSequence(sequence);
+		if (hasSetOff && sequence.Role == SequenceRole.Steps && sequence.Need is { } need)
+		{
+			if (sequence.HasFailed)
+				RaiseHappening(new EventOccurrence(EventOccurrenceKind.Failed, need.Id, Person: person));
+			else if (sequence.IsDone)
+				RaiseHappening(new EventOccurrence(EventOccurrenceKind.Finished, need.Id, Person: person));
+		}
 		if (hasSetOff && person.Current is { Place: null } resumed)
 			resumed.Place = person.Location;
 		foreach (var id in sequence.Bundles.Keys.ToList())
@@ -504,6 +607,10 @@ internal sealed partial class Scheduler
 
 		if (hasSetOff && m_world.IsAutomatic(person))
 			person.IsAtWork = false;
+
+		// An event's own steps ending on the one it's for end the event.
+		if (sequence.Run is { } run && run.Sequence == sequence)
+			EndRun(run, time);
 	}
 
 	/// <summary>
@@ -516,7 +623,7 @@ internal sealed partial class Scheduler
 	/// Gets the options of a "choose" step a person could choose now: those whose condition is met and whose places they
 	/// can get to, with the index of the first of their steps and the index after the last of them.
 	/// </summary>
-	internal IReadOnlyList<(StepOption Option, int Start, int End)> GetAvailableOptions(Person person, StepSequence? sequence, Need goal, int chooseStep, TimePoint time)
+	internal IReadOnlyList<(StepOption Option, int Start, int End)> GetAvailableOptions(Person person, StepSequence? sequence, StepSource goal, int chooseStep, TimePoint time)
 	{
 		var distances = GetDistances(person.Location);
 		return goal.GetOptions(chooseStep)
@@ -532,15 +639,23 @@ internal sealed partial class Scheduler
 	/// need, options whose steps could take longer than what's left of its hours are left out, unless none would fit.
 	/// Returns the option, or null if there's none.
 	/// </summary>
-	private (StepOption Option, int Start, int End)? ChooseOption(Person person, StepSequence? sequence, Need goal, int chooseStep, TimePoint time)
+	private (StepOption Option, int Start, int End)? ChooseOption(Person person, StepSequence? sequence, StepSource goal, int chooseStep, TimePoint time)
 	{
 		var options = goal.GetOptions(chooseStep);
 		var available = GetAvailableOptions(person, sequence, goal, chooseStep, time);
-		if (!goal.Steps[chooseStep].First && goal.Kind == NeedKind.Quota && available.Count > 1)
+		if (!goal.Steps[chooseStep].First && goal.AsNeed is { Kind: NeedKind.Quota } need && available.Count > 1)
 		{
-			var fitting = available.Where(x => GetMostMinutesFrom(person, goal, GetOptionStart(goal, chooseStep, x), time) <= GetMinutesUntilEnd(person, goal, time)).ToList();
+			var fitting = available.Where(x => GetMostMinutesFrom(person, need, GetOptionStart(goal, chooseStep, x), time) <= GetMinutesUntilEnd(person, need, time)).ToList();
 			if (fitting.Count != 0)
 				available = fitting;
+		}
+
+		// A stand-in for the player only plays a tutorial it was left to play, so it never chooses to skip it.
+		if (person.IsPlayer && m_world.IsAutomatic(person) && available.Count > 1)
+		{
+			var playing = available.Where(x => !Enumerable.Range(x.Start, x.End - x.Start).Any(y => goal.Steps[y].Kind == StepKind.SkipTutorial)).ToList();
+			if (playing.Count != 0)
+				available = playing;
 		}
 
 		return available.Count == 0 ? null :
@@ -562,7 +677,7 @@ internal sealed partial class Scheduler
 	/// Goes on from a "choose" step with one of its options: to the first of its steps, or past the "choose" step if it has
 	/// none.
 	/// </summary>
-	internal static int GetOptionStart(Need goal, int chooseStep, (StepOption Option, int Start, int End) option) =>
+	internal static int GetOptionStart(StepSource goal, int chooseStep, (StepOption Option, int Start, int End) option) =>
 		option.End > option.Start ? option.Start : goal.GetNextStep(chooseStep);
 
 	/// <summary>
@@ -571,19 +686,78 @@ internal sealed partial class Scheduler
 	private static int FindChosen(IReadOnlyList<(StepOption Option, int Start, int End)> available, StepOption chosen) => Enumerable.Range(0, available.Count).First(x => available[x].Option == chosen);
 
 	/// <summary>
-	/// Whether someone fits who a step talks with, asks, or looks for, for the person taking it: they meet its condition on
-	/// their character, and are in the person's household or not, if it says. Anyone fits a step without one.
+	/// Whether someone fits who a step talks with, asks, or looks for, for the person taking it: they meet its condition as
+	/// the other character. Anyone fits a step without one.
 	/// </summary>
-	internal static bool IsWho(Person person, Person other, StepWho? who) =>
-		CharacterCondition.IsMet(who, x => x == StepWho.FamilyKey ? (other.Family == person.Family ? StepWho.FamilyMember : StepWho.FamilyOther) : other.GetConditionValueId(x));
+	internal bool IsWho(Person person, Person other, Condition? who) =>
+		Condition.IsMet(who, CreateContext(person, other, m_world.Time));
 
 	/// <summary>
 	/// Whether someone is someone a "talk", "ask", or "seek" step could talk with or find, for the person taking it: they
-	/// fit its who (and are a friend, if it says). Without a who that says whether they're family, anyone can be, the
+	/// aren't the person, and fit its who. Without a who that says whether they're in the household, anyone can be, the
 	/// person's own household included.
 	/// </summary>
-	internal bool IsSought(Person person, Person other, StepWho? who) =>
-		other != person && IsWho(person, other, who) && (who is not { Friends: true } || GetFriends(person).Contains(other));
+	internal bool IsSought(Person person, Person other, Condition? who) =>
+		other != person && IsWho(person, other, who);
+
+	/// <summary>
+	/// Creates what a condition is checked against for a person: them, the other character (if any), where they are, the
+	/// world at the time, and with a goal, the steps they're carrying out for it.
+	/// </summary>
+	internal ConditionContext CreateContext(Person person, Person? other, TimePoint time, StepSource? goal = null, StepSequence? sequence = null) => new()
+	{
+		Self = person,
+		Other = other is null ? null : new OtherPerson(this, person, other),
+		Location = person.Location,
+		World = m_world.GetConditionSubject(time),
+		Steps = goal is null ? null : new StepChecker(this, person, goal.AsNeed, sequence, time),
+	};
+
+	/// <summary>
+	/// The other character as conditions see them: their own values, and whether they're in the person's household or one
+	/// of their friends.
+	/// </summary>
+	private sealed class OtherPerson(Scheduler scheduler, Person person, Person other) : IConditionSubject
+	{
+		public string? GetValueId(string id) => ((IConditionSubject) other).GetValueId(id);
+
+		public int? GetNumber(string id) => ((IConditionSubject) other).GetNumber(id);
+
+		public bool GetFlag(string id) => id switch
+		{
+			Condition.HouseholdFlag => other.Family == person.Family,
+			Condition.FriendFlag => scheduler.GetFriends(person).Contains(other),
+			_ => ((IConditionSubject) other).GetFlag(id),
+		};
+
+		public bool HasVisibleValue(string id) => ((IConditionSubject) other).HasVisibleValue(id);
+
+		public NeedStatus? GetNeed(string id) => ((IConditionSubject) other).GetNeed(id);
+
+		public bool IsCast(string id) => ((IConditionSubject) other).IsCast(id);
+	}
+
+
+	/// <summary>
+	/// Checks the step part of conditions for a person carrying out steps for a goal. Without a sequence, such as for an
+	/// estimate, checks on what its steps kept track of aren't met.
+	/// </summary>
+	private sealed class StepChecker(Scheduler scheduler, Person person, Need? goal, StepSequence? sequence, TimePoint time) : IStepConditionChecker
+	{
+		public bool IsMet(StepsCheck check) =>
+			(check.HasJob is not { } hasJob || (goal is not null && person.GetJob(goal) is { IsDone: false }) == hasJob) &&
+			(check.Carrying is not { } carrying || (sequence?.Bundles.ContainsKey(carrying) ?? false)) &&
+			(check.OutfitAtHome is not { } kind || ClothingRules.IsOutfitAtHome(person, kind, time)) &&
+			(check.Wearing is not { } wearing || ClothingRules.IsWearingClothesOf(person, wearing)) &&
+			(check.DoneForToday is not { } isDone || (goal is not null && scheduler.IsDoneForToday(person, goal, time) == isDone)) &&
+			(check.Open is not { } openId || (scheduler.m_settings.Needs.FirstOrDefault(x => x.Id == openId) is { Kind: NeedKind.Quota } open && HasNeed(person, open) &&
+				scheduler.IsQuotaOpen(person, open, time))) &&
+			(check.At is not { } at || IsPlaceFor(person, sequence, at, person.Location)) &&
+			(check.ShiftLeft is not { } shiftLeft || sequence?.MinutesLeft >= shiftLeft) &&
+			(check.BusinessProfession is not { } profession || person.Business?.Profession.Id == profession) &&
+			(check.AnsweredYes is not { } yes || (sequence?.Answers.GetValueOrDefault(yes) ?? false)) &&
+			(check.AnsweredNo is not { } no || !(sequence?.Answers.GetValueOrDefault(no) ?? false));
+	}
 
 	/// <summary>
 	/// Picks who a "talk" or "ask" step talks with: someone there who isn't asleep, talking, or too busy to talk (and for
@@ -592,9 +766,9 @@ internal sealed partial class Scheduler
 	/// </summary>
 	private Person? ChooseWhoToTalkWith(Person person, StepSequence sequence, Step step, TimePoint time)
 	{
-		var friends = step.Who is { Friends: true } ? GetFriends(person).ToHashSet() : null;
-		var candidates = person.Location.People.Where(x => x != person && (m_world.IsAutomatic(x) || CanAskPlayer(person, x, time)) && !x.IsAsleep &&
-			x.CurrentTask is not TalkTask && !IsTooBusyToTalk(x, time) && IsWho(person, x, step.Who) && (friends is null || friends.Contains(x))).ToList();
+		var candidates = person.Location.People.Where(x => x != person && (m_world.IsAutomatic(x) || (step.Forced ? IsPlayerFree(x) : CanAskPlayer(person, x, time))) && !x.IsAsleep &&
+
+			x.CurrentTask is not TalkTask && !IsTooBusyToTalk(x, time, run: sequence.Run) && IsWho(person, x, step.Who)).ToList();
 		return step.With switch
 		{
 			StepTarget.Sought when sequence.Seeking is { Friend: null } => candidates.Count == 0 ? null : candidates[m_world.Random.Next(candidates.Count)],
@@ -621,11 +795,11 @@ internal sealed partial class Scheduler
 		Appointment? made = null;
 		if (step.Kind == StepKind.Ask)
 		{
-			var forMinutes = step.ForMinutes is { } amount ? (int) amount.GetAmount(goal.SharedByFamily ? person.Family.Members.Count : 0) : 0;
+			var forMinutes = step.ForMinutes is { } amount ? (int) amount.GetAmount(goal?.SharedByFamily == true ? person.Family.Members.Count : 0) : 0;
 			isYes = playerAnswer ?? m_world.Random.NextDouble() * 100 < GetChance(other, person, step.Chance!, time);
 			if (isYes && step.Appointment is { } appointment)
 			{
-				made = MakeAppointment(person, sequence, other, goal, index, appointment, forMinutes, minutes, time, out shy);
+				made = MakeAppointment(person, sequence, other, sequence.Source, index, appointment, forMinutes, minutes, time, step.Forced, out shy);
 				isYes = made is not null;
 			}
 			else if (isYes && forMinutes > 0 && playerAnswer is null)
@@ -638,7 +812,7 @@ internal sealed partial class Scheduler
 			{
 				var site = ResolvePlace(person, sequence, job.Place!, GetDistances(person.Location), isEstimate: false);
 				if (site is not null)
-					m_world.AddJob(person, other, goal, site, job.Minutes!.Value.Minutes);
+					m_world.AddJob(person, other, goal!, site, job.Minutes!.Value.Minutes);
 				isYes = site is not null;
 			}
 
@@ -649,8 +823,8 @@ internal sealed partial class Scheduler
 		// the step meets for its partner met, if they have it.
 		var partnerNeed = step.PartnerMeets is { } partnerMeets ? m_settings.Needs.FirstOrDefault(x => x.Id == partnerMeets && HasNeed(other, x)) : null;
 		m_world.StartTalking(person, other, minutes, time, isSocializing: step.Kind == StepKind.Talk && !step.MeetsQuota,
-			firstNeed: step.MeetsQuota && goal.Quota?.Time is not null ? goal : null, secondNeed: partnerNeed);
-		if (step.MeetsQuota && goal.TakesChosenTime(step))
+			firstNeed: step.MeetsQuota && goal?.Quota?.Time is not null ? goal : null, secondNeed: partnerNeed);
+		if (step.MeetsQuota && goal is not null && goal.TakesChosenTime(step))
 			sequence.UseMinutes(minutes);
 		return (isYes, made);
 	}
@@ -659,7 +833,7 @@ internal sealed partial class Scheduler
 	/// Gets how long a "talk" or "ask" step takes.
 	/// </summary>
 	private static int GetTalkMinutes(Person person, StepSequence sequence, Step step) =>
-		Math.Max((int) step.Minutes!.GetAmount(sequence.Need.SharedByFamily ? person.Family.Members.Count : 0), 1);
+		Math.Max((int) step.Minutes!.GetAmount(sequence.Need?.SharedByFamily == true ? person.Family.Members.Count : 0), 1);
 
 	/// <summary>
 	/// Has someone ask the player to talk for the "talk" step they're on: the player is asked whether they will, while the
@@ -722,16 +896,18 @@ internal sealed partial class Scheduler
 
 	/// <summary>
 	/// Has the player answer the question someone asked them, as anyone else would answer it, except that the player
-	/// decides whether to say yes. They talk for as long as asking takes, and the one asking carries on once it's over.
-	/// Returns the appointment a yes made, if any.
+	/// decides whether to say yes, unless the step forces them to. They talk for as long as asking takes, and the one
+	/// asking carries on once it's over. Returns the appointment a yes made, if any.
 	/// </summary>
 	internal Appointment? AnswerPlayerAsk(Person player, bool isYes, TimePoint time)
 	{
 		var asker = player.AskRequest ?? throw new InvalidOperationException("No one is asking the player anything.");
 		player.AskRequest = null;
 		Appointment? made = null;
-		if (asker.Current is { CurrentStep.Kind: StepKind.Ask } sequence)
+		if (asker.Current is { CurrentStep: { Kind: StepKind.Ask } askStep } sequence)
 		{
+			isYes |= askStep.Forced;
+
 			asker.UpdateNeeds(time);
 			asker.SetTasks([]);
 			if (!isYes)
@@ -751,7 +927,8 @@ internal sealed partial class Scheduler
 	internal double GetChance(Person asked, Person asking, StepChance chance, TimePoint time)
 	{
 		var score = asked.Relationships.TryGetValue(asking, out var relationship) ? relationship.Score : 0;
-		var factor = chance.Factors.Where(x => CharacterCondition.IsMet(x.When, asked.GetConditionValueId)).Aggregate(1.0, (total, x) => total * x.Factor);
+		var context = CreateContext(asking, asked, time);
+		var factor = chance.Factors.Where(x => Condition.IsMet(x.When, context)).Aggregate(1.0, (total, x) => total * x.Factor);
 		var busy = asked.Goal is { } goal ? GetUrgency(asked, goal, time) : 0;
 		return Math.Clamp(((chance.Base + (chance.PerScore * score / RelationshipSettings.MaximumScore)) * factor) - (chance.Busy * busy), 0, 100);
 	}
@@ -771,24 +948,11 @@ internal sealed partial class Scheduler
 	private int? GetMinutesLeftInHours(Step step, TimePoint time) => step.Hours is { } hours ? GetMinutesUntilHour(time, hours.End % 24) is var left and > 0 ? left : MinutesPerDay : null;
 
 	/// <summary>
-	/// Whether a condition of a person's steps for a need is met now: every setting it has is met (its "not" isn't, and at
-	/// least one of its "any" is), and it's met without one. Without a sequence, such as for an estimate, conditions on what
-	/// its steps kept track of aren't met.
+	/// Whether a condition of a person's steps for a need is met now, with their partner (if any) as the other character.
+	/// Without a sequence, such as for an estimate, checks on what its steps kept track of aren't met. It's met without one.
 	/// </summary>
-	internal bool IsConditionMet(Person person, Need goal, StepSequence? sequence, StepCondition? when, TimePoint time) =>
-		when is null ||
-		((when.Not is not { } not || !IsConditionMet(person, goal, sequence, not, time)) &&
-			(when.Any is not { } any || any.Any(x => IsConditionMet(person, goal, sequence, x, time))) &&
-			(when.HasJob is not { } hasJob || (person.GetJob(goal) is { IsDone: false }) == hasJob) &&
-			(when.Carrying is not { } carrying || (sequence?.Bundles.ContainsKey(carrying) ?? false)) &&
-			(when.OutfitAtHome is not { } kind || ClothingRules.IsOutfitAtHome(person, kind, time)) &&
-			(when.DoneForToday is not { } isDone || IsDoneForToday(person, goal, time) == isDone) &&
-			(when.At is not { } at || IsPlaceFor(person, sequence, at, person.Location)) &&
-			(when.Hours is not { } hours || hours.Contains(m_calendar.GetParts(time).Hour)) &&
-			(when.ShiftLeft is not { } shiftLeft || sequence?.MinutesLeft >= shiftLeft) &&
-			(when.BusinessProfession is not { } profession || person.Business?.Profession.Id == profession) &&
-			(when.AnsweredYes is not { } yes || (sequence?.Answers.GetValueOrDefault(yes) ?? false)) &&
-			(when.AnsweredNo is not { } no || !(sequence?.Answers.GetValueOrDefault(no) ?? false)));
+	internal bool IsConditionMet(Person person, StepSource? goal, StepSequence? sequence, Condition? when, TimePoint time) =>
+		when is null || Condition.IsMet(when, CreateContext(person, sequence?.Partner, time, goal, sequence));
 
 	/// <summary>
 	/// Whether a person is done with a quota need for the day: its quota is met, or it's closed. For the player, it always
@@ -839,7 +1003,7 @@ internal sealed partial class Scheduler
 	/// option of a "choose" step they could choose is followed (only the first whose condition is met, for one that takes
 	/// the first), up to a limit on how many ways there are, past which only the first option is followed.
 	/// </summary>
-	private IReadOnlyList<(int BeforeFirstDo, int BeforeLastDo, int Total, Location End)> WalkSteps(Person person, Need goal, int start, int end, bool isCountingChanges, TimePoint time)
+	private IReadOnlyList<(int BeforeFirstDo, int BeforeLastDo, int Total, Location End)> WalkSteps(Person person, StepSource goal, int start, int end, bool isCountingChanges, TimePoint time)
 	{
 		var ways = new List<(int BeforeFirstDo, int BeforeLastDo, int Total, Location End)>();
 		var branches = 1;
@@ -867,7 +1031,7 @@ internal sealed partial class Scheduler
 				{
 					if (step.Kind == StepKind.Stop)
 						break;
-					if (step is { Kind: StepKind.GoTo or StepKind.Wander, Place: { } stepPlace } && ResolvePlace(person, null, stepPlace, GetDistances(location), isEstimate: true, goal) is { } place &&
+					if (step is { Kind: StepKind.GoTo or StepKind.Wander, Place: { } stepPlace } && ResolvePlace(person, null, stepPlace, GetDistances(location), isEstimate: true, goal.AsNeed) is { } place &&
 						GetDistances(location).TryGetValue(place, out var route))
 					{
 						minutes += route.Minutes;
@@ -904,7 +1068,7 @@ internal sealed partial class Scheduler
 	/// the need can still be met (a quota need is open and not done).
 	/// </summary>
 	private bool ShouldRepeat(Person person, StepSequence sequence, TimePoint time) =>
-		sequence.MinutesLeft is > 0 && (sequence.Need.Kind != NeedKind.Quota || (IsQuotaOpen(person, sequence.Need, time) && GetRemainingMinutes(person, sequence.Need, time) > 0));
+		sequence.MinutesLeft is > 0 && sequence.Need is { } need && (need.Kind != NeedKind.Quota || (IsQuotaOpen(person, need, time) && GetRemainingMinutes(person, need, time) > 0));
 
 	/// <summary>
 	/// Gets the one of someone's needs other than their goal that weighs the most of those that would be considered as a
@@ -969,12 +1133,20 @@ internal sealed partial class Scheduler
 
 	/// <summary>
 	/// Whether someone refuses to be interrupted, because they're following someone, on their way to an appointment, or
-	/// their goal is too urgent right now. Someone waiting to meet someone doesn't stop for anyone the game decides for, so
-	/// as not to miss them, but the player can talk with them, since they're only waiting.
+	/// their goal is too urgent right now, or an event has them carrying out its steps. Someone waiting to meet someone
+	/// doesn't stop for anyone the game decides for, so as not to miss them, but the player can talk with them, since
+	/// they're only waiting. So can someone an event has waiting with the player, such as a household member kept at home.
 	/// </summary>
-	public bool IsTooBusyToTalk(Person person, TimePoint time, bool isPlayerAsking = false) =>
-		person.CurrentTask is MeetTask ? !isPlayerAsking :
-		person.CurrentTask is FollowTask || IsOnTheWayToAppointment(person) || (person.Goal is { } goal && GetUrgency(person, goal, time) >= m_settings.Talking.RefuseUrgency);
+	public bool IsTooBusyToTalk(Person person, TimePoint time, bool isPlayerAsking = false, EventRun? run = null) =>
+		person.CurrentTask is MeetTask || (isPlayerAsking && IsWaitingWithPlayer(person)) ? !isPlayerAsking :
+		person.CurrentTask is FollowTask || IsOnTheWayToAppointment(person) || (IsForced(person) && (run is null || person.Current?.Run != run)) || (person.Goal is { } goal && GetUrgency(person, goal, time) >= m_settings.Talking.RefuseUrgency);
+
+	/// <summary>
+	/// Whether an event has someone waiting where the player is: a "wait" step among the steps an event's "direct" step
+	/// gave them, with the event for the player, even if they've talked with someone else since.
+	/// </summary>
+	private static bool IsWaitingWithPlayer(Person person) =>
+		person.Current is { Source: DirectedSteps, CurrentStep.Kind: StepKind.Wait, Run.Subject: { IsPlayer: true } player } && person.Location == player.Location;
 
 	/// <summary>
 	/// Whether someone has set off for an appointment that hasn't started, and is doing what it takes to get there, such as
@@ -1072,6 +1244,7 @@ internal sealed partial class Scheduler
 			if (choice == m_sleepNeed)
 				person.HasNapped = isNap;
 			StartSequence(person, choice!, 0, choice!.IsRuns ? null : minutes, GetChangingOut(person, choice, time), goalChoice);
+			RaiseHappening(new EventOccurrence(EventOccurrenceKind.Started, choice.Id, Person: person));
 		}
 		else
 		{
@@ -1179,15 +1352,21 @@ internal sealed partial class Scheduler
 	private bool TryStartChat(Person person, TimePoint time)
 	{
 		var friends = GetFriends(person).Where(x => x.Location == person.Location).ToList();
-		var best = friends
+		var willing = friends
 			.SelectMany(friend => new[] { (Initiator: person, Other: friend), (Initiator: friend, Other: person) })
 			.Select(x => (x.Initiator, x.Other, Willingness: GetChatWillingness(x.Initiator, x.Other, time)))
 			.Where(x => x.Willingness >= m_settings.Socializing.ChatUrgency)
 			.OrderByDescending(x => x.Willingness)
-			.FirstOrDefault(x => !m_world.IsAutomatic(x.Other) || WillChat(x.Other, time));
-		if (best.Initiator is not null)
-			StartChat(best.Initiator, best.Other, time);
-		return best.Initiator is not null;
+			.ToList();
+		var index = willing.FindIndex(x => !m_world.IsAutomatic(x.Other) || WillChat(x.Other, time));
+
+		// Events see the player being asked, even when the game answers for them (while headless), and says no.
+		foreach (var asked in willing.Take(index < 0 ? willing.Count : index + 1).Where(x => x.Other.IsPlayer))
+			RaisePlayerAsked(asked.Other, PlayerAskKind.Chat);
+
+		if (index >= 0)
+			StartChat(willing[index].Initiator, willing[index].Other, time);
+		return index >= 0;
 	}
 
 	/// <summary>
@@ -1199,7 +1378,7 @@ internal sealed partial class Scheduler
 	/// <summary>
 	/// Gets how willing someone is to stop and chat with a friend: how urgent socializing is for them, times how close
 	/// they are, less how urgent whatever else they're doing is. It's negative infinity if they can't: either of them is
-	/// already talking, the one starting it is the player (unless headless), is asleep, or is on their way to an
+	/// already talking, the one starting it is the player (unless headless), is asleep, is carrying out an event, or is on their way to an
 	/// appointment, the friend is asleep and
 	/// socializing isn't urgent enough to wake them, or the friend is the player (unless headless) and can't be asked right
 	/// now. Whether the friend agrees is theirs to decide (see <see cref="WillChat"/>).
@@ -1207,7 +1386,7 @@ internal sealed partial class Scheduler
 	private double GetChatWillingness(Person initiator, Person other, TimePoint time)
 	{
 		var urgency = GetUrgency(initiator, m_socializeNeed!, time);
-		var canChat = m_world.IsAutomatic(initiator) && (m_world.IsAutomatic(other) || CanAskPlayer(initiator, other, time)) && initiator.CurrentTask is not (null or TalkTask or FollowTask or MeetTask) && !IsOnTheWayToAppointment(initiator) && !initiator.IsAsleep &&
+		var canChat = m_world.IsAutomatic(initiator) && (m_world.IsAutomatic(other) || CanAskPlayer(initiator, other, time)) && initiator.CurrentTask is not (null or TalkTask or FollowTask or MeetTask) && !IsForced(initiator) && !IsOnTheWayToAppointment(initiator) && !initiator.IsAsleep &&
 			other.CurrentTask is not TalkTask && (!other.IsAsleep || urgency >= m_settings.Socializing.WakeUrgency);
 		var goalUrgency = initiator.Goal is { } goal && goal != m_socializeNeed ? GetUrgency(initiator, goal, time) : 0;
 		return canChat && urgency > 0
@@ -1228,7 +1407,7 @@ internal sealed partial class Scheduler
 	/// whether to set off for an appointment, and they aren't doing anything (other than following).
 	/// </summary>
 	private static bool IsPlayerFree(Person player) =>
-		player.IsPlayer && player.TalkRequest is null && player.AskRequest is null && player.StartRequest is null &&
+		player.IsPlayer && player.TalkRequest is null && player.AskRequest is null && player.StartRequest is null && !IsForced(player) &&
 		!player.Sequences.Any(x => x.SetOff == SetOffState.Due) && player.TaskEnd is null;
 
 	/// <summary>
@@ -1245,15 +1424,27 @@ internal sealed partial class Scheduler
 	}
 
 	/// <summary>
-	/// Has someone start socializing with a friend now, first asking what they're doing unless they already know.
+	/// Has someone start socializing with a friend now, first asking what they're doing unless they already know. They
+	/// learn it as they part, along with where they're off to.
 	/// </summary>
 	internal void ChatWith(Person initiator, Person other, TimePoint time)
 	{
 		var talking = m_settings.Talking;
 		var isKnown = initiator.Sightings.GetValueOrDefault(other) is { Source: null, Plan: not null };
-		if (!isKnown)
-			initiator.See(other, GameWorld.Observe(other, time) with { Plan = GameWorld.GetPlan(other) });
 		m_world.StartTalking(initiator, other, m_settings.Socializing.ChatMinutes + (isKnown ? 0 : talking.AskDoingMinutes), time, isSocializing: true);
+	}
+
+	/// <summary>
+	/// Has two people the game decides for, whose talk is over, tell each other what they're off to do as they part, once
+	/// both have chosen what's next, so each knows the other's plan, such as walking home.
+	/// </summary>
+	private void Part(Person person, Person other, TimePoint time)
+	{
+		if (m_world.IsAutomatic(person) && m_world.IsAutomatic(other) && person.Location == other.Location)
+		{
+			person.See(other, GameWorld.Observe(other, time) with { Plan = GameWorld.GetPlan(other) });
+			other.See(person, GameWorld.Observe(person, time) with { Plan = GameWorld.GetPlan(person) });
+		}
 	}
 
 	/// <summary>
@@ -1294,7 +1485,7 @@ internal sealed partial class Scheduler
 		Location? chosen;
 		if (step.Place is not { } place)
 		{
-			chosen = ChooseQuarter(m_quarters.SelectMany(x => x).Where(x => x != person.Location && distances.ContainsKey(x)).ToList());
+			chosen = ChooseQuarter(m_quarters.SelectMany(x => x).Where(x => x != person.Location && !x.IsBeyond && distances.ContainsKey(x)).ToList());
 		}
 		else if (place.Kind == NeedPlace.Quarter)
 		{
@@ -1306,7 +1497,7 @@ internal sealed partial class Scheduler
 		{
 			// People know where everyone lives and works, so homes where people who meet the condition work at home are more
 			// likely, as someone is more likely to be in.
-			var homes = m_world.Families.Where(x => x.Home != person.Home && x.Home != person.Location && distances.ContainsKey(x.Home))
+			var homes = m_world.Families.Where(x => x.Home != person.Home && x.Home != person.Location && distances.ContainsKey(x.Home) && m_world.CanEnter(person, x.Home, time))
 				.GroupBy(x => x.Home).ToDictionary(x => x.Key, x => x.SelectMany(family => family.Members).Count(member => member.Workplace == x.Key && IsSought(person, member, step.Who)));
 			chosen = homes.Count == 0 ? null : m_world.Random.NextWeighted(homes.Keys.ToList(),
 				x => (HomeLookWeight + homes[x] + seen.GetValueOrDefault(x)) / (1 + (distances[x].Minutes / m_settings.Socializing.NearMinutes)));
@@ -1330,7 +1521,7 @@ internal sealed partial class Scheduler
 	/// friends not talked with lately, are more likely. The place they're in now is never chosen. Returns null if there's
 	/// nowhere to look.
 	/// </summary>
-	private SeekChoice? ChooseWhereToSeek(Person person, IReadOnlyDictionary<Location, Route> distances, TimePoint time, bool isCheck = false, StepWho? who = null)
+	private SeekChoice? ChooseWhereToSeek(Person person, IReadOnlyDictionary<Location, Route> distances, TimePoint time, bool isCheck = false, Condition? who = null)
 	{
 		var socializing = m_settings.Socializing;
 		var clues = socializing.Clues;
@@ -1491,8 +1682,8 @@ internal sealed partial class Scheduler
 	/// </summary>
 	internal bool IsPlayerTooShyToAccept(Person asker, Person player, TimePoint time) =>
 		asker.Current is { CurrentStep: { Kind: StepKind.Ask, Appointment: { } settings } step } sequence &&
-		FindAppointmentTime(asker, sequence, player, sequence.Need, sequence.Step, settings, 0, GetTalkMinutes(asker, sequence, step), time, isEstimate: true) is { } found &&
-		IsTooShyFor(player, asker, sequence.Need, sequence.Step, found.Place, found.Time, isWorker: false);
+		!step.Forced && FindAppointmentTime(asker, sequence, player, sequence.Source, sequence.Step, settings, 0, GetTalkMinutes(asker, sequence, step), time, isEstimate: true) is { } found &&
+		IsTooShyFor(player, asker, sequence.Source, sequence.Step, found.Place, found.Time, isWorker: false);
 
 	/// <summary>
 	/// Gets the needs of the player's that saying yes to the question someone is asking them would keep them from: those
@@ -1504,8 +1695,8 @@ internal sealed partial class Scheduler
 		var conflicts = new List<Need>();
 		if (asker.Current is { CurrentStep: { Kind: StepKind.Ask } step } sequence)
 		{
-			var goal = sequence.Need;
-			var forMinutes = step.ForMinutes is { } amount ? (int) amount.GetAmount(goal.SharedByFamily ? asker.Family.Members.Count : 0) : 0;
+			var goal = sequence.Source;
+			var forMinutes = step.ForMinutes is { } amount ? (int) amount.GetAmount(goal.AsNeed?.SharedByFamily == true ? asker.Family.Members.Count : 0) : 0;
 			if (step.Appointment is { } settings)
 			{
 				if (FindAppointmentTime(asker, sequence, player, goal, sequence.Step, settings, forMinutes, GetTalkMinutes(asker, sequence, step), time, isEstimate: true) is { } found)
@@ -1557,16 +1748,18 @@ internal sealed partial class Scheduler
 	/// ahead it looks, neither can have another appointment within its gap, and the client must be able to spare the time
 	/// it takes them (the walk there, and the appointment's steps, or the "ask" step's minutes for, if it has them). The
 	/// worker can be the player. Returns null if there's no such time, or either of them would be too shy for it (see
-	/// <see cref="IsTooShyFor"/>), when who would be is given.
+	/// <see cref="IsTooShyFor"/>), when who would be is given. A client who was forced to say yes isn't too shy for it. An
+	/// appointment an event's steps make is part of the event's run.
 	/// </summary>
-	private Appointment? MakeAppointment(Person worker, StepSequence sequence, Person client, Need goal, int askStep, StepAppointment settings, int forMinutes, int askMinutes, TimePoint time, out Person? shy)
+	private Appointment? MakeAppointment(Person worker, StepSequence sequence, Person client, StepSource goal, int askStep, StepAppointment settings, int forMinutes, int askMinutes, TimePoint time,
+		bool isForced, out Person? shy)
 	{
 		var found = FindAppointmentTime(worker, sequence, client, goal, askStep, settings, forMinutes, askMinutes, time);
 		shy = found is not { } at ? null :
 			IsTooShyFor(worker, client, goal, askStep, at.Place, at.Time, isWorker: true) ? worker :
-			IsTooShyFor(client, worker, goal, askStep, at.Place, at.Time, isWorker: false) ? client :
+			!isForced && IsTooShyFor(client, worker, goal, askStep, at.Place, at.Time, isWorker: false) ? client :
 			null;
-		return found is { } place && shy is null ? m_world.AddAppointment(worker, client, goal, askStep, place.Place, place.Time) : null;
+		return found is { } place && shy is null ? m_world.AddAppointment(worker, client, goal, askStep, place.Place, place.Time, sequence.Run) : null;
 	}
 
 	/// <summary>
@@ -1574,7 +1767,7 @@ internal sealed partial class Scheduler
 	/// other there, they wouldn't be comfortable in the outfit of a "dress" step of its steps that they change for (every one
 	/// for the worker, and those with the partner changing too for the client), on that step.
 	/// </summary>
-	internal bool IsTooShyFor(Person person, Person other, Need goal, int askStep, Location place, TimePoint time, bool isWorker)
+	internal bool IsTooShyFor(Person person, Person other, StepSource goal, int askStep, Location place, TimePoint time, bool isWorker)
 	{
 		var (start, _, end) = goal.GetAppointmentSteps(askStep)!.Value;
 		var gameData = m_world.GameData;
@@ -1589,7 +1782,7 @@ internal sealed partial class Scheduler
 	/// long it takes the client, or null if there's no such time. For an estimate, a place among quarters is the nearest
 	/// rather than one chosen at random.
 	/// </summary>
-	private (Location Place, TimePoint Time, int ClientMinutes)? FindAppointmentTime(Person worker, StepSequence sequence, Person client, Need goal, int askStep, StepAppointment settings, int forMinutes,
+	private (Location Place, TimePoint Time, int ClientMinutes)? FindAppointmentTime(Person worker, StepSequence sequence, Person client, StepSource goal, int askStep, StepAppointment settings, int forMinutes,
 		int askMinutes, TimePoint time, bool isEstimate = false)
 	{
 		var place = ResolvePlace(worker, sequence, settings.Place!, GetDistances(worker.Location), isEstimate);
@@ -1630,10 +1823,10 @@ internal sealed partial class Scheduler
 	/// Gets how long the steps of the appointment an "ask" step makes take, once both are there: the minutes of the "do"
 	/// and "wait" steps after its "meet" step.
 	/// </summary>
-	private static int GetAppointmentMinutes(Person worker, Need goal, int askStep)
+	private static int GetAppointmentMinutes(Person worker, StepSource goal, int askStep)
 	{
 		var (_, meet, end) = goal.GetAppointmentSteps(askStep)!.Value;
-		var members = goal.SharedByFamily ? worker.Family.Members.Count : 0;
+		var members = goal.AsNeed?.SharedByFamily == true ? worker.Family.Members.Count : 0;
 		return Math.Max(Enumerable.Range(meet + 1, end - meet - 1).Select(x => goal.Steps[x]).Where(x => x.Kind is StepKind.Do or StepKind.Wait && x.Minutes is not null)
 			.Sum(x => (int) x.Minutes!.GetAmount(members)), 1);
 	}
@@ -1644,11 +1837,11 @@ internal sealed partial class Scheduler
 	/// they do and changing clothes, the longest of the ways they could go through them), then the walk there, and how early
 	/// its "meet" step arrives.
 	/// </summary>
-	private int EstimateSetOffMinutes(Person person, Need goal, int askStep, bool isWorker, Location place, TimePoint time)
+	private int EstimateSetOffMinutes(Person person, StepSource goal, int askStep, bool isWorker, Location place, TimePoint time)
 	{
 		var (start, meet, _) = goal.GetAppointmentSteps(askStep)!.Value;
 		var changeMinutes = m_settings.Clothing.ChangeMinutes;
-		var changing = GetChangingOut(person, isWorker ? goal : null, time).Count * changeMinutes + EstimateFinishingUpMinutes(person, isWorker ? goal : null, time);
+		var changing = GetChangingOut(person, isWorker ? goal.AsNeed : null, time).Count * changeMinutes + EstimateFinishingUpMinutes(person, isWorker ? goal : null, time);
 
 		// The worker carries out the steps before its "meet" step first, which could go more than one way, so they set off in
 		// time for the longest.
@@ -1659,15 +1852,15 @@ internal sealed partial class Scheduler
 
 	/// <summary>
 	/// Estimates how long someone would take finishing up what they're doing when they set off for an appointment, if
-	/// setting off gives it up (it's for another need than the one given): the walking and changing of the "finally" steps
-	/// of the lists of steps they're in.
+	/// setting off gives it up (it's for other steps than those given): the walking and changing of the "finally" steps of
+	/// the lists of steps they're in.
 	/// </summary>
-	private int EstimateFinishingUpMinutes(Person person, Need? goal, TimePoint time)
+	private int EstimateFinishingUpMinutes(Person person, StepSource? goal, TimePoint time)
 	{
-		if (person.Current is not { Role: SequenceRole.Steps, IsDone: false, IsUnwinding: false } current || current.Need == goal)
+		if (person.Current is not { Role: SequenceRole.Steps, IsDone: false, IsUnwinding: false } current || current.Source == goal)
 			return 0;
 
-		var need = current.Need;
+		var need = current.Source;
 		return need.GetBlocksLeft(current.Step, need.Steps.Count)
 			.Sum(block => WalkSteps(person, need, block.FinallyStart, block.End, isCountingChanges: true, time).Select(x => x.Total).DefaultIfEmpty(0).Max());
 	}
@@ -1695,7 +1888,7 @@ internal sealed partial class Scheduler
 		{
 			foreach (var person in new[] { appointment.Worker, appointment.Client })
 			{
-				if (appointment.GetSequence(person) is { SetOff: SetOffState.Waiting } sequence)
+				if (appointment.GetSequence(person) is { SetOff: SetOffState.Waiting } sequence && !IsForced(person))
 				{
 					var setOff = GetSetOffTime(person, appointment, time);
 					if (next is null || setOff < next.Value.Time)
@@ -1712,11 +1905,11 @@ internal sealed partial class Scheduler
 	/// where they are (see <see cref="EstimateSetOffMinutes"/>).
 	/// </summary>
 	internal TimePoint GetSetOffTime(Person person, Appointment appointment, TimePoint time) =>
-		appointment.Time - m_calendar.CreateTimeOffset(0, 0, EstimateSetOffMinutes(person, appointment.Need, appointment.Step, person == appointment.Worker, appointment.Place, time));
+		appointment.Time - m_calendar.CreateTimeOffset(0, 0, EstimateSetOffMinutes(person, appointment.Source, appointment.Step, person == appointment.Worker, appointment.Place, time));
 
 	/// <summary>
-	/// Has someone set off for an appointment their sequence is for: what they were doing is put on hold if it's for the
-	/// same need (as for a worker whose appointment is part of their work), or otherwise fails, as interrupted, and the
+	/// Has someone set off for an appointment their sequence is for: what they were doing is put on hold if it's the same
+	/// steps (as for a worker whose appointment is part of their work), or otherwise fails, as interrupted, and the
 	/// client lets go of anyone following them. The sequence becomes their current one, carried on from where they are.
 	/// </summary>
 	internal void TakeUpAppointment(StepSequence sequence, Person person, TimePoint time)
@@ -1732,7 +1925,7 @@ internal sealed partial class Scheduler
 		var interrupted = person.Current;
 		if (interrupted is not null)
 		{
-			if (!isWorker || interrupted.Need != appointment.Need)
+			if (!isWorker || interrupted.Source != appointment.Source)
 			{
 				interrupted.IsCarriedOut = false;
 				FailStep(person, interrupted, FailCause.Interrupted, time);
@@ -1770,9 +1963,9 @@ internal sealed partial class Scheduler
 	/// </summary>
 	private TimePoint GetMeetEnd(Appointment appointment)
 	{
-		var (_, meet, _) = appointment.Need.GetAppointmentSteps(appointment.Step)!.Value;
-		var members = appointment.Need.SharedByFamily ? appointment.Worker.Family.Members.Count : 0;
-		return m_calendar.AddMinutes(appointment.Time, (int) (appointment.Need.Steps[meet].Minutes?.GetAmount(members) ?? 0));
+		var (_, meet, _) = appointment.Source.GetAppointmentSteps(appointment.Step)!.Value;
+		var members = appointment.Need?.SharedByFamily == true ? appointment.Worker.Family.Members.Count : 0;
+		return m_calendar.AddMinutes(appointment.Time, (int) (appointment.Source.Steps[meet].Minutes?.GetAmount(members) ?? 0));
 	}
 
 	/// <summary>
@@ -1846,6 +2039,8 @@ internal sealed partial class Scheduler
 	private bool AskToStart(Appointment appointment, Person asker, TimePoint time, Person? checking)
 	{
 		var asked = appointment.GetOther(asker);
+		if (asked.IsPlayer)
+			RaisePlayerAsked(asked, PlayerAskKind.Appointment);
 		var isDecided = IsDecidedByGame(asked, appointment);
 		if (!isDecided)
 			asked.StartRequest = appointment;
@@ -1938,8 +2133,8 @@ internal sealed partial class Scheduler
 			following.Leader = worker;
 		if (m_world.IsAutomatic(client))
 		{
-			var patience = appointment.Need.Steps[appointment.Step].Appointment?.Patience?.Minutes ?? 0;
-			var followMinutes = GetAppointmentMinutes(worker, appointment.Need, appointment.Step) + patience;
+			var patience = appointment.Source.Steps[appointment.Step].Appointment?.Patience?.Minutes ?? 0;
+			var followMinutes = GetAppointmentMinutes(worker, appointment.Source, appointment.Step) + patience;
 			var follow = new FollowTask(worker, followMinutes);
 			client.SetTasks([follow]);
 			client.StartTask(m_calendar.AddMinutes(time, followMinutes));
@@ -1993,14 +2188,14 @@ internal sealed partial class Scheduler
 	/// </summary>
 	private double GetUrgencyFactor(Person person, Need need) =>
 		m_settings.UrgencyFactors
-			.Where(x => x.Needs.Contains(need.Id, StringComparer.Ordinal) && CharacterCondition.IsMet(x.When, person.GetConditionValueId))
+			.Where(x => x.Needs.Contains(need.Id, StringComparer.Ordinal) && Condition.IsMet(x.When, new ConditionContext { Self = person }))
 			.Aggregate(1.0, (total, x) => total * x.Factor);
 
 	/// <summary>
 	/// Whether a person has a need: they meet its condition, and for a need met at a workplace, they have a business.
 	/// </summary>
 	public static bool HasNeed(Person person, Need need) =>
-		CharacterCondition.IsMet(need.When, person.GetConditionValueId) && (!need.IsWork || person.Business is not null);
+		Condition.IsMet(need.When, new ConditionContext { Self = person }) && (!need.IsWork || person.Business is not null);
 
 	private double GetBaseUrgency(Person person, Need need, TimePoint time)
 	{
@@ -2054,7 +2249,7 @@ internal sealed partial class Scheduler
 	/// </summary>
 	public int GetTravelMinutes(Person person, Location from, Location to)
 	{
-		var factor = m_settings.TravelTimeFactors.Where(x => CharacterCondition.IsMet(x.When, person.GetConditionValueId)).Aggregate(1.0, (total, x) => total * x.Factor);
+		var factor = m_settings.TravelTimeFactors.Where(x => Condition.IsMet(x.When, new ConditionContext { Self = person })).Aggregate(1.0, (total, x) => total * x.Factor);
 		return (int) Math.Ceiling(m_world.GetTravelMinutes(from, to) * factor);
 	}
 
@@ -2135,14 +2330,34 @@ internal sealed partial class Scheduler
 	/// <summary>
 	/// Gets how many minutes of a quota need are left this day or week. For a need the family shares, the quota depends on
 	/// the family's size, and the time the whole family has spent on it counts, along with the time other family members
-	/// already plan to spend on it, so two people don't set out to do the same thing.
+	/// already plan to spend on it, so two people don't set out to do the same thing. Minutes someone leaves for others
+	/// don't count for them.
 	/// </summary>
 	internal static long GetRemainingMinutes(Person person, Need need, TimePoint time)
 	{
 		var people = need.SharedByFamily ? person.Family.Members : [person];
 		foreach (var member in people)
 			member.UpdateNeeds(time);
-		return need.GetQuotaMinutes(people.Count) - people.Sum(x => x.GetProgressMinutes(need)) - people.Where(x => x != person).Sum(x => x.GetPlannedMinutes(need, time));
+		return need.GetQuotaMinutes(people.Count) - GetHeldBackMinutes(person, need) - people.Sum(x => x.GetProgressMinutes(need)) - people.Where(x => x != person).Sum(x => x.GetPlannedMinutes(need, time));
+	}
+
+	/// <summary>
+	/// Gets how many minutes of a quota by the day someone leaves for others, if they meet its condition, such as cooking
+	/// left for the player.
+	/// </summary>
+	internal static long GetHeldBackMinutes(Person person, Need need) =>
+		need.Quota?.Time?.HeldBack is { } heldBack && Condition.IsMet(heldBack.When, new ConditionContext { Self = person }) ? heldBack.Minutes.Minutes : 0;
+
+	/// <summary>
+	/// Gets how many minutes of a quota need are left undone this day or week, as <see cref="GetRemainingMinutes"/> does,
+	/// but counting none of what others in the family plan to spend on it.
+	/// </summary>
+	internal static long GetUndoneMinutes(Person person, Need need, TimePoint time)
+	{
+		var people = need.SharedByFamily ? person.Family.Members : [person];
+		foreach (var member in people)
+			member.UpdateNeeds(time);
+		return need.GetQuotaMinutes(people.Count) - people.Sum(x => x.GetProgressMinutes(need));
 	}
 
 	private long GetMinutesUntilEnd(Person person, Need need, TimePoint time)
@@ -2156,7 +2371,7 @@ internal sealed partial class Scheduler
 	/// Gets the hours a person can spend on a quota need: their profession's work hours for a need met at their workplace,
 	/// if it has its own, or the need's hours otherwise.
 	/// </summary>
-	private static (int Start, int End) GetHours(Person person, Need need) =>
+	internal static (int Start, int End) GetHours(Person person, Need need) =>
 		need.IsWork && person.Business?.Profession.WorkHours is { } hours ? (hours.Start, hours.End) : (need.Start!.Value, need.End!.Value);
 
 	/// <summary>
@@ -2173,7 +2388,7 @@ internal sealed partial class Scheduler
 	/// Whether a quota need can be met now: it's within its hours, and it can be met today, or it's overdue (its days have
 	/// passed this week) and today isn't a special day it skips.
 	/// </summary>
-	private bool IsQuotaOpen(Person person, Need need, TimePoint time)
+	internal bool IsQuotaOpen(Person person, Need need, TimePoint time)
 	{
 		var hour = m_calendar.GetParts(time).Hour;
 		return GetStretches(person, need).Any(x => hour >= x.Start && hour < x.End) && IsQuotaDayOpen(person, need, time);
@@ -2230,7 +2445,7 @@ internal sealed partial class Scheduler
 			return person.Business is null ? null : person.Workplace;
 		if (place == NeedPlace.OtherHome)
 		{
-			var homes = m_world.Families.Select(x => x.Home).Where(x => x != person.Home && distances.ContainsKey(x)).Distinct().ToList();
+			var homes = m_world.Families.Select(x => x.Home).Where(x => x != person.Home && distances.ContainsKey(x) && m_world.CanEnter(person, x, m_world.Time)).Distinct().ToList();
 			return homes.Count == 0 ? null : isNearest ? homes.MinBy(x => distances[x].Minutes) : m_world.Random.NextWeighted(homes, x => 1.0 / (1 + distances[x].Minutes));
 		}
 

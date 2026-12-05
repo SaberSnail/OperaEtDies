@@ -31,7 +31,7 @@ public sealed class ModEditorViewModelTests
 			head.IsSelected = true;
 
 			Assert.That(head.Change, Is.EqualTo(ChangeKind.Changed));
-			Assert.That(viewModel.ChangeRows.Select(x => $"{x.Path}: {x.Before} -> {x.After}"), Is.EqualTo(new[] { "families.head.femaleChance: 8 -> 35" }));
+			Assert.That(viewModel.ChangeRows.Select(x => $"{x.Path}: {x.Before} -> {x.After}"), Is.EqualTo(new[] { "families.head.femaleChance: 15 -> 35" }));
 			Assert.That(viewModel.ChangeRows.Single().Sources.Single().Title, Does.Contain("set"));
 
 			// The form marks the changed field, and goes from it to the operation that changed it.

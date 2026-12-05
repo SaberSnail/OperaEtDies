@@ -87,8 +87,8 @@ internal static class ModestyComfort
 	}
 
 	/// <summary>
-	/// Whether two people are married to each other: the head of a household and the wife.
+	/// Whether two people are married to each other: the head of a household and their spouse.
 	/// </summary>
 	private static bool IsSpouse(Person person, Person other) =>
-		person.Family == other.Family && person.Role is FamilyRole.Head or FamilyRole.Wife && other.Role is FamilyRole.Head or FamilyRole.Wife && person.Role != other.Role;
+		person.Family == other.Family && person.Role is FamilyRole.Head or FamilyRole.Spouse && other.Role is FamilyRole.Head or FamilyRole.Spouse && person.Role != other.Role;
 }

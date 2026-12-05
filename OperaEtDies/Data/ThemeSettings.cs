@@ -85,12 +85,12 @@ public sealed class ThemeSettings : IValidatedData
 	/// <summary>
 	/// Gets the name of a role in the data, from the name of its property.
 	/// </summary>
-	internal static string GetRoleName(PropertyInfo property) => char.ToLowerInvariant(property.Name[0]) + property.Name[1..];
+	internal static string GetKindName(PropertyInfo property) => char.ToLowerInvariant(property.Name[0]) + property.Name[1..];
 
 	internal static IEnumerable<(string Role, T Value)> GetValues<T>(object values) =>
 		values.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance)
 			.Where(x => x.PropertyType == typeof(T))
-			.Select(x => (GetRoleName(x), (T) x.GetValue(values)!));
+			.Select(x => (GetKindName(x), (T) x.GetValue(values)!));
 }
 
 /// <summary>

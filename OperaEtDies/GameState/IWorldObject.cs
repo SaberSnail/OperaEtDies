@@ -34,6 +34,8 @@ public interface IWorldObject
 [JsonDerivedType(typeof(BundleRecord), "bundle")]
 [JsonDerivedType(typeof(JobRecord), "job")]
 [JsonDerivedType(typeof(EventLogRecord), "eventLog")]
+[JsonDerivedType(typeof(WorldStateRecord), "worldState")]
+[JsonDerivedType(typeof(EventRunRecord), "eventRun")]
 public abstract record WorldObjectRecord(WorldId Id)
 {
 	/// <summary>

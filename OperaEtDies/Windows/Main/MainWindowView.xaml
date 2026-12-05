@@ -33,8 +33,12 @@
 
 	<!--  A thin border around the window, which is dropped while it's maximized, when the window is also kept inside the
 		screen (see the code-behind).  -->
+	<!--  The parts of the interface events know about (see UiPart) are revealed, and hints about them shown, for the game being
+		played.  -->
 	<Border
 		x:Name="WindowFrame"
+		controls:UiPart.Scope="{Binding Game.UiParts}"
+		controls:UiPart.ShowsHints="True"
 		BorderBrush="{DynamicResource RuleStrongBrush}"
 		BorderThickness="1">
 		<DockPanel>
@@ -104,11 +108,12 @@
 
 					<!--  During play, the main menu button, apart from the window buttons, and the toolbar's buttons. Character,
 						villagers, map, and status open sheets over the center, and the buttons of open sheets look pressed. The
-						wardrobe and the inventory open in the center. The last button closes every sheet. Using them while time passes
-						stops time first.  -->
+						wardrobe and the inventory open in the center. For developers, the events sheet's button comes next. The last
+						button closes every sheet. Using them while time passes stops time first.  -->
 					<Button
 						Margin="0,0,24,0"
 						VerticalAlignment="Center"
+						controls:UiPart.Id="mainMenu"
 						Command="{Binding Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ShowMainMenu}"
 						Content="{StaticResource MenuIcon}"
 						DockPanel.Dock="Right"
@@ -120,18 +125,24 @@
 						Orientation="Horizontal"
 						Visibility="{Binding IsPlaying, Converter={x:Static utility:CommonConverters.BooleanToVisibilityWithHidden}}">
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="character"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsPlayerCharacterOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=TogglePlayerCharacter}"
 							Content="{StaticResource CharacterIcon}"
 							Style="{StaticResource ToolbarButtonStyle}"
 							ToolTip="{operaEtDies:HotkeyToolTip Character, Text={x:Static operaEtDies:OurResources.ViewCharacter}}" />
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="villagers"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsVillagersOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleVillagers}"
 							Content="{StaticResource VillagersIcon}"
 							Style="{StaticResource ToolbarButtonStyle}"
 							ToolTip="{operaEtDies:HotkeyToolTip Villagers, Text={x:Static operaEtDies:OurResources.ViewVillagers}}" />
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="map"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsMapOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleMap}"
 							Content="{StaticResource MapIcon}"
@@ -139,23 +150,42 @@
 							ToolTip="{operaEtDies:HotkeyToolTip Map, Text={x:Static operaEtDies:OurResources.ViewMap}}" />
 						<!--  The wardrobe is only open at home.  -->
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="wardrobe"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsWardrobeOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleWardrobe}"
 							Content="{StaticResource WardrobeIcon}"
 							Style="{StaticResource ToolbarButtonStyle}"
 							ToolTip="{operaEtDies:HotkeyToolTip Wardrobe, Text={x:Static operaEtDies:OurResources.WardrobeAtHomeToolTip}}" />
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="inventory"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsInventoryOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleInventory}"
 							Content="{StaticResource InventoryIcon}"
 							Style="{StaticResource ToolbarButtonStyle}"
 							ToolTip="{operaEtDies:HotkeyToolTip Inventory, Text={x:Static operaEtDies:OurResources.ViewInventory}}" />
 						<Button
+							controls:UiPart.Hiding="KeepSpace"
+							controls:UiPart.Id="status"
 							operaEtDies:TemplateHelper.IsActive="{Binding Game.IsStatusOpen, FallbackValue=False}"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleStatus}"
 							Content="{StaticResource StatusIcon}"
 							Style="{StaticResource ToolbarButtonStyle}"
 							ToolTip="{operaEtDies:HotkeyToolTip Status, Text={x:Static operaEtDies:OurResources.ViewStatus}}" />
+						<Border
+							Margin="8,0,0,0"
+							Padding="0"
+							VerticalAlignment="Center"
+							Style="{DynamicResource DeveloperBorderStyle}"
+							Visibility="{Binding Game.IsDeveloper, FallbackValue=Collapsed, Converter={x:Static utility:CommonConverters.BooleanToVisibility}}">
+							<Button
+								operaEtDies:TemplateHelper.IsActive="{Binding Game.IsEventsOpen, FallbackValue=False}"
+								Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=ToggleEvents}"
+								Content="{StaticResource EventsIcon}"
+								Style="{StaticResource ToolbarButtonStyle}"
+								ToolTip="{x:Static operaEtDies:OurResources.DeveloperEventsToolTip}" />
+						</Border>
 						<Button
 							Margin="12,0,2,0"
 							Command="{Binding Game, Converter={x:Static utility:MethodToCommandConverter.Instance}, ConverterParameter=CloseSheets}"

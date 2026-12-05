@@ -229,7 +229,10 @@ public sealed class TalkingTests
 
 		Assert.That(person.CurrentTask, Is.EqualTo(new TalkTask(friend, world.GameData.Schedules.Socializing.ChatMinutes + talking.AskDoingMinutes, socializing)));
 		Assert.That(friend.CurrentTask, Is.InstanceOf<TalkTask>());
-		Assert.That(person.Sightings[friend].Plan, Is.Not.Null);
+
+		// As they part, each tells the other what they're off to do next.
+		world.AdvanceTime(world.GameData.Calendar.CreateTimeOffset(0, 0, world.GameData.Schedules.Socializing.ChatMinutes + talking.AskDoingMinutes));
+		Assert.That(new[] { person.Sightings[friend].Plan, friend.Sightings[person].Plan }, Has.All.Not.Null);
 	}
 
 	[Test]

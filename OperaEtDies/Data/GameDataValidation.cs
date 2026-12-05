@@ -1,4 +1,4 @@
-using GoldenAnvil.Utility;
+﻿using GoldenAnvil.Utility;
 
 namespace OperaEtDies.Data;
 
@@ -7,42 +7,97 @@ namespace OperaEtDies.Data;
 /// </summary>
 internal static class GameDataValidation
 {
-	public static IReadOnlyList<string> Validate(CharacterData characters, LocationList locations, ProfessionList professions, FamilySettings families, RelationshipSettings relationships, CalendarSettings calendar, ScheduleSettings schedules, PortraitData? portraits = null, ClothingData? clothing = null)
+	/// <summary>
+	/// Checks the households from the data against the rest of the data. Every hidden house must be one of their homes.
+	/// </summary>
+	private static IEnumerable<string> ValidateHouseholds(IReadOnlyList<HouseholdTemplate> households, LocationList locations, IReadOnlyDictionary<string, CharacterProperty> properties, FamilyRoles roles)
+	{
+		foreach (var error in DataValidation.ValidateIdentifiedItems(HouseholdTemplate.SectionName, households, x => x.Id, null, allowEmpty: true))
+			yield return error;
+		foreach (var household in households.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
+		{
+			foreach (var error in household.Validate($"{HouseholdTemplate.SectionName}[{household.Id}]", locations, properties, roles))
+				yield return error;
+		}
+
+		var homes = households.Where(x => x is not null).Select(x => x.Home).ToHashSet(StringComparer.Ordinal);
+		foreach (var house in locations.Houses.Where(x => x is { Hidden: true } && !homes.Contains(x.Id)))
+			yield return OurResources.HouseholdHouseHiddenUnused.FormatCurrentCulture(house.Id);
+	}
+
+	public static IReadOnlyList<string> Validate(CharacterData characters, LocationList locations, ProfessionList professions, FamilySettings families, RelationshipSettings relationships, CalendarSettings calendar, ScheduleSettings schedules, PortraitData? portraits = null, ClothingData? clothing = null, IReadOnlyList<HouseholdTemplate>? households = null)
 	{
 		var properties = new Dictionary<string, CharacterProperty>(StringComparer.Ordinal);
 		foreach (var property in characters.Properties.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
 			properties.TryAdd(property.Id, property);
 
+		var ids = ConditionIds.Create(characters.Properties.Concat(characters.OtherProperties), calendar, schedules.Needs, schedules.Cast);
+
+
 		var errors = new List<string>();
 		errors.AddRange(ValidateFamilies(families, characters, properties));
-		errors.AddRange(relationships.PlayerRelations.OfType<PlayerRelation>().SelectMany((x, index) => CharacterData.ValidateCondition($"{RelationshipSettings.SectionName}.playerRelations[{index}].when", x.When, properties, isTemplate: false)));
+		errors.AddRange(relationships.PlayerRelations.OfType<PlayerRelation>().SelectMany((x, index) => x.When.Validate($"{RelationshipSettings.SectionName}.playerRelations[{index}].when", ConditionScope.Character, ids)));
 
 		var professionProperty = characters.FindRole(CharacterData.ProfessionRole);
-		errors.AddRange(ValidateProfessions(professions, professionProperty, properties, locations));
+		errors.AddRange(ValidateProfessions(professions, professionProperty, properties, ids, locations));
 		errors.AddRange(ValidateBusinesses(locations, professions));
+		errors.AddRange(ValidateHouseholds(households ?? [], locations, properties, characters.GetFamilyRoles()));
+		errors.AddRange(DataValidation.ValidateIdentifiedItems(CastPart.SectionName, schedules.Cast, x => x.Id, null, allowEmpty: true));
+		errors.AddRange(schedules.Cast.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)).SelectMany(x => x.Validate($"{CastPart.SectionName}[{x.Id}]", households ?? [], ids)));
+
+
+		// Who can come into a place is about people in the world: the one coming in, where they're coming in from, and the world.
+		var entryTemplates = locations.Quarters.Where(x => x is not null).Select(x => ($"quarters[{x.Id}]", (LocationTemplate) x))
+			.Concat(locations.Houses.Where(x => x is not null).Select(x => ($"houses[{x.Id}]", (LocationTemplate) x)))
+			.Concat(locations.Businesses.Where(x => x is not null).Select(x => ($"businesses[{x.Id}]", (LocationTemplate) x)));
+		foreach (var (path, template) in entryTemplates.Where(x => x.Item2.Enter is not null))
+		{
+			if (template is QuarterTemplate)
+				errors.Add(OurResources.LocationEnterOnQuarter.FormatCurrentCulture($"{path}.enter"));
+			if (template.Enter!.When is null)
+				errors.Add(OurResources.DataValueMissing.FormatCurrentCulture($"{path}.enter.when"));
+			else
+				errors.AddRange(template.Enter.When.Validate($"{path}.enter.when", ConditionScope.Self | ConditionScope.Location | ConditionScope.World | ConditionScope.Live, ids));
+			if (string.IsNullOrWhiteSpace(template.Enter.Refused?.Text))
+				errors.Add(OurResources.DataValueMissing.FormatCurrentCulture($"{path}.enter.refused"));
+		}
+
+		// Descriptions can change with the story, the season, or the weather.
+		var templates = locations.Quarters.Where(x => x is not null).Select(x => ($"quarters[{x.Id}]", (LocationTemplate) x))
+			.Concat(locations.Houses.Where(x => x is not null).Select(x => ($"houses[{x.Id}]", (LocationTemplate) x)))
+			.Concat(locations.Businesses.Where(x => x is not null).Select(x => ($"businesses[{x.Id}]", (LocationTemplate) x)));
+		foreach (var (path, template) in templates)
+			errors.AddRange(template.GetDescriptionConditions(path).SelectMany(x => x.Condition.Validate(x.Path, ConditionScope.Description, ids)));
 
 		// House titles are filled in from the head's character properties.
 		if (TextTemplate.TryParse(locations.Village.HouseTitle ?? "", out var houseTitle))
 			errors.AddRange(CharacterData.ValidatePlaceholders("village.houseTitle", houseTitle, null, properties, new HashSet<string>(StringComparer.Ordinal), allowsClothing: false));
 
 		// Schedules use the character properties, the kinds of quarter, and the days of the week.
-		errors.AddRange(ValidateSchedules(schedules, properties, locations, calendar, professions));
+		errors.AddRange(ValidateSchedules(schedules, ids, locations, calendar, professions, households ?? []));
 
 		// What the player is shown can name the other person, with their character properties and templates.
 		var templateIds = characters.Templates.Where(x => !string.IsNullOrWhiteSpace(x?.Id)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
+		var quarterKinds = locations.QuarterKinds.Where(x => !string.IsNullOrWhiteSpace(x?.Id)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
 		errors.AddRange(schedules.GetOtherTexts().SelectMany(x => OtherText.Validate(x.Path, x.Text, properties, templateIds)));
+		errors.AddRange(schedules.GetEventTexts().SelectMany(x => OtherText.Validate(x.Path, x.Text, properties, templateIds, x.Roles, x.Groups, x.IsHint ? quarterKinds : null)));
+
+		// Events set the values of the character, location, and world properties.
+		var allProperties = new Dictionary<string, CharacterProperty>(StringComparer.Ordinal);
+		foreach (var property in characters.Properties.Concat(characters.OtherProperties).Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
+			allProperties.TryAdd(property.Id, property);
+		errors.AddRange(schedules.GetPropertyChanges().SelectMany(x => x.Changes.ValidateProperties(x.Path, x.Owner, allProperties)));
+		errors.AddRange(schedules.GetPropertyChanges().SelectMany(x => x.Changes.ValidateNeeds(x.Path, x.Owner, ids.Needs!)));
 
 		// Portrait conditions use the character properties, like other conditions outside of templates.
 		if (portraits is not null)
 		{
-			var quarterKinds = locations.QuarterKinds.Where(x => x?.Id is not null).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-			var skies = calendar.Skies.Where(x => x?.Id is not null).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-			errors.AddRange(ValidatePortraits(portraits, properties, quarterKinds, skies, professionProperty, clothing ?? ClothingData.None));
+			errors.AddRange(ValidatePortraits(portraits, ids, quarterKinds, professionProperty, clothing ?? ClothingData.None));
 		}
 
 		// Outfits and modesty rules are given to characters by their properties.
 		if (clothing is not null)
-			errors.AddRange(clothing.GetConditions().SelectMany(x => CharacterData.ValidateCondition(x.Path, x.Condition, properties, isTemplate: false)));
+			errors.AddRange(clothing.GetConditions().SelectMany(x => x.Condition.Validate(x.Path, ConditionScope.Character, ids)));
 
 		// Properties show on regions of the body. Without clothing, there are no regions, and clothing never hides anything.
 		var slotIds = (clothing ?? ClothingData.None).Slots.Where(x => !string.IsNullOrWhiteSpace(x?.Id)).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
@@ -74,7 +129,7 @@ internal static class GameDataValidation
 	/// it's known), and against the clothing: the regions whose coverage hides layers, the clothing layers draw, and the
 	/// colors of that clothing they use.
 	/// </summary>
-	public static IEnumerable<string> ValidatePortraits(PortraitData portraits, IReadOnlyDictionary<string, CharacterProperty> properties, IReadOnlySet<string> quarterKinds, IReadOnlySet<string> skies, CharacterProperty? professionProperty, ClothingData clothing)
+	public static IEnumerable<string> ValidatePortraits(PortraitData portraits, ConditionIds ids, IReadOnlySet<string> quarterKinds, CharacterProperty? professionProperty, ClothingData clothing)
 	{
 		var clothingById = new Dictionary<string, ClothingItem>(StringComparer.Ordinal);
 		foreach (var item in clothing.Items.Where(x => !string.IsNullOrWhiteSpace(x?.Id)))
@@ -102,16 +157,13 @@ internal static class GameDataValidation
 		}
 
 		var errors = portraits.GetConditions()
-			.SelectMany(x => CharacterData.ValidateCondition(x.Path, x.Condition, properties, isTemplate: false))
+			.SelectMany(x => x.Condition.Validate(x.Path, x.Scope, ids))
 			.ToList();
 
 		// Layers are drawn in kinds of quarter, and in the workplaces of professions.
 		errors.AddRange(portraits.GetQuarterKinds()
 			.Where(x => !quarterKinds.Contains(x.QuarterKind))
 			.Select(x => OurResources.PortraitQuarterKindUnknown.FormatCurrentCulture(x.Path, x.QuarterKind)));
-		errors.AddRange(portraits.GetSkies()
-			.Where(x => !skies.Contains(x.Sky))
-			.Select(x => OurResources.PortraitSkyUnknown.FormatCurrentCulture(x.Path, x.Sky)));
 		if (professionProperty is not null)
 		{
 			var professionIds = professionProperty.GetConditionValueIds().ToHashSet(StringComparer.Ordinal);
@@ -130,7 +182,7 @@ internal static class GameDataValidation
 		var errors = new List<string>();
 
 		// Households whose usual last name is taken, and in-laws, pick from the other last names.
-		if (characters.FindRole("lastName") is { Type: CharacterPropertyType.String } lastName && lastName.GetDefaults(CharacterRole.Npc)?.OtherValues is not { Count: > 0 })
+		if (characters.FindRole("lastName") is { Type: CharacterPropertyType.String } lastName && lastName.GetDefaults(CharacterKind.Npc)?.OtherValues is not { Count: > 0 })
 			errors.Add(OurResources.FamilyLastNameOtherValuesMissing.FormatCurrentCulture(lastName.Id));
 
 		if (characters.FindRole("age") is { Type: CharacterPropertyType.Integer } age)
@@ -143,7 +195,7 @@ internal static class GameDataValidation
 
 			if (age.Range is not null || age.Npc?.Range is not null)
 			{
-				var range = age.GetRange(CharacterRole.Npc);
+				var range = age.GetRange(CharacterKind.Npc);
 				if (families.Head.Age.Minimum < range.Minimum || families.Head.Age.Maximum > range.Maximum)
 					errors.Add(OurResources.FamilyHeadAgeOutOfRange.FormatCurrentCulture(families.Head.Age.Minimum, families.Head.Age.Maximum, age.Id, range.Minimum, range.Maximum));
 
@@ -181,7 +233,7 @@ internal static class GameDataValidation
 		return errors;
 	}
 
-	private static IEnumerable<string> ValidateProfessions(ProfessionList professions, CharacterProperty? professionProperty, IReadOnlyDictionary<string, CharacterProperty> properties, LocationList locations)
+	private static IEnumerable<string> ValidateProfessions(ProfessionList professions, CharacterProperty? professionProperty, IReadOnlyDictionary<string, CharacterProperty> properties, ConditionIds ids, LocationList locations)
 	{
 		var items = professions.Professions.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)).ToList();
 		var professionsWithBusinesses = locations.Businesses.Where(x => x is not null).Select(x => x.Profession).ToHashSet(StringComparer.Ordinal);
@@ -203,7 +255,7 @@ internal static class GameDataValidation
 
 			if (profession.HelperWhen is { } helperWhen)
 			{
-				foreach (var error in CharacterData.ValidateCondition($"professions[{profession.Id}].business.helperWhen", helperWhen, properties, isTemplate: false))
+				foreach (var error in helperWhen.Validate($"professions[{profession.Id}].business.helperWhen", ConditionScope.Character, ids))
 					yield return error;
 			}
 
@@ -212,17 +264,23 @@ internal static class GameDataValidation
 		}
 	}
 
-	private static IEnumerable<string> ValidateSchedules(ScheduleSettings schedules, IReadOnlyDictionary<string, CharacterProperty> properties, LocationList locations, CalendarSettings calendar, ProfessionList professions)
+	private static IEnumerable<string> ValidateSchedules(ScheduleSettings schedules, ConditionIds ids, LocationList locations, CalendarSettings calendar, ProfessionList professions, IReadOnlyList<HouseholdTemplate> households)
 	{
+		// Only the homes of households from the data can be hidden, as for houses that start hidden.
 		var businessProfessions = professions.Professions.Where(x => x is not null && x.IsBusiness).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
 		var quarterKinds = locations.QuarterKinds.Where(x => x?.Id is not null).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
 		var days = calendar.Days.Where(x => x?.Id is not null).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-		return schedules.GetConditions().Select(x => (x.Path, Condition: x.Condition is StepWho who ? who.GetPropertyCondition() : x.Condition))
-			.SelectMany(x => x.Condition is null ? [] : CharacterData.ValidateCondition(x.Path, x.Condition, properties, isTemplate: false))
+		return schedules.GetConditions().SelectMany(x => x.Condition.Validate(x.Path, x.Scope, ids))
 			.Concat(schedules.GetQuarterKinds().Where(x => !quarterKinds.Contains(x.QuarterKind)).Select(x => OurResources.DataIdUnknown.FormatCurrentCulture(x.Path, x.QuarterKind, "quarterKinds")))
 			.Concat(schedules.GetDays().Where(x => !days.Contains(x.Day)).Select(x => OurResources.DataIdUnknown.FormatCurrentCulture(x.Path, x.Day, "days")))
-			.Concat(schedules.GetBusinessProfessions().Where(x => !businessProfessions.Contains(x.Profession)).Select(x => OurResources.DataIdUnknown.FormatCurrentCulture(x.Path, x.Profession, "professions")));
+			.Concat(schedules.GetBusinessProfessions().Where(x => !businessProfessions.Contains(x.Profession)).Select(x => OurResources.DataIdUnknown.FormatCurrentCulture(x.Path, x.Profession, "professions")))
+			.Concat(schedules.GetHiddenPlaces().Where(x => !households.Any(household => household is not null && household.Home == x.Place) || !locations.Houses.Any(house => house is not null && house.Id == x.Place))
+				.Select(x => OurResources.StepHidePlaceNotHome.FormatCurrentCulture(x.Path, x.Place)))
+
+			.Concat(schedules.GetRevealedPlaces().Where(x => !locations.Houses.Any(house => house is not null && house.Id == x.Place && (house.Hidden || schedules.GetHiddenPlaces().Any(hidden => hidden.Place == x.Place))))
+				.Select(x => OurResources.StepRevealPlaceNotHidden.FormatCurrentCulture(x.Path, x.Place)));
 	}
+
 
 	private static IEnumerable<string> ValidateBusinesses(LocationList locations, ProfessionList professions)
 	{

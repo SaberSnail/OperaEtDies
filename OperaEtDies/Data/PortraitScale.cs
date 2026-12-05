@@ -40,7 +40,7 @@ public sealed class PortraitScale : IIdentified
 /// </summary>
 public sealed class PortraitScaleVariant
 {
-	public required CharacterCondition When { get; init; }
+	public required Condition When { get; init; }
 
 	/// <summary>
 	/// How much shapes are stretched horizontally. Defaults to 1.

@@ -30,28 +30,26 @@ public sealed class CharacterData : IValidatedData
 	public const string ProfessionRole = "profession";
 
 	/// <summary>
-	/// The most combinations of condition values that validation checks for each role.
+	/// The most combinations of condition values worked out when checking whether a property can have a value, or how
+	/// likely its values are. Past this, a property is assumed to be able to have a value, and its chances aren't checked.
 	/// </summary>
 	public const int MaxConditionCombinations = 10000;
-
-	/// <summary>
-	/// The most properties that obscurers can hide that one template can use, since validation checks each of them
-	/// both visible and hidden.
-	/// </summary>
-	public const int MaxHideablePropertiesPerTemplate = 10;
 
 	/// <summary>
 	/// Templates that create text about a character from their properties and from other templates.
 	/// </summary>
 	public required IReadOnlyList<CharacterTemplate> Templates { get; init; }
 
+	/// <summary>
+	/// The properties each character has.
+	/// </summary>
 	public required IReadOnlyList<CharacterProperty> Properties { get; init; }
 
 	/// <summary>
-	/// How strongly clothing can keep some of a character's properties from being seen, by property id, so templates can be
-	/// checked with those properties hidden.
+	/// The properties of locations and of the world, which share the properties section (and its ids) with the
+	/// character properties.
 	/// </summary>
-	public IReadOnlyList<IReadOnlyDictionary<string, int>> Obscurers { get; init; } = [];
+	public IReadOnlyList<CharacterProperty> OtherProperties { get; init; } = [];
 
 	/// <summary>
 	/// Fills in the values of the properties whose values come from the professions, and the defaults of string
@@ -68,8 +66,8 @@ public sealed class CharacterData : IValidatedData
 			data = new CharacterData
 			{
 				Templates = Templates,
+				OtherProperties = OtherProperties,
 				Properties = Properties.Select(x => x is null ? x! : TakesProfessions(x) ? x.WithValues(values) : x.WithProfessionDefaults(professionPropertyIds, items)).ToList(),
-				Obscurers = Obscurers,
 				LowChanceWarning = LowChanceWarning,
 			};
 		}
@@ -93,7 +91,7 @@ public sealed class CharacterData : IValidatedData
 	public IEnumerable<string> Validate()
 	{
 		var errors = new List<string>();
-		errors.AddRange(DataValidation.ValidateIdentifiedItems("properties", Properties, x => x.Id, x => x.Title));
+		errors.AddRange(DataValidation.ValidateIdentifiedItems("properties", Properties.Concat(OtherProperties).ToList(), x => x.Id, x => x.Title));
 
 		// Items that are empty or missing an id are already reported above.
 		var properties = Properties.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)).ToList();
@@ -101,9 +99,17 @@ public sealed class CharacterData : IValidatedData
 		var allProperties = new Dictionary<string, CharacterProperty>(StringComparer.Ordinal);
 		foreach (var property in properties)
 			allProperties.TryAdd(property.Id, property);
+		var ids = ConditionIds.Create(properties, null);
 
 		foreach (var property in properties)
-			errors.AddRange(ValidateProperty(property, allProperties).Distinct(StringComparer.Ordinal));
+			errors.AddRange(ValidateProperty(property, allProperties, ids).Distinct(StringComparer.Ordinal));
+		foreach (var property in OtherProperties.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
+			errors.AddRange(ValidateOtherProperty(property));
+
+		// Conditions see some values of the world and the other character that aren't properties.
+		var reserved = Condition.WorldValueIds.Concat(Condition.WorldNumberIds).Concat(Condition.OtherFlagIds).Concat(Condition.LiveFlagIds).ToHashSet(StringComparer.Ordinal);
+		foreach (var property in Properties.Concat(OtherProperties).Where(x => x is not null && reserved.Contains(x.Id)))
+			errors.Add(OurResources.PropertyIdReserved.FormatCurrentCulture(property.Id));
 
 		// Only one property can come right after another.
 		foreach (var group in properties.Where(x => x.Follows is not null).GroupBy(x => x.Follows!, StringComparer.Ordinal).Where(x => x.Count() > 1))
@@ -116,11 +122,7 @@ public sealed class CharacterData : IValidatedData
 
 
 		errors.AddRange(ValidateValueGroups(properties));
-		errors.AddRange(ValidateTemplates(allProperties));
-
-		// Checking every combination of condition values only works once the conditions themselves are valid.
-		if (errors.Count == 0)
-			errors.AddRange(ValidateConditionCombinations(CharacterDependencies.GetOrder(properties)).Distinct(StringComparer.Ordinal));
+		errors.AddRange(ValidateTemplates(allProperties, ids));
 
 		return errors;
 	}
@@ -129,7 +131,7 @@ public sealed class CharacterData : IValidatedData
 	/// Gets every condition in the character data: those of the properties, their values, their values' frequency
 	/// overrides, and the template variants.
 	/// </summary>
-	internal IEnumerable<CharacterCondition?> GetConditions() =>
+	internal IEnumerable<Condition?> GetConditions() =>
 		Properties.Where(x => x is not null).SelectMany(property => new[] { property.When }
 				.Concat((property.Values ?? []).Where(x => x is not null).SelectMany(value => new[] { value.When }.Concat((value.FrequencyWhen ?? []).Select(x => x?.When)))))
 			.Concat(Templates.Where(x => x?.Variants is not null).SelectMany(x => x.Variants!).Select(x => x?.When));
@@ -146,7 +148,7 @@ public sealed class CharacterData : IValidatedData
 		new("lastName", CharacterPropertyType.String, false, []),
 		new("workRole", CharacterPropertyType.ValueList, true, ["independent", "helper"]),
 		new("householdRole", CharacterPropertyType.ValueList, true, ["head", "member"]),
-		new("headRelation", CharacterPropertyType.ValueList, true, ["self", "husband", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw"]),
+		new("headRelation", CharacterPropertyType.ValueList, true, ["self", "spouse", "father", "mother", "son", "daughter", "sonInLaw", "daughterInLaw"]),
 		new("headName", CharacterPropertyType.String, true, []),
 		new("atWork", CharacterPropertyType.ValueList, true, ["atWork", "notAtWork"]),
 		new("married", CharacterPropertyType.ValueList, true, ["married", "unmarried"]),
@@ -193,7 +195,7 @@ public sealed class CharacterData : IValidatedData
 			HeadRelations = new HeadRelations
 			{
 				Self = Value("headRelation", "self") ?? "",
-				Husband = Value("headRelation", "husband") ?? "",
+				Spouse = Value("headRelation", "spouse") ?? "",
 				Father = Value("headRelation", "father") ?? "",
 				Mother = Value("headRelation", "mother") ?? "",
 				Son = Value("headRelation", "son") ?? "",
@@ -280,18 +282,60 @@ public sealed class CharacterData : IValidatedData
 		}
 	}
 
+	/// <summary>
+	/// Checks a location or world property, which only has an id, a title, a type, and for a value list, its values (each
+	/// with only an id, a title, and text), since the game sets it.
+	/// </summary>
+	private static IEnumerable<string> ValidateOtherProperty(CharacterProperty property)
+	{
+		var id = property.Id;
+		var settings = new (string Name, bool IsSet)[]
+		{
+			("role", property.Role is not null), ("when", property.When is not null), ("follows", property.Follows is not null), ("setByGame", property.SetByGame),
+			("shape", property.Shape is not null), ("sortByTitle", property.SortByTitle), ("range", property.Range is not null), ("groups", property.Groups is not null),
+			("defaults", property.Defaults is not null), ("player", property.Player is not null), ("npc", property.Npc is not null), ("regions", property.Regions.Count != 0),
+			("form", property.Form),
+		};
+		foreach (var (name, _) in settings.Where(x => x.IsSet))
+			yield return OurResources.OtherPropertySettingNotAllowed.FormatCurrentCulture(id, name);
+
+		if (property.Type == CharacterPropertyType.ValueList)
+		{
+			if (property.Values is null)
+			{
+				yield return OurResources.CharacterSettingMissing.FormatCurrentCulture(id, "values");
+			}
+			else
+			{
+				var listName = $"{id}.values";
+				foreach (var error in DataValidation.ValidateIdentifiedItems(listName, property.Values, x => x.Id, x => x.Title))
+					yield return error;
+				foreach (var option in property.Values.Where(x => x is not null && (x.When is not null || x.FrequencyWhen is not null || x.Groups is not null || x.Prominence is not null || x.Role is not null)))
+					yield return OurResources.OtherPropertyValueSettingNotAllowed.FormatCurrentCulture(option.Id, listName);
+			}
+		}
+		else if (property.Values is not null)
+		{
+			yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, "values");
+		}
+	}
+
 	private static string JsonNamingPolicyName(CharacterPropertyType type) => System.Text.Json.JsonNamingPolicy.CamelCase.ConvertName(type.ToString());
 
-	private static IEnumerable<string> ValidateProperty(CharacterProperty property, IReadOnlyDictionary<string, CharacterProperty> allProperties)
+	private static IEnumerable<string> ValidateProperty(CharacterProperty property, IReadOnlyDictionary<string, CharacterProperty> allProperties, ConditionIds ids)
 	{
 		var id = property.Id;
 		var type = property.Type;
 
 		if (property.When is not null)
 		{
-			foreach (var error in ValidateCondition($"{id}.when", property.When, allProperties, isTemplate: false))
+			foreach (var error in property.When.Validate($"{id}.when", ConditionScope.Character, ids))
 				yield return error;
 		}
+
+		// The game sets flags, so characters start without them.
+		if (type == CharacterPropertyType.Flag && !property.SetByGame)
+			yield return OurResources.FlagPropertyNotSetByGame.FormatCurrentCulture(id);
 
 		if (property.Follows is { } follows)
 		{
@@ -325,7 +369,7 @@ public sealed class CharacterData : IValidatedData
 			}
 			else
 			{
-				foreach (var error in ValidateOptions(id, property.Values, property.Regions is { Count: > 0 }, allProperties))
+				foreach (var error in ValidateOptions(id, property.Values, property.Regions is { Count: > 0 }, ids))
 					yield return error;
 			}
 
@@ -364,11 +408,11 @@ public sealed class CharacterData : IValidatedData
 			}
 		}
 
-		foreach (var role in s_roles)
+		foreach (var role in s_kinds)
 		{
-			if (property.GetRoleSettings(role) is { } settings)
+			if (property.GetKindSettings(role) is { } settings)
 			{
-				foreach (var error in ValidateRoleSettings(property, role, settings, allProperties))
+				foreach (var error in ValidateKindSettings(property, role, settings, allProperties))
 					yield return error;
 			}
 		}
@@ -380,7 +424,7 @@ public sealed class CharacterData : IValidatedData
 		}
 	}
 
-	private static IEnumerable<string> ValidateOptions(string propertyId, IReadOnlyList<CharacterPropertyOption?> options, bool hasRegions, IReadOnlyDictionary<string, CharacterProperty> allProperties)
+	private static IEnumerable<string> ValidateOptions(string propertyId, IReadOnlyList<CharacterPropertyOption?> options, bool hasRegions, ConditionIds ids)
 	{
 		var listName = $"{propertyId}.values";
 		foreach (var error in DataValidation.ValidateIdentifiedItems(listName, options, x => x.Id, x => x.Title))
@@ -396,7 +440,7 @@ public sealed class CharacterData : IValidatedData
 
 			if (option.When is not null)
 			{
-				foreach (var error in ValidateCondition($"{listName}.{option.Id}.when", option.When, allProperties, isTemplate: false))
+				foreach (var error in option.When.Validate($"{listName}.{option.Id}.when", ConditionScope.Character, ids))
 					yield return error;
 			}
 
@@ -421,7 +465,7 @@ public sealed class CharacterData : IValidatedData
 					}
 					else
 					{
-						foreach (var error in ValidateCondition($"{overridesName}[{index}].when", frequencyWhen[index].When, allProperties, isTemplate: false))
+						foreach (var error in frequencyWhen[index].When.Validate($"{overridesName}[{index}].when", ConditionScope.Character, ids))
 							yield return error;
 					}
 				}
@@ -470,70 +514,6 @@ public sealed class CharacterData : IValidatedData
 		}
 	}
 
-	/// <summary>
-	/// Checks that a condition's values use value list properties and their values, and that its hidden properties
-	/// exist. Only template conditions can use hidden properties. A portrait condition can instead have only skies.
-	/// </summary>
-	internal static IEnumerable<string> ValidateCondition(string path, CharacterCondition condition, IReadOnlyDictionary<string, CharacterProperty> properties, bool isTemplate)
-	{
-		if (condition.Values is null && condition.NotValues is null && condition.Hidden is null && (condition as PortraitCondition)?.Skies is null)
-			yield return OurResources.ConditionEmpty.FormatCurrentCulture(path);
-
-		if (condition.Values is { } values)
-		{
-			foreach (var error in ValidateConditionValues($"{path}.values", values, properties, isTemplate))
-				yield return error;
-		}
-
-		if (condition.NotValues is { } notValues)
-		{
-			foreach (var error in ValidateConditionValues($"{path}.notValues", notValues, properties, isTemplate))
-				yield return error;
-		}
-
-		if (condition.Hidden is { } hidden)
-		{
-			var listName = $"{path}.hidden";
-			if (!isTemplate)
-			{
-				yield return OurResources.ConditionHiddenNotAllowed.FormatCurrentCulture(path);
-			}
-			else
-			{
-				foreach (var error in ValidateIds(listName, hidden, properties.Keys.Append(ClothingPlaceholderId).ToHashSet(StringComparer.Ordinal), x => OurResources.TemplateHiddenPropertyUnknown.FormatCurrentCulture(listName, x)))
-					yield return error;
-			}
-		}
-	}
-
-	/// <summary>
-	/// Checks that a map of property ids to value ids uses value list properties and their values. Conditions other
-	/// than template conditions can also use integer properties with groups, and their group ids.
-	/// </summary>
-	private static IEnumerable<string> ValidateConditionValues(string path, IReadOnlyDictionary<string, IReadOnlyList<string>> values, IReadOnlyDictionary<string, CharacterProperty> properties, bool isTemplate)
-	{
-		if (values.Count == 0)
-			yield return OurResources.DataListEmpty.FormatCurrentCulture(path);
-
-		foreach (var (propertyId, valueIds) in values)
-		{
-			var property = isTemplate ? GetValueListProperty(propertyId, properties) : GetConditionProperty(propertyId, properties);
-			if (property is null)
-				yield return (isTemplate ? OurResources.ConditionPropertyInvalid : OurResources.ConditionPropertyWithoutValues).FormatCurrentCulture(path, propertyId);
-
-			var listName = $"{path}.{propertyId}";
-			if (valueIds is null)
-			{
-				yield return OurResources.DataListEmpty.FormatCurrentCulture(listName);
-			}
-			else
-			{
-				foreach (var error in ValidateIds(listName, valueIds, property?.GetConditionValueIds().ToHashSet(StringComparer.Ordinal), x => OurResources.ConditionValueUnknown.FormatCurrentCulture(listName, x, propertyId)))
-					yield return error;
-			}
-		}
-	}
-
 	internal static IEnumerable<string> ValidateRange(string path, IntegerRange range)
 	{
 		if (range.Maximum < range.Minimum)
@@ -546,11 +526,11 @@ public sealed class CharacterData : IValidatedData
 	/// Checks whether a property can have a value for the role in any combination of the values its conditions can
 	/// see. A property that can't, such as one that needs a gender the role can't have, never applies.
 	/// </summary>
-	internal static bool CanHaveValue(IReadOnlyList<CharacterProperty> properties, CharacterProperty property, CharacterRole role)
+	internal static bool CanHaveValue(IReadOnlyList<CharacterProperty> properties, CharacterProperty property, CharacterKind role)
 	{
 		// If there are too many combinations to check, assume the property can have a value.
 		var combinations = GetConditionCombinations(GetAvailabilityClosure(properties, property.GetAvailabilityPropertyIds()), role);
-		return combinations is null || combinations.Any(x => property.HasValue(role, id => x.GetValueOrDefault(id)));
+		return combinations is null || combinations.Any(x => property.HasValue(role, new ConditionSubject(id => x.GetValueOrDefault(id))));
 	}
 
 	/// <summary>
@@ -591,16 +571,16 @@ public sealed class CharacterData : IValidatedData
 	internal static string DescribeCombination(IReadOnlyList<CharacterProperty> properties, IReadOnlyDictionary<string, string> combination) =>
 		DescribeCombination(properties, combination, []);
 
-	private static IEnumerable<string> ValidateRoleSettings(CharacterProperty property, CharacterRole role, CharacterRoleSettings settings, IReadOnlyDictionary<string, CharacterProperty> allProperties)
+	private static IEnumerable<string> ValidateKindSettings(CharacterProperty property, CharacterKind role, CharacterKindSettings settings, IReadOnlyDictionary<string, CharacterProperty> allProperties)
 	{
 		var id = property.Id;
-		var path = $"{id}.{GetRoleName(role)}";
+		var path = $"{id}.{GetKindName(role)}";
 
 		if (settings.Values is not null)
 		{
-			if (!DataRules.IsAllowed(settings, nameof(CharacterRoleSettings.Values), property))
+			if (!DataRules.IsAllowed(settings, nameof(CharacterKindSettings.Values), property))
 			{
-				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetRoleName(role)}.values");
+				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetKindName(role)}.values");
 			}
 			else
 			{
@@ -613,9 +593,9 @@ public sealed class CharacterData : IValidatedData
 
 		if (settings.Range is not null)
 		{
-			if (!DataRules.IsAllowed(settings, nameof(CharacterRoleSettings.Range), property))
+			if (!DataRules.IsAllowed(settings, nameof(CharacterKindSettings.Range), property))
 			{
-				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetRoleName(role)}.range");
+				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetKindName(role)}.range");
 			}
 			else
 			{
@@ -626,9 +606,9 @@ public sealed class CharacterData : IValidatedData
 
 		if (settings.Defaults is not null)
 		{
-			if (!DataRules.IsAllowed(settings, nameof(CharacterRoleSettings.Defaults), property))
+			if (!DataRules.IsAllowed(settings, nameof(CharacterKindSettings.Defaults), property))
 			{
-				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetRoleName(role)}.defaults");
+				yield return OurResources.CharacterSettingNotAllowed.FormatCurrentCulture(id, $"{GetKindName(role)}.defaults");
 			}
 			else
 			{
@@ -707,12 +687,12 @@ public sealed class CharacterData : IValidatedData
 	/// </summary>
 	private static IEnumerable<string> ValidateDefaultsCoverKeys(CharacterProperty property, IReadOnlyDictionary<string, CharacterProperty> allProperties)
 	{
-		foreach (var role in s_roles)
+		foreach (var role in s_kinds)
 		{
 			var defaults = property.GetDefaults(role);
 			if (defaults?.KeyedBy is { } keyedBy && defaults.ValuesByKey is { } valuesByKey && defaults.OtherValues is null && GetValueListProperty(keyedBy, allProperties) is { } keyProperty)
 			{
-				var path = property.GetRoleSettings(role)?.Defaults is not null ? $"{property.Id}.{GetRoleName(role)}.defaults" : $"{property.Id}.defaults";
+				var path = property.GetKindSettings(role)?.Defaults is not null ? $"{property.Id}.{GetKindName(role)}.defaults" : $"{property.Id}.defaults";
 				foreach (var option in keyProperty.GetOptions(role).Where(x => x is not null && !valuesByKey.ContainsKey(x.Id)))
 					yield return OurResources.StringDefaultsKeyMissing.FormatCurrentCulture(path, option.Id, keyedBy);
 			}
@@ -722,13 +702,7 @@ public sealed class CharacterData : IValidatedData
 	private static CharacterProperty? GetValueListProperty(string id, IReadOnlyDictionary<string, CharacterProperty> properties) =>
 		properties.GetValueOrDefault(id) is { Type: CharacterPropertyType.ValueList } property ? property : null;
 
-	/// <summary>
-	/// Gets a property that conditions on properties and values can use: a value list property, or an integer property with groups.
-	/// </summary>
-	private static CharacterProperty? GetConditionProperty(string id, IReadOnlyDictionary<string, CharacterProperty> properties) =>
-		properties.GetValueOrDefault(id) is { } property && (property.Type == CharacterPropertyType.ValueList || (property.Type == CharacterPropertyType.Integer && property.Groups is not null)) ? property : null;
-
-	private IEnumerable<string> ValidateTemplates(IReadOnlyDictionary<string, CharacterProperty> properties)
+	private IEnumerable<string> ValidateTemplates(IReadOnlyDictionary<string, CharacterProperty> properties, ConditionIds ids)
 	{
 		var templateIds = new HashSet<string>(StringComparer.Ordinal);
 		foreach (var template in Templates)
@@ -762,7 +736,7 @@ public sealed class CharacterData : IValidatedData
 		foreach (var template in Templates.Where(x => x is not null && !string.IsNullOrWhiteSpace(x.Id)))
 		{
 			var templateReferences = new HashSet<string>(StringComparer.Ordinal);
-			foreach (var error in ValidateTemplate(template, properties, templateIds, templateReferences))
+			foreach (var error in ValidateTemplate(template, properties, ids, templateIds, templateReferences))
 				yield return error;
 			references.TryAdd(template.Id, templateReferences);
 		}
@@ -774,7 +748,7 @@ public sealed class CharacterData : IValidatedData
 	/// <summary>
 	/// Checks a template's form and each of its variants, adding the ids its placeholders use to the given set.
 	/// </summary>
-	private static IEnumerable<string> ValidateTemplate(CharacterTemplate template, IReadOnlyDictionary<string, CharacterProperty> properties, IReadOnlySet<string> templateIds, ISet<string> references)
+	private static IEnumerable<string> ValidateTemplate(CharacterTemplate template, IReadOnlyDictionary<string, CharacterProperty> properties, ConditionIds ids, IReadOnlySet<string> templateIds, ISet<string> references)
 	{
 		var id = template.Id;
 		if ((template.Template is null) == (template.Variants is null))
@@ -802,7 +776,7 @@ public sealed class CharacterData : IValidatedData
 				{
 					if (variant.When is not null)
 					{
-						foreach (var error in ValidateCondition($"{name}.when", variant.When, properties, isTemplate: true))
+						foreach (var error in variant.When.Validate($"{name}.when", ConditionScope.Character | ConditionScope.Hidden, ids))
 							yield return error;
 					}
 
@@ -862,7 +836,7 @@ public sealed class CharacterData : IValidatedData
 	/// Checks the placeholders of a template. A placeholder with a field needs that text on every value the template's
 	/// condition allows for its property. The clothing placeholder is only allowed in character templates.
 	/// </summary>
-	internal static IEnumerable<string> ValidatePlaceholders(string templateName, TextTemplate template, CharacterCondition? when, IReadOnlyDictionary<string, CharacterProperty> properties, IReadOnlySet<string> templateIds, bool allowsClothing)
+	internal static IEnumerable<string> ValidatePlaceholders(string templateName, TextTemplate template, Condition? when, IReadOnlyDictionary<string, CharacterProperty> properties, IReadOnlySet<string> templateIds, bool allowsClothing)
 	{
 		foreach (var placeholder in template.Placeholders)
 		{
@@ -890,8 +864,8 @@ public sealed class CharacterData : IValidatedData
 				}
 				else
 				{
-					var allowedIds = when?.Values?.GetValueOrDefault(property.Id);
-					var notAllowedIds = when?.NotValues?.GetValueOrDefault(property.Id) ?? [];
+					var allowedIds = when?.Self?.Values?.GetValueOrDefault(property.Id);
+					var notAllowedIds = when?.Self?.NotValues?.GetValueOrDefault(property.Id) ?? [];
 					foreach (var option in (property.Values ?? []).Where(x => x is not null && (allowedIds?.Contains(x.Id) ?? true) && !notAllowedIds.Contains(x.Id) && !x.Text.ContainsKey(field)))
 						yield return OurResources.TemplateFieldMissing.FormatCurrentCulture(templateName, placeholder.Id, field, option.Id);
 				}
@@ -900,142 +874,12 @@ public sealed class CharacterData : IValidatedData
 	}
 
 	/// <summary>
-	/// Checks every combination of values that conditions can see, for each role. Each check only combines the
-	/// values of the properties it depends on, so properties that don't affect each other aren't multiplied together.
-	/// Conditions that only change frequencies are left out, since they can't change which values are allowed.
-	/// Every value list property that applies must have a value whose condition is met. Every template used must
-	/// have a variant whose conditions are met, and every property a used variant shows must have a visible value.
-	/// Each property a template uses that the obscurers can hide is checked both visible and hidden, as is the clothing
-	/// placeholder, which is hidden when nothing is worn.
-	/// </summary>
-	private IEnumerable<string> ValidateConditionCombinations(IReadOnlyList<CharacterProperty> properties)
-	{
-		var errors = new List<string>();
-		var propertiesById = properties.ToDictionary(x => x.Id, StringComparer.Ordinal);
-		var templates = Templates.ToDictionary(x => x.Id, x => (Template: x, Variants: x.ParseVariants().ToList()), StringComparer.Ordinal);
-		var obscuring = new CharacterObscuring(Obscurers);
-
-		// The properties each template's variants use, in their conditions or placeholders.
-		var templatePropertyIds = templates.ToDictionary(
-			x => x.Key,
-			x => x.Value.Variants
-				.SelectMany(v => (v.When?.ValuePropertyIds ?? []).Concat(v.When?.Hidden ?? []).Concat(v.Template.Placeholders.Select(p => p.Id)))
-				.Where(x => propertiesById.ContainsKey(x) || x == ClothingPlaceholderId)
-				.Distinct(StringComparer.Ordinal)
-				.ToList(),
-			StringComparer.Ordinal);
-
-		// The properties whose values decide which variant of a template is used, and whether the properties it uses
-		// have values.
-		var templateConditionProperties = templates.ToDictionary(
-			x => x.Key,
-			x => GetAvailabilityClosure(properties, x.Value.Variants.SelectMany(v => v.When?.ValuePropertyIds ?? []).Concat(templatePropertyIds[x.Key].Where(propertiesById.ContainsKey).SelectMany(id => propertiesById[id].GetAvailabilityPropertyIds()))),
-			StringComparer.Ordinal);
-
-		// Templates that aren't used by other templates are used directly, as are the required templates.
-		var usedIds = templates.Values.SelectMany(x => x.Variants).SelectMany(x => x.Template.Placeholders).Select(x => x.Id).ToHashSet(StringComparer.Ordinal);
-		var rootTemplateIds = templates.Keys.Where(x => s_requiredTemplateIds.Contains(x) || !usedIds.Contains(x)).ToList();
-
-		foreach (var role in s_roles)
-		{
-			var roleName = GetRoleName(role);
-
-			foreach (var property in properties.Where(x => x.Type == CharacterPropertyType.ValueList))
-			{
-				var conditionProperties = GetAvailabilityClosure(properties, property.GetAvailabilityPropertyIds());
-				var combinations = GetConditionCombinations(conditionProperties, role);
-				if (combinations is null)
-				{
-					errors.Add(OurResources.ConditionCombinationsTooManyForProperty.FormatCurrentCulture(property.Id, roleName, MaxConditionCombinations, DescribeCombinationSizes(conditionProperties, role)));
-				}
-				else
-				{
-					foreach (var combination in combinations)
-					{
-						string? GetValueId(string id) => combination.GetValueOrDefault(id);
-						if (CharacterCondition.IsMet(property.When, GetValueId) && property.GetOptions(role, GetValueId).Count == 0 && property.GetRoleSettings(role)?.Values is not { Count: 0 })
-							errors.Add(OurResources.ConditionPropertyNoValues.FormatCurrentCulture(property.Id, roleName, DescribeCombination(conditionProperties, combination, [])));
-					}
-				}
-			}
-
-			// Checks a template in each combination of the values it depends on that's consistent with the template
-			// using it, then checks the templates its chosen variant uses.
-			void CheckTemplate(string templateId, TemplateScenario scenario)
-			{
-				var (template, variants) = templates[templateId];
-				var newProperties = templateConditionProperties[templateId].Where(x => !scenario.AssignedIds.Contains(x.Id)).ToList();
-				var combinations = GetConditionCombinations(newProperties, role, scenario.Values);
-				if (combinations is null)
-				{
-					errors.Add(OurResources.ConditionCombinationsTooManyForTemplate.FormatCurrentCulture(templateId, roleName, MaxConditionCombinations, DescribeCombinationSizes(newProperties, role)));
-				}
-				else
-				{
-					var assignedIds = scenario.AssignedIds.Concat(newProperties.Select(x => x.Id)).ToHashSet(StringComparer.Ordinal);
-					var assignedProperties = properties.Where(x => assignedIds.Contains(x.Id)).ToList();
-					foreach (var combination in combinations)
-					{
-						string? GetValueId(string id) => combination.GetValueOrDefault(id);
-						var hideableIds = templatePropertyIds[templateId].Where(x => !scenario.DecidedIds.Contains(x) && (x == ClothingPlaceholderId || CanBeHidden(propertiesById[x], role, GetValueId, obscuring))).ToList();
-						if (hideableIds.Count > MaxHideablePropertiesPerTemplate)
-						{
-							errors.Add(OurResources.TemplateHideableTooMany.FormatCurrentCulture(templateId, MaxHideablePropertiesPerTemplate));
-						}
-						else
-						{
-							var decidedIds = scenario.DecidedIds.Concat(hideableIds).ToHashSet(StringComparer.Ordinal);
-
-							// Each bit of the mask says whether one of the hideable properties is hidden.
-							for (var mask = 0; mask < 1 << hideableIds.Count; mask++)
-							{
-								var hiddenIds = scenario.HiddenIds.Concat(hideableIds.Where((_, index) => (mask & (1 << index)) != 0)).ToHashSet(StringComparer.Ordinal);
-								bool HasVisibleValue(string id) => !hiddenIds.Contains(id) && (id == ClothingPlaceholderId || propertiesById[id].HasValue(role, GetValueId));
-								string? GetVisibleValueId(string id) => hiddenIds.Contains(id) ? null : GetValueId(id);
-
-								var index = variants.FindIndex(x => CharacterCondition.IsMet(x.When, GetVisibleValueId, HasVisibleValue));
-								if (index < 0)
-								{
-									errors.Add(OurResources.TemplateVariantMissing.FormatCurrentCulture(templateId, roleName, DescribeCombination(assignedProperties, combination, hiddenIds)));
-								}
-								else
-								{
-									foreach (var placeholder in variants[index].Template.Placeholders)
-									{
-										if (templates.ContainsKey(placeholder.Id))
-											CheckTemplate(placeholder.Id, new TemplateScenario(combination, assignedIds, decidedIds, hiddenIds));
-										else if (!HasVisibleValue(placeholder.Id))
-											errors.Add(OurResources.TemplatePropertyMissing.FormatCurrentCulture(GetVariantName(template, index), placeholder.Id, roleName, DescribeCombination(assignedProperties, combination, hiddenIds)));
-									}
-								}
-							}
-						}
-					}
-				}
-			}
-
-			var empty = new HashSet<string>(StringComparer.Ordinal);
-			foreach (var rootTemplateId in rootTemplateIds)
-				CheckTemplate(rootTemplateId, new TemplateScenario(new Dictionary<string, string>(StringComparer.Ordinal), empty, empty, empty));
-		}
-
-		return errors;
-	}
-
-	/// <summary>
-	/// The values assumed while checking a template, carried down to the templates it uses: the values of the
-	/// properties assigned so far (a property with no value is assigned but left out of the values), the hideable
-	/// properties whose visibility has been decided, and which of them are hidden.
-	/// </summary>
-	private sealed record TemplateScenario(IReadOnlyDictionary<string, string> Values, IReadOnlySet<string> AssignedIds, IReadOnlySet<string> DecidedIds, IReadOnlySet<string> HiddenIds);
-
-	/// <summary>
 	/// Gets every combination of values the given value list properties can have for the role, as maps from property
 	/// id to value id, added to the given starting values. A property with no value is left out of the map. The
 	/// properties must be in dependency order, and the properties they depend on must be among them or in the starting
 	/// values. Returns null if there are too many combinations.
 	/// </summary>
-	internal static IReadOnlyList<IReadOnlyDictionary<string, string>>? GetConditionCombinations(IReadOnlyList<CharacterProperty> properties, CharacterRole role, IReadOnlyDictionary<string, string>? start = null)
+	internal static IReadOnlyList<IReadOnlyDictionary<string, string>>? GetConditionCombinations(IReadOnlyList<CharacterProperty> properties, CharacterKind role, IReadOnlyDictionary<string, string>? start = null)
 	{
 		var combinations = new List<Dictionary<string, string>> { start is null ? new(StringComparer.Ordinal) : new(start, StringComparer.Ordinal) };
 		for (var index = 0; index < properties.Count && combinations.Count <= MaxConditionCombinations; index++)
@@ -1044,8 +888,8 @@ public sealed class CharacterData : IValidatedData
 			var next = new List<Dictionary<string, string>>();
 			foreach (var combination in combinations)
 			{
-				string? GetValueId(string id) => combination.GetValueOrDefault(id);
-				var valueIds = property.HasValue(role, GetValueId) ? GetPossibleConditionValueIds(property, role, GetValueId) : [null];
+				var subject = new ConditionSubject(id => combination.GetValueOrDefault(id));
+				var valueIds = property.HasValue(role, subject) ? GetPossibleConditionValueIds(property, role, subject) : [null];
 				next.AddRange(valueIds.Select(x => x is null ? combination : new Dictionary<string, string>(combination, StringComparer.Ordinal) { [property.Id] = x }));
 			}
 
@@ -1056,23 +900,16 @@ public sealed class CharacterData : IValidatedData
 	}
 
 	/// <summary>
-	/// Describes how many values each property in a check can have for the role, for messages: the values the role
-	/// allows for a value list property (before their conditions), and the groups of an integer property.
-	/// </summary>
-	private static string DescribeCombinationSizes(IReadOnlyList<CharacterProperty> properties, CharacterRole role) =>
-		string.Join(", ", properties.Select(x => $"{x.Id} ({(x.Type == CharacterPropertyType.ValueList ? x.GetOptions(role).Count : x.Groups?.Count ?? 1)})"));
-
-	/// <summary>
 	/// Gets the ids conditions can see for a property that has a value: the ids of the values whose conditions are met
 	/// for a value list property, or the ids of the groups an integer property's range overlaps for the role. A null id
 	/// stands for numbers in no group.
 	/// </summary>
-	private static IReadOnlyList<string?> GetPossibleConditionValueIds(CharacterProperty property, CharacterRole role, Func<string, string?> getValueId)
+	private static IReadOnlyList<string?> GetPossibleConditionValueIds(CharacterProperty property, CharacterKind role, IConditionSubject character)
 	{
 		IReadOnlyList<string?> valueIds = [null];
 		if (property.Type == CharacterPropertyType.ValueList)
 		{
-			valueIds = property.GetOptions(role, getValueId).Select(x => (string?) x.Id).ToList();
+			valueIds = property.GetOptions(role, character).Select(x => (string?) x.Id).ToList();
 		}
 		else if (property.Type == CharacterPropertyType.Integer && property.Groups is { } groups)
 		{
@@ -1085,22 +922,6 @@ public sealed class CharacterData : IValidatedData
 		return valueIds;
 	}
 
-	/// <summary>
-	/// Whether the obscurers can hide a property: it has a value, and the strongest obscurer of it is at least as
-	/// strong as the least prominent value it can have.
-	/// </summary>
-	private static bool CanBeHidden(CharacterProperty property, CharacterRole role, Func<string, string?> getValueId, CharacterObscuring obscuring)
-	{
-		var canBeHidden = false;
-		if (property.HasValue(role, getValueId))
-		{
-			var minProminence = property.Type == CharacterPropertyType.ValueList ? property.GetOptions(role, getValueId).Min(x => x.GetProminence()) : CharacterObscuring.MaxStrength;
-			canBeHidden = obscuring.GetStrength(property.Id) >= minProminence;
-		}
-
-		return canBeHidden;
-	}
-
 	private static string DescribeCombination(IReadOnlyList<CharacterProperty> properties, IReadOnlyDictionary<string, string> combination, IEnumerable<string> hiddenIds) =>
 		string.Join(", ", properties
 			.Select(x => combination.TryGetValue(x.Id, out var valueId)
@@ -1108,16 +929,16 @@ public sealed class CharacterData : IValidatedData
 				: OurResources.ConditionCombinationNoValue.FormatCurrentCulture(x.Id))
 			.Concat(hiddenIds.Order(StringComparer.Ordinal).Select(x => OurResources.ConditionCombinationHidden.FormatCurrentCulture(x))));
 
-	internal static string GetRoleName(CharacterRole role) => role switch
+	internal static string GetKindName(CharacterKind kind) => kind switch
 	{
-		CharacterRole.Player => "player",
-		CharacterRole.Npc => "npc",
-		_ => throw new ArgumentOutOfRangeException(nameof(role), role, null),
+		CharacterKind.Player => "player",
+		CharacterKind.Npc => "npc",
+		_ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
 	};
 
-	internal static IReadOnlyList<CharacterRole> Roles => s_roles;
+	internal static IReadOnlyList<CharacterKind> Kinds => s_kinds;
 
-	private static readonly CharacterRole[] s_roles = [CharacterRole.Player, CharacterRole.Npc];
+	private static readonly CharacterKind[] s_kinds = [CharacterKind.Player, CharacterKind.Npc];
 	private static readonly string[] s_requiredTemplateIds = [FullNameTemplateId, DescriptionTemplateId];
 }
 

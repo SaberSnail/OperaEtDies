@@ -47,7 +47,7 @@ public sealed class CharacterRandomizerTests
 	[Test]
 	public void PlayerUsesPlayerSettings()
 	{
-		var randomizer = new CharacterRandomizer(TestData.CreateGameData(), new Random(0), CharacterRole.Player);
+		var randomizer = new CharacterRandomizer(TestData.CreateGameData(), new Random(0), CharacterKind.Player);
 
 		for (var i = 0; i < 200; i++)
 		{
@@ -73,7 +73,7 @@ public sealed class CharacterRandomizerTests
 			Type = CharacterPropertyType.Integer,
 			Range = new IntegerRange { Minimum = 1, Maximum = 9, Shape = new WeightShape { Peak = shape, MostWithin = mostWithin } },
 		});
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 
 		var counts = new int[10];
 		for (var i = 0; i < 5000; i++)
@@ -106,7 +106,7 @@ public sealed class CharacterRandomizerTests
 			},
 			new CharacterProperty { Id = "motto", Title = "Motto", Type = CharacterPropertyType.String });
 
-		var traits = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc).GetTraits();
+		var traits = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc).GetTraits();
 
 		Assert.That(traits.GetString("nickname"), Is.EqualTo("Red"));
 		Assert.That(traits.GetString("motto"), Is.Empty);
@@ -121,11 +121,11 @@ public sealed class CharacterRandomizerTests
 			Title = "Nickname",
 			Type = CharacterPropertyType.String,
 			Defaults = new StringDefaults { Values = [new WeightedString { Value = "Red" }] },
-			Player = new CharacterRoleSettings { Defaults = new StringDefaults { Values = [new WeightedString { Value = "Boss" }] } },
+			Player = new CharacterKindSettings { Defaults = new StringDefaults { Values = [new WeightedString { Value = "Boss" }] } },
 		});
 
-		Assert.That(new CharacterRandomizer(gameData, new Random(0), CharacterRole.Player).GetTraits().GetString("nickname"), Is.EqualTo("Boss"));
-		Assert.That(new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc).GetTraits().GetString("nickname"), Is.EqualTo("Red"));
+		Assert.That(new CharacterRandomizer(gameData, new Random(0), CharacterKind.Player).GetTraits().GetString("nickname"), Is.EqualTo("Boss"));
+		Assert.That(new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc).GetTraits().GetString("nickname"), Is.EqualTo("Red"));
 	}
 
 	[Test]
@@ -208,7 +208,7 @@ public sealed class CharacterRandomizerTests
 	public void ConditionalPropertiesAndValuesFollowConditions()
 	{
 		var gameData = TestData.CreateConditionalGameData();
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		var builds = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal) { ["male"] = [], ["female"] = [] };
 
 		for (var i = 0; i < 500; i++)
@@ -229,7 +229,7 @@ public sealed class CharacterRandomizerTests
 	public void ChangingAConditionUpdatesOnlyValuesThatNoLongerFit()
 	{
 		var gameData = TestData.CreateConditionalGameData();
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		CharacterPropertyOption Option(string propertyId, string valueId) => gameData.CharacterProperties.Get(propertyId).Values!.Single(x => x.Id == valueId);
 
 		randomizer["gender"].Value = Option("gender", "male");
@@ -251,7 +251,7 @@ public sealed class CharacterRandomizerTests
 	public void TraitsFormatTemplateVariants()
 	{
 		var gameData = TestData.CreateConditionalGameData();
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		CharacterPropertyOption Option(string propertyId, string valueId) => gameData.CharacterProperties.Get(propertyId).Values!.Single(x => x.Id == valueId);
 
 		randomizer["gender"].Value = Option("gender", "male");
@@ -304,7 +304,7 @@ public sealed class CharacterRandomizerTests
 						Id = CharacterData.DescriptionTemplateId,
 						Variants =
 						[
-							new CharacterTemplateVariant { When = new CharacterCondition { Hidden = ["beard"] }, Template = "Hugh stands here." },
+							new CharacterTemplateVariant { When = new Condition { Self = new CharacterCheck { Hidden = ["beard"] } }, Template = "Hugh stands here." },
 							new CharacterTemplateVariant { Template = "Hugh has {beard.description}." },
 						],
 					},
@@ -313,10 +313,9 @@ public sealed class CharacterRandomizerTests
 				[
 					beard,
 				],
-				Obscurers = [CharacterObscuring.GetStrengths([beard], clothing.Items, _ => null)],
 			},
 			TestData.CreateLocationList(), TestData.CreateProfessionList(), TestData.CreateFamilySettings(), TestData.CreateRelationshipSettings(), TestData.CreateCalendarSettings(), clothing: clothing);
-		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterRole.Npc);
+		var randomizer = new CharacterRandomizer(gameData, new Random(0), CharacterKind.Npc);
 		string Describe(params string[] clothingIds) => randomizer.GetTraits().GetDescription(gameData.CharacterTemplates, gameData.GetObscuring(clothingIds.Select(gameData.Clothing.Get)));
 
 		randomizer["beard"].Value = gameData.CharacterProperties.Get("beard").Values![0];
@@ -328,7 +327,7 @@ public sealed class CharacterRandomizerTests
 		Assert.That(Describe("mask", "veil"), Is.EqualTo("Hugh stands here."));
 	}
 
-	private static CharacterRandomizer CreateRandomizer(int seed) => new(s_gameData, new Random(seed), CharacterRole.Npc);
+	private static CharacterRandomizer CreateRandomizer(int seed) => new(s_gameData, new Random(seed), CharacterKind.Npc);
 
 	private static CharacterPropertyOption GetOption(string propertyId, string valueId) =>
 		s_gameData.CharacterProperties.Get(propertyId).Values!.Single(x => x.Id == valueId);
